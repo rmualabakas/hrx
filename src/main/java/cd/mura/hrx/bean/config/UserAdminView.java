@@ -152,6 +152,10 @@ public class UserAdminView implements Serializable {
         dbl = userDAO.findUserByLoginEmail(edit.getLogin());
         if (dbl != null && dbl.getId() != edit.getId()) { error("Identifiant déjà utilisé", "Un autre compte utilise " + edit.getLogin()); return; }
         if (editSuperieurId != null && editSuperieurId == edit.getId()) { error("N+1 invalide", "Un collaborateur ne peut pas être son propre supérieur."); return; }
+        // Matricule facultatif ; s'il est saisi, il doit être unique.
+        edit.setMatricule(s(edit.getMatricule()).trim().isEmpty() ? null : s(edit.getMatricule()).trim());
+        dbl = userDAO.findAutreParMatricule(edit.getMatricule(), edit.getId());
+        if (dbl != null) { error("Matricule déjà utilisé", "Le matricule " + edit.getMatricule() + " est déjà attribué à " + dbl.getNomComplet() + "."); return; }
 
         edit.setProfil(profilDAO.findById(editProfilId));
         edit.setDirection(editDirectionId == null ? null : directionDAO.find(editDirectionId));

@@ -74,10 +74,13 @@
                                     <div class="hx-field"><span class="hx-field__lbl">E-mail</span><span class="hx-readonly">#{empty accountBean.profile.email ? '—' : accountBean.profile.email}</span></div>
                                     <div class="hx-field"><p:outputLabel for="aPhone" value="Téléphone"/><p:inputText id="aPhone" value="#{accountBean.profile.phone}" maxlength="30"/></div>
                                 </div>
-                                <p class="hx-field__help"><i class="pi pi-info-circle"></i> Votre nom, votre e-mail, votre direction, votre N+1, votre fonction et votre matricule sont tenus par la DCHT. Adressez-vous à elle pour toute correction. Seul le téléphone se modifie ici.</p>
+                                <div class="hx-field__grid">
+                                    <div class="hx-field"><p:outputLabel for="aMatricule" value="Matricule"/><p:inputText id="aMatricule" value="#{accountBean.profile.matricule}" maxlength="30" placeholder="Votre matricule (facultatif)"/></div>
+                                </div>
+                                <p class="hx-field__help"><i class="pi pi-info-circle"></i> Votre nom, votre e-mail, votre direction, votre N+1 et votre fonction sont tenus par la DCHT. Adressez-vous à elle pour toute correction. Le téléphone et le matricule se modifient ici.</p>
                             </div>
                             <div class="hx-form__actions">
-                                <p:commandButton value="Enregistrer le téléphone" icon="pi pi-check" process="@form" update="@form :globalGrowl" actionListener="#{accountBean.saveProfile}"/>
+                                <p:commandButton value="Enregistrer" icon="pi pi-check" process="@form" update="@form :globalGrowl" actionListener="#{accountBean.saveProfile}"/>
                             </div>
                         </h:form>
                     </p:tab>

@@ -96,17 +96,25 @@ public class AccountBean implements Serializable {
         // Seul le téléphone est modifiable ici : l'identité (nom, prénom, post-nom, e-mail) est tenue par la DCHT.
         // On repart de la fiche en base pour ignorer toute valeur d'identité envoyée par le navigateur.
         String telephone = clean(profile.getPhone());
+        String matricule = clean(profile.getMatricule());
         profile = userDAO.findAccountById(profile.getId());
         if (profile == null) { error("Session invalide", "Reconnectez-vous avant de modifier votre profil."); return; }
+        if (matricule.length() > 30) { error("Matricule trop long", "30 caractères au maximum."); return; }
+        Users autre = userDAO.findAutreParMatricule(matricule, profile.getId());
+        if (autre != null) { error("Matricule déjà utilisé", "Ce matricule est déjà attribué à un autre collaborateur. Vérifiez-le ou contactez la DCHT."); profile.setMatricule(matricule); return; }
+        String ancienMatricule = profile.getMatricule();
         profile.setPhone(telephone.isBlank() ? null : telephone);
+        profile.setMatricule(matricule.isBlank() ? null : matricule);
 
         profile.setDateMaj(new Date());
         if (userDAO.merge(profile) == 1) {
             profile = userDAO.findAccountById(profile.getId());
             loginBean.setUsers(profile);
+            boolean matChange = !java.util.Objects.equals(ancienMatricule, profile.getMatricule());
             auditService.updated("Compte", "Users", profile.getId(),
-                    "Mise à jour du téléphone", profile.getLogin());
-            info("Téléphone enregistré", "");
+                    matChange ? "Mise à jour du téléphone et du matricule" : "Mise à jour du téléphone",
+                    profile.getLogin() + (matChange ? " : matricule " + (ancienMatricule == null ? "vide" : ancienMatricule) + " → " + (profile.getMatricule() == null ? "vide" : profile.getMatricule()) : ""));
+            info("Coordonnées enregistrées", "");
         } else {
             error("Échec de l’enregistrement", "Les informations n’ont pas pu être enregistrées.");
         }

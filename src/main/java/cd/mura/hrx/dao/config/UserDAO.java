@@ -212,4 +212,12 @@ public class UserDAO implements Serializable {
     public void majAvatar(int userId, String version) {
         entityManager.createQuery("update Users u set u.avatar = :v where u.id = :id").setParameter("v", version).setParameter("id", userId).executeUpdate();
     }
+
+    /** Autre compte portant déjà ce matricule (null si libre). */
+    public Users findAutreParMatricule(String matricule, int exclureId) {
+        if (matricule == null || matricule.isBlank()) return null;
+        java.util.List<Users> l = entityManager.createQuery("select u from Users u where lower(u.matricule) = :m and u.id <> :id", Users.class)
+                .setParameter("m", matricule.trim().toLowerCase(java.util.Locale.ROOT)).setParameter("id", exclureId).setMaxResults(1).getResultList();
+        return l.isEmpty() ? null : l.get(0);
+    }
 }

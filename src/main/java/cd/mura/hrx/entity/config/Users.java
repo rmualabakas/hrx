@@ -200,6 +200,7 @@ public class Users implements Serializable {
     /* Callbacks pour timestamps (sans changer les noms/colonnes) */
     @PrePersist
     void prePersist() {
+        normaliserMatricule();
         if (dateCreation == null) {
             dateCreation = new Date();
         }
@@ -207,7 +208,13 @@ public class Users implements Serializable {
 
     @PreUpdate
     void preUpdate() {
+        normaliserMatricule();
         dateMaj = new Date();
+    }
+
+    /** Matricule vide = aucun matricule (null) : la contrainte d'unicité ne doit pas bloquer les comptes sans matricule. */
+    private void normaliserMatricule() {
+        if (matricule != null) { matricule = matricule.trim(); if (matricule.isEmpty()) matricule = null; }
     }
 
 }
