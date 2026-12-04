@@ -16,6 +16,17 @@
                         #{objectifsView.peutFixer ? 'enregistrez : les objectifs seront fixés (validés).' : 'envoyez : ils seront proposés à votre N+1, qui les validera ou les refusera.'}</p>
                     <ui:fragment rendered="#{not empty objectifsView.avertissementSalarie}"><p class="hx-objimp__warn"><i class="pi pi-exclamation-triangle"></i> #{objectifsView.avertissementSalarie}</p></ui:fragment>
                     <ui:fragment rendered="#{not empty objectifsView.remarquesImport}"><p class="hx-objimp__note"><i class="pi pi-info-circle"></i> Remarque de l'IA : #{objectifsView.remarquesImport}</p></ui:fragment>
+                    <ui:fragment rendered="#{not empty objectifsView.dateEmbaucheLue}">
+                        <div class="hx-objimp__mission">
+                            <ui:fragment rendered="#{objectifsView.sansDateEmbauche}">
+                                <p:selectBooleanCheckbox value="#{objectifsView.reprendreEmbauche}" itemLabel="Renseigner la date d'embauche du collaborateur : #{objectifsView.dateEmbaucheLueTexte}"/>
+                                <p class="hx-objimp__mission-txt">Lue sur la fiche ; aucune date d'embauche n'est encore enregistrée pour #{objectifsView.salarie.nomComplet}.</p>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{not objectifsView.sansDateEmbauche}">
+                                <p class="hx-objimp__mission-txt"><i class="pi pi-calendar"></i> Date d'embauche lue sur la fiche : #{objectifsView.dateEmbaucheLueTexte}. Elle n'est pas reprise : #{objectifsView.salarie.nomComplet} a déjà une date d'embauche enregistrée#{objectifsView.dateEmbaucheDifferente ? ' (différente : vérifiez-la)' : ''}.</p>
+                            </ui:fragment>
+                        </div>
+                    </ui:fragment>
                     <ui:fragment rendered="#{not empty objectifsView.missionLue}">
                         <div class="hx-objimp__mission">
                             <p:selectBooleanCheckbox value="#{objectifsView.reprendreMission}" itemLabel="Reprendre la mission lue#{empty objectifsView.fiche.mission ? '' : ' (remplace la mission actuelle)'}"/>
