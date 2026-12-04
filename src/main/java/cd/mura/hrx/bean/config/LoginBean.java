@@ -205,6 +205,10 @@ public class LoginBean implements Serializable {
                     return "";
                 }
 
+                // Authentifié par l'annuaire : aucun changement de mot de passe local à imposer
+                // (corrige aussi les comptes importés auparavant avec l'indicateur à 1).
+                if (dbUser.getPassChange() == 1) dbUser.setPassChange(0);
+
                 // success
                 afterSuccessfulAuth(dbUser);
                 return navigationAfterSuccessfulAuth();

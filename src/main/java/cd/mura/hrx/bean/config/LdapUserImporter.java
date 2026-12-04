@@ -271,7 +271,8 @@ public class LdapUserImporter implements Serializable {
             user.setCreePar(loginBean.getUsers().getId());
             user.setEditable(1);
             user.setStatut(disabled ? 0 : 1); // 0 = inactif, 1 = actif
-            user.setPassChange(1); // Force le changement de mot de passe
+            // Compte LDAP : le mot de passe est celui de l'annuaire (session Windows), jamais changé dans HRX.
+            user.setPassChange(0);
 
             availableUsers.add(user);
 
