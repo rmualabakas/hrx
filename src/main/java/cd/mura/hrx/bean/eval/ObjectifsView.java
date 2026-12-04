@@ -530,6 +530,10 @@ public class ObjectifsView implements Serializable {
     /** Date d'embauche lue sur la fiche importée ; reprise sur le collaborateur seulement s'il n'en a pas encore. */
     private Date dateEmbaucheLue;
     private boolean reprendreEmbauche;
+    /** Fonction lue sur la fiche importée ; reprise seulement si le collaborateur n'en a pas encore. */
+    private String fonctionLue;
+    private boolean reprendreFonction;
+    public boolean isSansFonction() { return salarie != null && (salarie.getFonction() == null || salarie.getFonction().isBlank()); }
     public boolean isSansDateEmbauche() { return salarie != null && salarie.getDateEmbauche() == null; }
     public String getDateEmbaucheLueTexte() { return dateEmbaucheLue == null ? "" : new java.text.SimpleDateFormat("dd/MM/yyyy").format(dateEmbaucheLue); }
     /** La date lue diffère de celle déjà enregistrée (au jour près). */
@@ -597,6 +601,8 @@ public class ObjectifsView implements Serializable {
                 dateEmbaucheLue = Date.from(d.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
         } catch (Exception ignored) { /* date illisible : non reprise */ }
         reprendreEmbauche = dateEmbaucheLue != null && isSansDateEmbauche();
+        fonctionLue = lu.fonction() == null || lu.fonction().isBlank() ? null : coupe(lu.fonction().trim(), 150);
+        reprendreFonction = fonctionLue != null && isSansFonction();
         avertissementSalarie = null;
         if (lu.salarie() != null && !lu.salarie().isBlank() && salarie.getNom() != null
                 && !sansAccents(lu.salarie()).contains(sansAccents(salarie.getNom()).trim()))
@@ -675,17 +681,25 @@ public class ObjectifsView implements Serializable {
             else { o.setOrigine(Objectif.ORIGINE_SALARIE); o.setStatut(Objectif.PROPOSE); proposes.add(o); }
             objectifDAO.save(o);
         }
-        boolean embaucheReprise = false;
-        if (reprendreEmbauche && dateEmbaucheLue != null) {
+        boolean embaucheReprise = false, fonctionReprise = false;
+        if ((reprendreEmbauche && dateEmbaucheLue != null) || (reprendreFonction && fonctionLue != null)) {
             Users u = userDAO.findAccountById(salarie.getId());
-            if (u != null && u.getDateEmbauche() == null) {   // jamais d'écrasement d'une date déjà renseignée
-                u.setDateEmbauche(dateEmbaucheLue);
-                embaucheReprise = userDAO.merge(u) == 1;
-                if (embaucheReprise) {
+            List<String> repris = new ArrayList<>();
+            // jamais d'écrasement d'une information déjà renseignée
+            if (u != null && reprendreEmbauche && dateEmbaucheLue != null && u.getDateEmbauche() == null) {
+                u.setDateEmbauche(dateEmbaucheLue); embaucheReprise = true;
+                repris.add("date d'embauche " + getDateEmbaucheLueTexte());
+            }
+            if (u != null && reprendreFonction && fonctionLue != null && (u.getFonction() == null || u.getFonction().isBlank())) {
+                u.setFonction(fonctionLue); fonctionReprise = true;
+                repris.add("fonction « " + fonctionLue + " »");
+            }
+            if (!repris.isEmpty()) {
+                if (userDAO.merge(u) == 1) {
                     salarie = userDAO.findAccountById(salarie.getId());
-                    auditService.log("UPDATE", "Objectifs", "Users", u.getId(), "Date d'embauche reprise de la fiche d'objectifs importée",
-                            u.getNomComplet() + " : " + new java.text.SimpleDateFormat("dd/MM/yyyy").format(dateEmbaucheLue) + " (« " + fichierImporte + " »)", true);
-                }
+                    auditService.log("UPDATE", "Objectifs", "Users", u.getId(), "Fiche du collaborateur complétée depuis la fiche d'objectifs importée",
+                            u.getNomComplet() + " : " + String.join(", ", repris) + " (« " + fichierImporte + " »)", true);
+                } else { embaucheReprise = false; fonctionReprise = false; }
             }
         }
         if (reprendreMission && missionLue != null) {
@@ -698,7 +712,8 @@ public class ObjectifsView implements Serializable {
         if (!proposes.isEmpty()) try { notifications.objectifPropose(objectifDAO.findFiche(f.getId()), proposes.get(0), loginBean.getUsers()); } catch (Exception ex) { }
         info(fixe ? l.size() + " objectif(s) fixé(s)" : l.size() + " proposition(s) envoyée(s) à votre hiérarchie",
                 (fixe ? "Ils sont validés. Vérifiez la pondération puis faites signer la fiche." : "Votre N+1 les validera ou les refusera avec un motif.")
-                        + (embaucheReprise ? " Date d'embauche renseignée : " + getDateEmbaucheLueTexte() + "." : ""));
+                        + (embaucheReprise ? " Date d'embauche renseignée : " + getDateEmbaucheLueTexte() + "." : "")
+                        + (fonctionReprise ? " Fonction renseignée : " + fonctionLue + "." : ""));
         brouillons = new ArrayList<>();
         org.primefaces.PrimeFaces.current().ajax().addCallbackParam("ok", true);
         charger();

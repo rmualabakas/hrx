@@ -16,6 +16,17 @@
                         #{objectifsView.peutFixer ? 'enregistrez : les objectifs seront fixés (validés).' : 'envoyez : ils seront proposés à votre N+1, qui les validera ou les refusera.'}</p>
                     <ui:fragment rendered="#{not empty objectifsView.avertissementSalarie}"><p class="hx-objimp__warn"><i class="pi pi-exclamation-triangle"></i> #{objectifsView.avertissementSalarie}</p></ui:fragment>
                     <ui:fragment rendered="#{not empty objectifsView.remarquesImport}"><p class="hx-objimp__note"><i class="pi pi-info-circle"></i> Remarque de l'IA : #{objectifsView.remarquesImport}</p></ui:fragment>
+                    <ui:fragment rendered="#{not empty objectifsView.fonctionLue}">
+                        <div class="hx-objimp__mission">
+                            <ui:fragment rendered="#{objectifsView.sansFonction}">
+                                <p:selectBooleanCheckbox value="#{objectifsView.reprendreFonction}" itemLabel="Renseigner la fonction du collaborateur : #{objectifsView.fonctionLue}"/>
+                                <p class="hx-objimp__mission-txt">Lue sur la fiche ; aucune fonction n'est encore enregistrée pour #{objectifsView.salarie.nomComplet}.</p>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{not objectifsView.sansFonction}">
+                                <p class="hx-objimp__mission-txt"><i class="pi pi-briefcase"></i> Fonction lue sur la fiche : #{objectifsView.fonctionLue}. Elle n'est pas reprise : la fonction enregistrée est « #{objectifsView.salarie.fonction} ».</p>
+                            </ui:fragment>
+                        </div>
+                    </ui:fragment>
                     <ui:fragment rendered="#{not empty objectifsView.dateEmbaucheLue}">
                         <div class="hx-objimp__mission">
                             <ui:fragment rendered="#{objectifsView.sansDateEmbauche}">

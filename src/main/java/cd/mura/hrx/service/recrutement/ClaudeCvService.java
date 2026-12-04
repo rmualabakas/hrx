@@ -115,6 +115,7 @@ public class ClaudeCvService {
     public record FicheObjectifsLue(
             @JsonPropertyDescription("Nom et prénom du salarié tels qu'écrits sur la fiche, chaîne vide si absents") String salarie,
             @JsonPropertyDescription("Exercice de la fiche (année), -1 si absent") int exercice,
+            @JsonPropertyDescription("Fonction ou poste occupé par le salarié tel qu'écrit sur la fiche (ex. « Chargé de support monétique »), chaîne vide si absent") String fonction,
             @JsonPropertyDescription("Date d'embauche du salarié telle qu'indiquée sur la fiche, au format AAAA-MM-JJ (jour 01 si seuls le mois et l'année figurent), chaîne vide si absente ou illisible") String dateEmbauche,
             @JsonPropertyDescription("Mission du poste telle qu'écrite (une ligne par point), chaîne vide si absente") String mission,
             @JsonPropertyDescription("Objectifs lus, dans l'ordre du document") List<ObjectifLu> objectifs,
