@@ -322,25 +322,47 @@
 
                     <h:panelGroup id="ldapResult" layout="block">
                         <ui:fragment rendered="#{ldapUserImporter.hasUsers}">
-                            <div class="hx-ldap__stats">
+                            <h:panelGroup id="ldapStats" layout="block" styleClass="hx-ldap__stats">
                                 <span><strong>#{ldapUserImporter.totalFound}</strong> trouvés</span>
                                 <span><strong>#{ldapUserImporter.totalActive}</strong> actifs</span>
                                 <span><strong>#{ldapUserImporter.totalDisabled}</strong> désactivés</span>
                                 <span><strong>#{ldapUserImporter.totalAlreadyExists}</strong> déjà importés</span>
                                 <span class="hx-ldap__sel"><strong>#{ldapUserImporter.totalSelected}</strong> sélectionnés</span>
-                                <p:commandLink value="Tous les actifs" styleClass="hx-link-sm" process="@this" update="@form" actionListener="#{ldapUserImporter.selectAllActiveUsers}"/>
-                                <p:commandLink value="Aucun" styleClass="hx-link-sm" process="@this" update="@form" actionListener="#{ldapUserImporter.unselectAll}"/>
-                            </div>
-                            <p:dataTable id="ldapTable" var="lu" value="#{ldapUserImporter.availableUsers}" rowKey="#{lu.login}"
-                                         selection="#{ldapUserImporter.selectedUsers}" scrollable="true" scrollHeight="320" styleClass="hx-table hx-table--compact" emptyMessage="Aucun compte trouvé.">
-                                <p:ajax event="rowSelectCheckbox" update=":frmLdap:ldapResult" process=":frmLdap:ldapTable"/>
-                                <p:ajax event="rowUnselectCheckbox" update=":frmLdap:ldapResult" process=":frmLdap:ldapTable"/>
-                                <p:ajax event="toggleSelect" update=":frmLdap:ldapResult" process=":frmLdap:ldapTable"/>
-                                <p:column selectionMode="multiple" style="width: 40px;"/>
+                                <p:commandLink value="Tous les actifs" styleClass="hx-link-sm" process="@this :frmLdap:ldapTable" update=":frmLdap:ldapResult" actionListener="#{ldapUserImporter.selectAllActiveUsers}"/>
+                                <p:commandLink value="Aucun" styleClass="hx-link-sm" process="@this :frmLdap:ldapTable" update=":frmLdap:ldapResult" actionListener="#{ldapUserImporter.unselectAll}"/>
+                            </h:panelGroup>
+                            <p:dataTable id="ldapTable" widgetVar="ldapTbl" var="lu" value="#{ldapUserImporter.availableUsers}" rowKey="#{lu.login}"
+                                         filteredValue="#{ldapUserImporter.filteredUsers}" globalFilterFunction="#{ldapUserImporter.filtreGlobal}" filterDelay="300"
+                                         selectionMode="multiple" selectionRowMode="add" selectAllFilteredOnly="true"
+                                         selection="#{ldapUserImporter.selectedUsers}" scrollable="true" scrollHeight="320" styleClass="hx-table hx-table--compact hx-ldap__table"
+                                         emptyMessage="Aucun compte ne correspond à la recherche.">
+                                <f:facet name="header">
+                                    <div class="hx-ldap__filtres">
+                                        <span class="hx-search"><i class="pi pi-search"></i>
+                                            <p:inputText id="globalFilter" placeholder="Nom, identifiant ou e-mail…" onkeyup="PF('ldapTbl').filter()" autocomplete="off"/>
+                                        </span>
+                                        <small>La case de l'en-tête coche ou décoche toutes les lignes affichées.</small>
+                                    </div>
+                                </f:facet>
+                                <p:ajax event="rowSelectCheckbox" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
+                                <p:ajax event="rowUnselectCheckbox" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
+                                <p:ajax event="rowSelect" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
+                                <p:ajax event="rowUnselect" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
+                                <p:ajax event="toggleSelect" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
+                                <p:column selectionBox="true" style="width: 44px; text-align: center;"/>
                                 <p:column headerText="Collaborateur"><strong>#{lu.prenom} #{lu.nom}</strong><br/><small class="hx-cell-sub">#{lu.login}</small></p:column>
                                 <p:column headerText="E-mail">#{lu.email}</p:column>
                                 <p:column headerText="Téléphone">#{lu.phone}</p:column>
-                                <p:column headerText="État annuaire" style="width: 130px;"><span class="hx-badge #{lu.statut eq 1 ? 'hx-badge--done' : 'hx-badge--draft'}">#{lu.statut eq 1 ? 'Actif' : 'Désactivé'}</span></p:column>
+                                <p:column headerText="État annuaire" style="width: 150px;" filterBy="#{lu.statut eq 1 ? 'actif' : 'desactive'}" filterMatchMode="exact">
+                                    <f:facet name="filter">
+                                        <p:selectOneMenu onchange="PF('ldapTbl').filter()" styleClass="hx-ldap__etat">
+                                            <f:selectItem itemLabel="Tous" itemValue="#{null}" noSelectionOption="true"/>
+                                            <f:selectItem itemLabel="Actifs" itemValue="actif"/>
+                                            <f:selectItem itemLabel="Désactivés" itemValue="desactive"/>
+                                        </p:selectOneMenu>
+                                    </f:facet>
+                                    <span class="hx-badge #{lu.statut eq 1 ? 'hx-badge--done' : 'hx-badge--draft'}">#{lu.statut eq 1 ? 'Actif' : 'Désactivé'}</span>
+                                </p:column>
                             </p:dataTable>
                         </ui:fragment>
                         <ui:fragment rendered="#{not ldapUserImporter.hasUsers}">

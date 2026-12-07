@@ -2321,3 +2321,10 @@ a.hx-contest-btn--ghost:hover { background: var(--hx-surface-2); color: var(--hx
 /* Fiche d'essai : réalisés numériques, et cellules que le directeur peut corriger */
 body .hx-essai-rin.ui-inputnumber input, body .hx-essai-rin input.ui-inputfield { width: 64px; padding: 4px 6px; text-align: center; }
 .hx-essai-r.is-rev { background: color-mix(in srgb, var(--hx-primary) 7%, transparent); }
+
+/* Import LDAP : recherche, filtre d'état et case « tout sélectionner » */
+.hx-ldap__filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hx-s3); }
+.hx-ldap__filtres small { color: var(--hx-muted); font-size: var(--hx-fs-xs); }
+.hx-ldap__table .ui-datatable-header { background: transparent; border: 0; padding: 0 0 var(--hx-s2); text-align: left; }
+.hx-ldap__table .ui-selection-column .ui-chkbox { display: inline-flex; }
+.hx-ldap__table .ui-column-filter.ui-selectonemenu, .hx-ldap__etat { min-width: 120px; margin-top: 4px; }

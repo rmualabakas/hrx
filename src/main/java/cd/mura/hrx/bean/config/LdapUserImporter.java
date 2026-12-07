@@ -26,9 +26,12 @@ import javax.naming.NamingEnumeration;
 import javax.naming.NamingException;
 import javax.naming.directory.*;
 import java.io.Serializable;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Hashtable;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 /** Bean professionnel pour l'importation d'utilisateurs depuis Active Directory/LDAP */
 @Named
@@ -57,6 +60,7 @@ public class LdapUserImporter implements Serializable {
     private Profil profilDefault;
     private List<Users> availableUsers;     // Utilisateurs trouvés dans LDAP
     private List<Users> selectedUsers;      // Utilisateurs sélectionnés pour import
+    private List<Users> filteredUsers;      // Lignes visibles après filtrage du tableau
 
     // Statistiques
     private int totalFound = 0;
@@ -518,6 +522,34 @@ public class LdapUserImporter implements Serializable {
         totalActive = 0;
         totalDisabled = 0;
         totalAlreadyExists = 0;
+        filteredUsers = null;
+    }
+
+    /**
+     * Recherche libre du tableau d'import : prénom, nom, identifiant ou e-mail,
+     * sans tenir compte des accents ni de la casse. Chaque mot doit être trouvé.
+     */
+    public boolean filtreGlobal(Object valeur, Object filtre, Locale locale) {
+        String f = filtre == null ? "" : sansAccents(filtre.toString()).trim();
+        if (f.isEmpty()) {
+            return true;
+        }
+        if (!(valeur instanceof Users u)) {
+            return false;
+        }
+        String texte = sansAccents(String.join(" ",
+                Objects.toString(u.getPrenom(), ""), Objects.toString(u.getNom(), ""),
+                Objects.toString(u.getLogin(), ""), Objects.toString(u.getEmail(), "")));
+        for (String mot : f.split("\\s+")) {
+            if (!texte.contains(mot)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String sansAccents(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
     /**
