@@ -336,7 +336,7 @@ public class CvthequeView implements Serializable {
     public String niveauLabel(Integer n) { return PosteCritere.niveauLabel(n); }
     public String decisionLabel(String d) { return CvAnalyse.decisionLabel(d); }
     public String icone(Cv c) {
-        return switch (c.getExtension()) { case "pdf" -> "pi-file-pdf"; case "docx" -> "pi-file-word"; case "txt" -> "pi-file"; default -> "pi-image"; };
+        return switch (c.getExtension()) { case "pdf" -> "pi-file-pdf"; case "doc", "docx" -> "pi-file-word"; case "txt" -> "pi-file"; default -> "pi-image"; };
     }
     public String experienceLabel(Cv cv) {
         if (cv.getExperienceAnnees() == null) return "—";

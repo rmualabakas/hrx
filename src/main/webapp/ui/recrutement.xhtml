@@ -139,11 +139,11 @@
                         </div>
                     </div>
                     <p:fileUpload listener="#{recrutementView.importerFiche}" mode="advanced" auto="true" multiple="false" dragDrop="true"
-                                  accept=".pdf,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Choisir la fiche" chooseIcon="pi pi-upload"
+                                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Choisir la fiche" chooseIcon="pi pi-upload"
                                   process="@form" update="@form" styleClass="hx-rec-upload hx-rec-import__up"
                                   onstart="hxAttente.envoi(this, {titre: 'Lecture de la fiche de poste', icone: 'pi-sparkles', etapes: ['Envoi du document', 'Lecture par l\'IA', 'Reprise de l\'en-tête du poste', 'Proposition des critères de sélection'], rythme: [2, 12, 22], note: 'Un document scanné prend en général 20 à 40 secondes.'})"
                                   oncomplete="hxAttente.suite(this)" onerror="hxAttente.suite(this)" onvalidationfailure="hxAttente.suite(this)">
-                        <p:validateFile allowTypes="/(\.|\/)(pdf|docx|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
+                        <p:validateFile allowTypes="/(\.|\/)(pdf|docx?|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
                     </p:fileUpload>
                 </div>
 
@@ -319,11 +319,11 @@
                     <div class="hx-rec-depot__upload">
                         <p:fileUpload listener="#{recrutementView.recevoir}" mode="advanced" multiple="true" auto="true" dragDrop="true"
                                       sequential="true"
-                                      accept=".pdf,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Déposer des CV" chooseIcon="pi pi-upload"
+                                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Déposer des CV" chooseIcon="pi pi-upload"
                                       update="classement kpis msgRec actionsAnalyse avancement" styleClass="hx-rec-upload"
                                       onstart="hxAttente.envoi(this, {titre: 'Import des CV', icone: 'pi-file-import', compteur: true, note: 'Rangement dans la CVthèque et ajout au poste ; un CV déjà reçu n\'est pas importé deux fois.'})"
                                       oncomplete="hxAttente.suite(this)" onerror="hxAttente.suite(this)" onvalidationfailure="hxAttente.suite(this)">
-                            <p:validateFile allowTypes="/(\.|\/)(pdf|docx|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
+                            <p:validateFile allowTypes="/(\.|\/)(pdf|docx?|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
                         </p:fileUpload>
                         <p class="hx-field__help">Glissez les CV ici ou cliquez sur « Déposer des CV » : PDF, Word, scans et photos acceptés, tous modèles. Ils sont aussi rangés dans la CVthèque (Candidatures / #{recrutementView.courant.intitule}).</p>
                     </div>
@@ -420,7 +420,7 @@
                                     <li>
                                         <div class="hx-rec-exc__who">
                                             <strong>#{e.cv.nomAffiche}</strong>
-                                            <small><i class="pi #{e.cv.extension eq 'pdf' ? 'pi-file-pdf' : (e.cv.extension eq 'docx' ? 'pi-file-word' : 'pi-file')}"></i> #{e.cv.nomFichier} · #{e.cv.tailleLisible}</small>
+                                            <small><i class="pi #{e.cv.extension eq 'pdf' ? 'pi-file-pdf' : (e.cv.extension eq 'docx' or e.cv.extension eq 'doc' ? 'pi-file-word' : 'pi-file')}"></i> #{e.cv.nomFichier} · #{e.cv.tailleLisible}</small>
                                         </div>
                                         <div class="hx-rec-exc__why">
                                             <b>#{recrutementView.causeErreur(e)}</b> <span class="hx-rec-exc__step">#{recrutementView.etapeErreur(e)}</span>
@@ -530,7 +530,7 @@
                                                 <ui:fragment rendered="#{not empty recrutementView.emploiActuel(x.cv)}">
                                                     <em class="hx-rec-cand__job"><i class="pi pi-briefcase"></i> #{recrutementView.emploiActuel(x.cv).enCours ? '' : 'Dernier : '}#{recrutementView.emploiActuel(x.cv).libelle}</em>
                                                 </ui:fragment>
-                                                <small><i class="pi #{x.cv.extension eq 'pdf' ? 'pi-file-pdf' : (x.cv.extension eq 'docx' ? 'pi-file-word' : (x.cv.extension eq 'txt' ? 'pi-file' : 'pi-image'))}"></i> #{x.cv.nomFichier}</small>
+                                                <small><i class="pi #{x.cv.extension eq 'pdf' ? 'pi-file-pdf' : (x.cv.extension eq 'docx' or x.cv.extension eq 'doc' ? 'pi-file-word' : (x.cv.extension eq 'txt' ? 'pi-file' : 'pi-image'))}"></i> #{x.cv.nomFichier}</small>
                                             </td>
                                             <td class="is-score">
                                                 <ui:fragment rendered="#{x.terminee}">
@@ -654,10 +654,10 @@
             <!-- ============================== Dialogue : aperçu du CV ============================== -->
             <p:dialog id="dlgApercu" widgetVar="dlgApc" header="#{empty recrutementView.selection ? 'CV' : recrutementView.selection.cv.nomFichier}" modal="true" width="900" responsive="true" closeOnEscape="true" styleClass="hx-dialog hx-rec-apercu"
                       onHide="document.getElementById('cvFrame') &amp;&amp; (document.getElementById('cvFrame').src='about:blank')">
-                <ui:fragment rendered="#{not empty recrutementView.apercuId and recrutementView.selection.cv.extension ne 'docx'}">
+                <ui:fragment rendered="#{not empty recrutementView.apercuId and recrutementView.selection.cv.extension ne 'docx' and recrutementView.selection.cv.extension ne 'doc'}">
                     <iframe id="cvFrame" src="#{request.contextPath}/cv/#{recrutementView.apercuId}" title="Aperçu du CV"></iframe>
                 </ui:fragment>
-                <ui:fragment rendered="#{not empty recrutementView.apercuId and recrutementView.selection.cv.extension eq 'docx'}">
+                <ui:fragment rendered="#{not empty recrutementView.apercuId and (recrutementView.selection.cv.extension eq 'docx' or recrutementView.selection.cv.extension eq 'doc')}">
                     <div class="hx-empty"><i class="pi pi-file-word"></i><strong>Aperçu indisponible pour un document Word</strong>
                         <a href="#{request.contextPath}/cv/#{recrutementView.apercuId}?dl=1" class="hx-link-sm"><i class="pi pi-download"></i> Télécharger le fichier</a></div>
                 </ui:fragment>

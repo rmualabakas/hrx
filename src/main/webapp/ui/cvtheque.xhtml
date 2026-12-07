@@ -83,11 +83,11 @@
                     <div class="hx-cvt__upload">
                         <p:fileUpload listener="#{cvthequeView.recevoir}" mode="advanced" multiple="true" auto="true" dragDrop="true" sequential="true"
                                      
-                                      accept=".pdf,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Importer des CV ici" chooseIcon="pi pi-upload"
+                                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Importer des CV ici" chooseIcon="pi pi-upload"
                                       update="contenu msgCvt" styleClass="hx-rec-upload" rendered="#{not cvthequeView.archives}"
                                       onstart="hxAttente.envoi(this, {titre: 'Import des CV', icone: 'pi-file-import', compteur: true, note: 'Rangement dans le dossier ouvert ; un CV déjà présent dans la CVthèque n\'est pas importé deux fois.'})"
                                       oncomplete="hxAttente.suite(this)" onerror="hxAttente.suite(this)" onvalidationfailure="hxAttente.suite(this)">
-                            <p:validateFile allowTypes="/(\.|\/)(pdf|docx|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
+                            <p:validateFile allowTypes="/(\.|\/)(pdf|docx?|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
                         </p:fileUpload>
                     </div>
 

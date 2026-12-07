@@ -183,7 +183,7 @@ public class RecrutementView implements Serializable {
     // ------------------------------------------------------------------ import d'une fiche de poste (modèle BGFIBank)
 
     private static final Map<String, String> TYPES_FICHE = Map.of("pdf", "application/pdf", "jpg", "image/jpeg", "jpeg", "image/jpeg",
-            "png", "image/png", "webp", "image/webp", "docx", "docx", "txt", "text/plain");
+            "png", "image/png", "webp", "image/webp", "docx", "docx", "doc", "doc", "txt", "text/plain");
 
     /** Fait lire la fiche de poste par l'IA : les rubriques sont remplies et, pour un nouveau poste, les critères proposés. */
     public void importerFiche(FileUploadEvent e) {
@@ -200,9 +200,9 @@ public class RecrutementView implements Serializable {
             String nom = e.getFile().getFileName();
             String ext = nom.contains(".") ? nom.substring(nom.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
             String mime = TYPES_FICHE.get(ext);
-            if (mime == null) { error("Format non pris en charge", "Fiche de poste en PDF (même scanné), Word (.docx), image ou texte."); return; }
+            if (mime == null) { error("Format non pris en charge", "Fiche de poste en PDF (même scanné), Word (.doc ou .docx), image ou texte."); return; }
             byte[] contenu = e.getFile().getContent();
-            String texte = "docx".equals(ext) || "txt".equals(ext) ? AnalyseMoteur.texte(contenu, ext) : null;
+            String texte = "docx".equals(ext) || "doc".equals(ext) || "txt".equals(ext) ? AnalyseMoteur.texte(contenu, ext) : null;
             ClaudeCvService.FichePoste f = claude.lireFiche(appDAO.findFirst(), contenu, mime, nom, texte);
             appliquer(f);
             auditService.updated("Recrutement", "Poste", edit.getId(), "Import d'une fiche de poste par l'IA", nom);

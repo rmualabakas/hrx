@@ -26,7 +26,7 @@ public class CvthequeService {
     @EJB private AppDAO appDAO;
 
     public static final Map<String, String> TYPES = Map.of(
-            "pdf", "application/pdf", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "pdf", "application/pdf", "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "doc", "application/msword",
             "jpg", "image/jpeg", "jpeg", "image/jpeg", "png", "image/png", "webp", "image/webp", "txt", "text/plain");
     public static final String RACINE_CANDIDATURES = "Candidatures";
 
@@ -52,7 +52,7 @@ public class CvthequeService {
     public Cv importer(byte[] contenu, String nomFichier, Integer dossierId, int userId) {
         String ext = extension(nomFichier);
         String mime = TYPES.get(ext);
-        if (mime == null) throw new IllegalArgumentException("Format non pris en charge pour « " + nomFichier + " » : PDF, Word (.docx), image (JPG, PNG) ou texte.");
+        if (mime == null) throw new IllegalArgumentException("Format non pris en charge pour « " + nomFichier + " » : PDF, Word (.doc, .docx), image (JPG, PNG) ou texte.");
         if (contenu == null || contenu.length == 0) throw new IllegalArgumentException("Le fichier « " + nomFichier + " » est vide.");
         String sha = sha256(contenu);
         List<Cv> ex = em.createQuery("select c from Cv c where c.sha256 = :s", Cv.class).setParameter("s", sha).getResultList();
