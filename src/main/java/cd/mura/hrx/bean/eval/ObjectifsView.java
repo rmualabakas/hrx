@@ -545,7 +545,7 @@ public class ObjectifsView implements Serializable {
     private boolean reprendreMission;
 
     private static final Map<String, String> TYPES_IMPORT = Map.of("pdf", "application/pdf", "jpg", "image/jpeg", "jpeg", "image/jpeg",
-            "png", "image/png", "webp", "image/webp", "docx", "docx", "txt", "text/plain");
+            "png", "image/png", "webp", "image/webp", "docx", "docx", "doc", "doc", "txt", "text/plain");
 
     public boolean isPeutImporter() { return isPeutFixer() || isPeutProposer(); }
     public boolean isIaActive() {
@@ -568,9 +568,9 @@ public class ObjectifsView implements Serializable {
             String nom = e.getFile().getFileName();
             String ext = nom.contains(".") ? nom.substring(nom.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
             String mime = TYPES_IMPORT.get(ext);
-            if (mime == null) { error("Format non pris en charge", "Fiche en Word (.docx), PDF (même scanné), image ou texte. Un ancien .doc est à réenregistrer en .docx."); return; }
+            if (mime == null) { error("Format non pris en charge", "Fiche en Word (.doc ou .docx), PDF (même scanné), image ou texte."); return; }
             byte[] contenu = e.getFile().getContent();
-            String texte = "docx".equals(ext) || "txt".equals(ext) ? cd.mura.hrx.service.recrutement.AnalyseMoteur.texte(contenu, ext) : null;
+            String texte = "docx".equals(ext) || "doc".equals(ext) || "txt".equals(ext) ? cd.mura.hrx.service.recrutement.AnalyseMoteur.texte(contenu, ext) : null;
             StringBuilder rub = new StringBuilder();
             for (NatureObjectif n : natures)
                 rub.append(n.getCode()).append(" : ").append(n.getGroupe()).append(" - ").append(n.getLibelle())
