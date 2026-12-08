@@ -2381,4 +2381,5 @@ body .hx-essai-rin.ui-inputnumber input, body .hx-essai-rin input.ui-inputfield 
 .hx-modifs__row s { color: var(--hx-muted); }
 .hx-modifs__row ins { text-decoration: none; font-weight: 600; color: var(--hx-text-strong); }
 .hx-ce__zone { display: flex; flex-direction: column; gap: var(--hx-s4); }
-.hx-ce__zone > .hx-card { margin: 0; }
+.hx-ce__zone > .hx-card { margin: 0; padding: var(--hx-s4) var(--hx-s5); }
+.hx-ce__zone > .hx-card > .hx-section-title { margin-top: 0; }
