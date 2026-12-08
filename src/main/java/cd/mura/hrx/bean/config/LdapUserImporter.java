@@ -525,6 +525,55 @@ public class LdapUserImporter implements Serializable {
         filteredUsers = null;
     }
 
+    /*
+     * Sélection du tableau d'import. PrimeFaces 15 remplace la sélection par les seules lignes filtrées quand on
+     * coche l'en-tête, et la vide entièrement quand on le décoche : les comptes cochés sous un autre filtre seraient
+     * perdus. Le tableau lit donc la sélection ici mais ne l'écrit jamais ; elle n'évolue que par les événements.
+     */
+    public List<Users> getSelectionTable() {
+        return selectedUsers;
+    }
+
+    public void setSelectionTable(List<Users> ignoree) {
+        // volontairement sans effet : voir ci-dessus
+    }
+
+    public void surSelection(org.primefaces.event.SelectEvent<Users> e) {
+        ajouter(e.getObject());
+    }
+
+    public void surDeselection(org.primefaces.event.UnselectEvent<Users> e) {
+        if (e.getObject() != null) {
+            String login = e.getObject().getLogin();
+            selectedUsers.removeIf(u -> Objects.equals(u.getLogin(), login));
+        }
+    }
+
+    /** Case de l'en-tête : coche ou décoche les seules lignes affichées, sans toucher aux autres. */
+    public void surToutCocher(org.primefaces.event.ToggleSelectEvent e) {
+        List<Users> visibles = filteredUsers != null ? filteredUsers : availableUsers;
+        if (e.isSelected()) {
+            visibles.forEach(this::ajouter);
+        } else {
+            java.util.Set<String> logins = new java.util.HashSet<>();
+            visibles.forEach(u -> logins.add(u.getLogin()));
+            selectedUsers.removeIf(u -> logins.contains(u.getLogin()));
+        }
+    }
+
+    /** Après un filtrage, les cases cochées affichées reprennent la sélection tenue ici (et non celle du navigateur). */
+    public void apresFiltre(jakarta.faces.event.AjaxBehaviorEvent e) {
+        java.util.Set<String> cles = new java.util.HashSet<>();
+        selectedUsers.forEach(u -> cles.add(u.getLogin()));
+        ((org.primefaces.component.datatable.DataTable) e.getComponent()).setSelectedRowKeys(cles);
+    }
+
+    private void ajouter(Users u) {
+        if (u != null && selectedUsers.stream().noneMatch(s -> Objects.equals(s.getLogin(), u.getLogin()))) {
+            selectedUsers.add(u);
+        }
+    }
+
     /**
      * Recherche libre du tableau d'import : prénom, nom, identifiant ou e-mail,
      * sans tenir compte des accents ni de la casse. Chaque mot doit être trouvé.

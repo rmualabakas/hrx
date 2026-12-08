@@ -334,21 +334,22 @@
                             <p:dataTable id="ldapTable" widgetVar="ldapTbl" var="lu" value="#{ldapUserImporter.availableUsers}" rowKey="#{lu.login}"
                                          filteredValue="#{ldapUserImporter.filteredUsers}" globalFilterFunction="#{ldapUserImporter.filtreGlobal}" filterDelay="300"
                                          selectionMode="multiple" selectionRowMode="add" selectAllFilteredOnly="true"
-                                         selection="#{ldapUserImporter.selectedUsers}" scrollable="true" scrollHeight="320" styleClass="hx-table hx-table--compact hx-ldap__table"
+                                         selection="#{ldapUserImporter.selectionTable}" scrollable="true" scrollHeight="320" styleClass="hx-table hx-table--compact hx-ldap__table"
                                          emptyMessage="Aucun compte ne correspond à la recherche.">
                                 <f:facet name="header">
                                     <div class="hx-ldap__filtres">
                                         <span class="hx-search"><i class="pi pi-search"></i>
-                                            <p:inputText id="globalFilter" placeholder="Nom, identifiant ou e-mail…" onkeyup="PF('ldapTbl').filter()" autocomplete="off"/>
+                                            <p:inputText id="globalFilter" placeholder="Nom, identifiant ou e-mail…" oninput="PF('ldapTbl').filter()" autocomplete="off"/>
                                         </span>
                                         <small>La case de l'en-tête coche ou décoche toutes les lignes affichées.</small>
                                     </div>
                                 </f:facet>
-                                <p:ajax event="rowSelectCheckbox" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
-                                <p:ajax event="rowUnselectCheckbox" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
-                                <p:ajax event="rowSelect" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
-                                <p:ajax event="rowUnselect" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
-                                <p:ajax event="toggleSelect" update=":frmLdap:ldapStats" process=":frmLdap:ldapTable"/>
+                                <p:ajax event="rowSelectCheckbox" listener="#{ldapUserImporter.surSelection}" update=":frmLdap:ldapStats" process="@this"/>
+                                <p:ajax event="rowUnselectCheckbox" listener="#{ldapUserImporter.surDeselection}" update=":frmLdap:ldapStats" process="@this"/>
+                                <p:ajax event="rowSelect" listener="#{ldapUserImporter.surSelection}" update=":frmLdap:ldapStats" process="@this"/>
+                                <p:ajax event="rowUnselect" listener="#{ldapUserImporter.surDeselection}" update=":frmLdap:ldapStats" process="@this"/>
+                                <p:ajax event="filter" listener="#{ldapUserImporter.apresFiltre}" process="@this"/>
+                                <p:ajax event="toggleSelect" listener="#{ldapUserImporter.surToutCocher}" update=":frmLdap:ldapStats :frmLdap:ldapTable" process="@this"/>
                                 <p:column selectionBox="true" style="width: 44px; text-align: center;"/>
                                 <p:column headerText="Collaborateur"><strong>#{lu.prenom} #{lu.nom}</strong><br/><small class="hx-cell-sub">#{lu.login}</small></p:column>
                                 <p:column headerText="E-mail">#{lu.email}</p:column>
