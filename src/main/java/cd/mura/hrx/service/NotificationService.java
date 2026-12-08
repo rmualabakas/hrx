@@ -222,7 +222,8 @@ public class NotificationService {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
         envoyer(f.getSalarie(), "Vos objectifs " + f.getExercice() + " sont à consulter et signer",
                 gabarit("Votre fiche d'objectifs vous est transmise", "Bonjour " + prenom(f.getSalarie()) + ", <b>" + nom(n1) + "</b> vous transmet vos objectifs pour l'exercice " + f.getExercice()
-                        + ". Prenez-en connaissance : signez la fiche si elle vous convient, ou demandez la révision d'un objectif en précisant pourquoi. Votre N+1 signera après vous.",
+                        + (f.isSigneeN1() ? " et l'a déjà signée. Prenez-en connaissance : si elle vous convient, signez-la, elle sera alors définitive. Sinon, modifiez un objectif ou demandez sa révision : votre N+1 passera vos modifications en revue."
+                                          : ". Prenez-en connaissance : signez la fiche si elle vous convient, ou demandez la révision d'un objectif en précisant pourquoi. Votre N+1 signera après vous."),
                         fiche("Exercice", String.valueOf(f.getExercice()), "Objectifs", String.valueOf(f.getNbValides())), "Consulter mes objectifs", lienObjectifs(f), "À signer"));
     }
 
@@ -239,6 +240,73 @@ public class NotificationService {
                 gabarit("Fiche d'objectifs signée par les deux parties", "Bonjour " + prenom(f.getSalarie()) + ", votre fiche d'objectifs est signée. Elle servira de référence pour vos évaluations de l'année.", corps, "Consulter ma fiche", lienObjectifs(f), "Signée"));
         envoyer(f.getN1(), "Fiche d'objectifs signée : " + f.getSalarie().getNomComplet(),
                 gabarit("Fiche d'objectifs signée", "Bonjour " + prenom(f.getN1()) + ", la fiche d'objectifs de <b>" + nom(f.getSalarie()) + "</b> est signée par les deux parties.", corps, "Consulter la fiche", lienObjectifs(f), "Signée"));
+    }
+
+    // équipe : rattachements demandés par les utilisateurs
+    private String lienEquipe() { return base() + "/ui/constituerEquipe"; }
+    private static String poste(Users u) {
+        if (u == null) return "—";
+        String f = u.getFonction() == null || u.getFonction().isBlank() ? "" : esc(u.getFonction());
+        String d = u.getDirection() == null || u.getDirection().getNom() == null ? "" : esc(u.getDirection().getNom());
+        return f.isEmpty() && d.isEmpty() ? "—" : f + (f.isEmpty() || d.isEmpty() ? "" : " · ") + d;
+    }
+
+    /** La personne sollicitée est invitée à accepter ou refuser. */
+    public void demandeEquipe(cd.mura.hrx.entity.config.DemandeEquipe d) {
+        Users dest = d.getDestinataire(), auteur = d.getDemandeur();
+        boolean declaration = d.isDeclarationN1();
+        String accroche = d.isPourUnAutre()
+                ? "<b>" + nom(auteur) + "</b> souhaite vous rattacher à son équipe, sous <b>" + nom(d.getN1()) + "</b>, qui deviendrait votre <b>N+1</b> dans HRX. Si c'est bien le cas, acceptez. S'il s'agit d'une erreur, refusez."
+                : declaration
+                ? "<b>" + nom(auteur) + "</b> vous indique comme son <b>N+1</b> dans HRX. Si c'est bien le cas, acceptez : il (elle) rejoindra votre équipe. S'il s'agit d'une erreur, refusez."
+                : "<b>" + nom(auteur) + "</b> souhaite vous ajouter à son équipe : il (elle) deviendrait votre <b>N+1</b> dans HRX. Si c'est bien le cas, acceptez. S'il s'agit d'une erreur, refusez.";
+        List<String> kv = new java.util.ArrayList<>(List.of(declaration ? "Collaborateur" : "N+1 proposé", nom(d.isPourUnAutre() ? d.getN1() : auteur), "Poste", poste(d.isPourUnAutre() ? d.getN1() : auteur),
+                declaration ? "Son N+1 actuel" : "Votre N+1 actuel", nom(d.getAncienN1())));
+        if (d.isPourUnAutre()) { kv.add("Demandé par"); kv.add(nom(auteur) + " &middot; " + poste(auteur)); }
+        if (d.isFonctionChangee()) { kv.add("Fonction indiquée pour vous"); kv.add(esc(d.getFonctionProposee())); }
+        if (d.isSexeChange()) { kv.add("Sexe indiqué"); kv.add(esc(d.getSexeProposeLabel())); }
+        String corps = (d.getMessage() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(d.getMessage()) + "</blockquote>")
+                + fiche(kv.toArray(String[]::new))
+                + (d.isFonctionChangee() || d.isSexeChange() ? "<p style='margin:12px 0 0;font-size:13px;color:#6b7280'>Ces informations seront enregistrées sur votre compte si vous acceptez.</p>" : "");
+        envoyer(dest, declaration ? auteur.getNomComplet() + " vous indique comme son N+1" : auteur.getNomComplet() + " souhaite vous ajouter à son équipe",
+                gabarit(declaration ? "Un collaborateur vous désigne comme N+1" : "Demande d'ajout à une équipe", "Bonjour " + prenom(dest) + ", " + accroche,
+                        corps, "Accepter ou refuser", lienEquipe(), "Validation attendue"));
+    }
+
+    /** Réponse : le demandeur est prévenu ; à l'acceptation, l'ancien N+1 est informé du départ de son collaborateur. */
+    public void demandeEquipeRepondue(cd.mura.hrx.entity.config.DemandeEquipe d) {
+        boolean ok = cd.mura.hrx.entity.config.DemandeEquipe.ACCEPTEE.equals(d.getStatut());
+        Users dest = d.getDestinataire(), auteur = d.getDemandeur();
+        String lien = nom(d.getCollaborateur()) + " &rarr; N+1 : " + nom(d.getN1());
+        envoyer(auteur, ok ? dest.getNomComplet() + " a accepté votre demande" : dest.getNomComplet() + " a refusé votre demande",
+                gabarit(ok ? "Rattachement confirmé" : "Rattachement refusé",
+                        "Bonjour " + prenom(auteur) + ", <b>" + nom(dest) + "</b> a " + (ok ? "accepté" : "refusé") + " votre demande. "
+                                + (ok ? "L'organigramme est à jour." : "L'organigramme reste inchangé."),
+                        (ok || d.getMotifRefus() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #b45309;background:#fdf6ec;font-size:14px'>" + esc(d.getMotifRefus()) + "</blockquote>")
+                                + fiche("Rattachement", lien),
+                        "Voir mon équipe", lienEquipe(), ok ? "Accepté" : "Refusé"));
+        if (ok && d.isPourUnAutre())
+            envoyer(d.getN1(), d.getCollaborateur().getNomComplet() + " rejoint votre équipe",
+                    gabarit("Un collaborateur rejoint votre équipe", "Bonjour " + prenom(d.getN1()) + ", à la demande de <b>" + nom(auteur) + "</b>, <b>" + nom(d.getCollaborateur())
+                                    + "</b> vous est désormais rattaché(e) : vous êtes son N+1. Vous fixerez ses objectifs et l'évaluerez.",
+                            fiche("Rattachement", lien, "Poste", poste(d.getCollaborateur())), "Voir mon équipe", lienEquipe(), "Nouveau collaborateur"));
+        Users ancien = d.getAncienN1();
+        if (ok && ancien != null && ancien.getId() != d.getN1().getId() && ancien.getId() != auteur.getId())
+            envoyer(ancien, d.getCollaborateur().getNomComplet() + " a changé de N+1",
+                    gabarit("Un collaborateur quitte votre équipe", "Bonjour " + prenom(ancien) + ", <b>" + nom(d.getCollaborateur()) + "</b> est désormais rattaché(e) à <b>" + nom(d.getN1())
+                                    + "</b>. Ses fiches d'objectifs et d'évaluation encore ouvertes suivent son nouveau N+1. Si ce changement est une erreur, contactez la DCHT.",
+                            fiche("Rattachement", lien), "Voir mon équipe", lienEquipe(), "Information"));
+    }
+
+    /** Le collaborateur a signé une fiche qu'il a complétée ou modifiée : le N+1 passe en revue, valide et signe. */
+    public void ficheObjectifsSoumise(FicheObjectifs f, long nbModifs) {
+        Users n1 = f.getSalarie().getSuperieurHierarchique();
+        envoyer(n1, "Objectifs " + f.getExercice() + " de " + f.getSalarie().getNomComplet() + " : à passer en revue et signer",
+                gabarit("Le collaborateur a signé sa fiche d'objectifs", "Bonjour " + prenom(n1) + ", <b>" + nom(f.getSalarie()) + "</b> a signé sa fiche d'objectifs " + f.getExercice()
+                                + (nbModifs > 0 ? " en y apportant <b>" + nbModifs + " proposition" + (nbModifs > 1 ? "s ou modifications" : " ou modification") + "</b>. Passez-les en revue : les modifications sont affichées à côté de la version précédente." : ".")
+                                + " Si tout vous convient, validez et signez en une fois : la fiche est alors définitive.",
+                        fiche("Exercice", String.valueOf(f.getExercice()), "Objectifs", String.valueOf(f.getObjectifs().size()), "À passer en revue", String.valueOf(nbModifs)),
+                        "Passer en revue et signer", lienObjectifs(f), "À valider"));
     }
 
     public List<Users> destinatairesDcht() {

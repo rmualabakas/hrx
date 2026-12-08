@@ -32,6 +32,7 @@
     <url-mapping id="objectifs"><pattern value="/ui/objectifs"/><view-id value="/ui/objectifs.xhtml"/></url-mapping>
     <url-mapping id="fiche"><pattern value="/ui/fiche"/><view-id value="/ui/fiche.xhtml"/></url-mapping>
     <url-mapping id="equipe"><pattern value="/ui/equipe"/><view-id value="/ui/equipe.xhtml"/></url-mapping>
+    <url-mapping id="constituerEquipe"><pattern value="/ui/constituerEquipe"/><view-id value="/ui/constituerEquipe.xhtml"/></url-mapping>
     <url-mapping id="suiviObjectifs"><pattern value="/ui/suiviObjectifs"/><view-id value="/ui/suiviObjectifs.xhtml"/></url-mapping>
     <url-mapping id="organigramme"><pattern value="/ui/organigramme"/><view-id value="/ui/organigramme.xhtml"/></url-mapping>
     <url-mapping id="periodeEssai"><pattern value="/ui/periodeEssai"/><view-id value="/ui/periodeEssai.xhtml"/></url-mapping>

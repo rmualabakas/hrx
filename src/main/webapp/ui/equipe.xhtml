@@ -19,6 +19,7 @@
                     <p>Vos collaborateurs directs et ceux qui leur sont rattachés. Vous gérez les objectifs et les évaluations de vos collaborateurs directs ; pour les autres, vous suivez l'avancement.</p>
                 </div>
                 <div class="hx-page-head__actions">
+                    <p:button value="Constituer mon équipe" icon="pi pi-user-plus" outcome="/ui/constituerEquipe" styleClass="hx-btn-secondary"/>
                     <p:button value="Suivi des objectifs" icon="pi pi-flag" outcome="/ui/suiviObjectifs" styleClass="hx-btn-secondary"/>
                     <p:selectBooleanButton value="#{equipeView.inclureIndirects}" onLabel="Tout le périmètre" offLabel="Directs seulement" onIcon="pi pi-sitemap" offIcon="pi pi-user" styleClass="hx-day">
                         <p:ajax listener="#{equipeView.charger}" update="kpis grille barre"/>
@@ -157,6 +158,10 @@
                                               rendered="#{not empty equipeView.fiche(u)}" outcome="/ui/fiche">
                                         <f:param name="id" value="#{equipeView.fiche(u).id}"/>
                                     </p:button>
+                                    <p:commandButton value="Retirer" icon="pi pi-user-minus" styleClass="hx-btn-secondary hx-btn-sm" process="@this" title="Retirer de la campagne (auto-évaluation pas encore soumise)"
+                                                     rendered="#{equipeView.peutRetirer(u)}" actionListener="#{equipeView.retirer(u)}" update=":grille :kpis :bandeau :globalGrowl">
+                                        <p:confirm header="Retirer de la campagne" message="#{u.nomComplet} sera retiré(e) de la campagne et sa fiche d'évaluation supprimée, avec ce qu'il (elle) a déjà saisi. Vous pourrez l'intégrer de nouveau plus tard." icon="pi pi-exclamation-triangle"/>
+                                    </p:commandButton>
                                 </ui:fragment>
                                 <ui:fragment rendered="#{not equipeView.isDirect(u)}">
                                     <p:button value="#{equipeView.actionHierarchique(u)}" icon="pi #{equipeView.actionHierarchique(u) eq 'Donner mon avis' ? 'pi-briefcase' : 'pi-check'}" styleClass="hx-btn-sm"
@@ -230,6 +235,10 @@
                                                       rendered="#{not empty equipeView.fiche(u)}" outcome="/ui/fiche">
                                                 <f:param name="id" value="#{equipeView.fiche(u).id}"/>
                                             </p:button>
+                                            <p:commandButton icon="pi pi-user-minus" title="Retirer de la campagne" styleClass="hx-icon-btn hx-icon-btn--danger" process="@this"
+                                                             rendered="#{equipeView.peutRetirer(u)}" actionListener="#{equipeView.retirer(u)}" update=":grille :kpis :bandeau :globalGrowl">
+                                                <p:confirm header="Retirer de la campagne" message="#{u.nomComplet} sera retiré(e) de la campagne et sa fiche d'évaluation supprimée, avec ce qu'il (elle) a déjà saisi. Vous pourrez l'intégrer de nouveau plus tard." icon="pi pi-exclamation-triangle"/>
+                                            </p:commandButton>
                                         </ui:fragment>
                                         <ui:fragment rendered="#{not equipeView.isDirect(u)}">
                                             <p:button icon="pi #{equipeView.actionHierarchique(u) eq 'Donner mon avis' ? 'pi-briefcase' : 'pi-check'}" title="#{equipeView.actionHierarchique(u)}" styleClass="hx-icon-btn hx-icon-btn--primary"
@@ -247,6 +256,10 @@
                     </div>
                 </ui:fragment>
             </h:panelGroup>
+            <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="460">
+                <p:commandButton value="Annuler" type="button" styleClass="ui-confirmdialog-no hx-btn-secondary" icon="pi pi-times"/>
+                <p:commandButton value="Confirmer" type="button" styleClass="ui-confirmdialog-yes" icon="pi pi-check"/>
+            </p:confirmDialog>
         </h:form>
 
         <!-- Population évaluable -->

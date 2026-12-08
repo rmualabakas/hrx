@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:p="http://primefaces.org/ui"
+                template="/WEB-INF/template.xhtml">
+
+    <ui:param name="pageTitle" value="Constituer mon équipe"/>
+    <ui:param name="pageSubtitle" value="Mon N+1 et mes collaborateurs"/>
+    <ui:define name="title">Constituer mon équipe</ui:define>
+
+    <ui:define name="content">
+        <h:form id="frmCe" prependId="false">
+            <div class="hx-page-head">
+                <div>
+                    <h2>Constituer mon équipe</h2>
+                    <p>Ajoutez vos collaborateurs ou indiquez votre N+1. Pour éviter les erreurs, chaque rattachement doit être <b>accepté par l'autre personne</b> ; en attendant, il figure dans votre organigramme avec la mention « en attente de validation ».</p>
+                </div>
+                <div class="hx-page-head__actions">
+                    <p:commandButton value="Indiquer mon N+1" icon="pi pi-arrow-up" styleClass="hx-btn-secondary" process="@this"
+                                     actionListener="#{constituerEquipeView.nouvelleDemande('n1')}" update=":dlgDemande" oncomplete="PF('dlgDemande').show()"/>
+                    <p:commandButton value="Ajouter un collaborateur" icon="pi pi-user-plus" process="@this"
+                                     actionListener="#{constituerEquipeView.nouvelleDemande('collaborateur')}" update=":dlgDemande" oncomplete="PF('dlgDemande').show()"/>
+                </div>
+            </div>
+
+            <h:panelGroup id="ceZone" layout="block" styleClass="hx-ce__zone">
+                <!-- Demandes à traiter -->
+                <ui:fragment rendered="#{not empty constituerEquipeView.ATraiter}">
+                    <section class="hx-card hx-ce__inbox" aria-labelledby="ceInbox">
+                        <h3 id="ceInbox" class="hx-section-title"><i class="pi pi-inbox"></i> À valider par vous <span class="hx-tabs__count">#{constituerEquipeView.ATraiter.size()}</span></h3>
+                        <ui:repeat value="#{constituerEquipeView.ATraiter}" var="d">
+                            <div class="hx-ce__req">
+                                <span class="hx-avatar #{empty photo.url(d.demandeur) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(d.demandeur)}"><img src="#{photo.url(d.demandeur)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(d.demandeur)}">#{constituerEquipeView.initiales(d.demandeur)}</ui:fragment></span>
+                                <div class="hx-ce__req-txt">
+                                    <strong>#{d.declarationN1 ? d.demandeur.nomComplet.concat(' vous indique comme son N+1') : d.demandeur.nomComplet.concat(' souhaite vous ajouter à son équipe')}</strong>
+                                    <small>#{empty d.demandeur.fonction ? 'Fonction non renseignée' : d.demandeur.fonction} · demande du <h:outputText value="#{d.dateDemande}"><f:convertDateTime pattern="dd/MM/yyyy 'à' HH:mm"/></h:outputText></small>
+                                </div>
+                                <p:commandButton value="Lire et répondre" icon="pi pi-eye" styleClass="hx-btn-sm" process="@this"
+                                                 actionListener="#{constituerEquipeView.ouvrir(d)}" update=":dlgReponse" oncomplete="PF('dlgReponse').show()"/>
+                            </div>
+                        </ui:repeat>
+                    </section>
+                </ui:fragment>
+
+                <!-- Mini organigramme -->
+                <section class="hx-card hx-ce" aria-label="Mon organigramme">
+                    <div class="hx-card__head"><div><h3><i class="pi pi-sitemap"></i> Mon organigramme</h3>
+                        <small>Les liens en pointillés attendent la validation de l'autre personne.</small></div></div>
+
+                    <div class="hx-ce__tree">
+                        <!-- N+1 -->
+                        <div class="hx-ce__level">
+                            <ui:fragment rendered="#{not empty constituerEquipeView.n1EnAttente}">
+                                <ui:param name="dn" value="#{constituerEquipeView.n1EnAttente}"/>
+                                <div class="hx-ce__node is-pending">
+                                    <span class="hx-avatar #{empty photo.url(dn.n1) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(dn.n1)}"><img src="#{photo.url(dn.n1)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(dn.n1)}">#{constituerEquipeView.initiales(dn.n1)}</ui:fragment></span>
+                                    <span class="hx-ce__role">N+1</span>
+                                    <strong>#{dn.n1.nomComplet}</strong>
+                                    <small>#{empty dn.n1.fonction ? 'Fonction non renseignée' : dn.n1.fonction}</small>
+                                    <span class="hx-badge hx-badge--pending"><i class="pi pi-hourglass"></i> #{constituerEquipeView.mentionAttente(dn)}</span>
+                                    <ui:fragment rendered="#{not empty constituerEquipeView.monN1}"><small class="hx-ce__replace">remplacera #{constituerEquipeView.monN1.nomComplet}</small></ui:fragment>
+                                </div>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{empty constituerEquipeView.n1EnAttente and not empty constituerEquipeView.monN1}">
+                                <div class="hx-ce__node">
+                                    <span class="hx-avatar #{empty photo.url(constituerEquipeView.monN1) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(constituerEquipeView.monN1)}"><img src="#{photo.url(constituerEquipeView.monN1)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(constituerEquipeView.monN1)}">#{constituerEquipeView.initiales(constituerEquipeView.monN1)}</ui:fragment></span>
+                                    <span class="hx-ce__role">N+1</span>
+                                    <strong>#{constituerEquipeView.monN1.nomComplet}</strong>
+                                    <small>#{empty constituerEquipeView.monN1.fonction ? 'Fonction non renseignée' : constituerEquipeView.monN1.fonction}</small>
+                                </div>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{empty constituerEquipeView.n1EnAttente and empty constituerEquipeView.monN1}">
+                                <p:commandLink styleClass="hx-ce__node is-empty" process="@this" actionListener="#{constituerEquipeView.nouvelleDemande('n1')}" update=":dlgDemande" oncomplete="PF('dlgDemande').show()">
+                                    <i class="pi pi-plus-circle"></i><strong>Aucun N+1</strong><small>Indiquer mon N+1</small>
+                                </p:commandLink>
+                            </ui:fragment>
+                        </div>
+                        <div class="hx-ce__link #{empty constituerEquipeView.n1EnAttente ? '' : 'is-pending'}" aria-hidden="true"></div>
+
+                        <!-- Moi -->
+                        <div class="hx-ce__level">
+                            <div class="hx-ce__node is-me">
+                                <span class="hx-avatar #{empty photo.url(constituerEquipeView.moi) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(constituerEquipeView.moi)}"><img src="#{photo.url(constituerEquipeView.moi)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(constituerEquipeView.moi)}">#{constituerEquipeView.initiales(constituerEquipeView.moi)}</ui:fragment></span>
+                                <span class="hx-ce__role">Moi</span>
+                                <strong>#{constituerEquipeView.moi.nomComplet}</strong>
+                                <small>#{empty constituerEquipeView.moi.fonction ? 'Fonction non renseignée' : constituerEquipeView.moi.fonction}</small>
+                            </div>
+                        </div>
+
+                        <!-- Mon équipe -->
+                        <ui:fragment rendered="#{not empty constituerEquipeView.directs or not empty constituerEquipeView.equipeEnAttente}">
+                            <div class="hx-ce__link" aria-hidden="true"></div>
+                            <div class="hx-ce__level hx-ce__level--team">
+                                <ui:repeat value="#{constituerEquipeView.directs}" var="u">
+                                    <div class="hx-ce__node hx-ce__node--sm">
+                                        <span class="hx-avatar hx-avatar--sm #{empty photo.url(u) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(u)}"><img src="#{photo.url(u)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(u)}">#{constituerEquipeView.initiales(u)}</ui:fragment></span>
+                                        <strong>#{u.nomComplet}</strong>
+                                        <small>#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small>
+                                    </div>
+                                </ui:repeat>
+                                <ui:repeat value="#{constituerEquipeView.equipeEnAttente}" var="d">
+                                    <div class="hx-ce__node hx-ce__node--sm is-pending">
+                                        <span class="hx-avatar hx-avatar--sm #{empty photo.url(d.collaborateur) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(d.collaborateur)}"><img src="#{photo.url(d.collaborateur)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(d.collaborateur)}">#{constituerEquipeView.initiales(d.collaborateur)}</ui:fragment></span>
+                                        <strong>#{d.collaborateur.nomComplet}</strong>
+                                        <small>#{d.fonctionChangee ? d.fonctionProposee : (empty d.collaborateur.fonction ? 'Fonction non renseignée' : d.collaborateur.fonction)}</small>
+                                        <ui:fragment rendered="#{d.pourUnAutre}"><small class="hx-ce__replace">sous #{d.n1.nomComplet}</small></ui:fragment>
+                                        <span class="hx-badge hx-badge--pending"><i class="pi pi-hourglass"></i> #{constituerEquipeView.mentionAttente(d)}</span>
+                                    </div>
+                                </ui:repeat>
+                            </div>
+                        </ui:fragment>
+                        <ui:fragment rendered="#{empty constituerEquipeView.directs and empty constituerEquipeView.equipeEnAttente}">
+                            <p class="hx-ce__none">Vous n'avez pas encore de collaborateur rattaché. <p:commandLink value="Ajouter un collaborateur" process="@this" actionListener="#{constituerEquipeView.nouvelleDemande('collaborateur')}" update=":dlgDemande" oncomplete="PF('dlgDemande').show()"/></p>
+                        </ui:fragment>
+                    </div>
+                </section>
+
+                <!-- Demandes envoyées -->
+                <ui:fragment rendered="#{not empty constituerEquipeView.envoyees}">
+                    <section class="hx-card" aria-labelledby="ceSent">
+                        <h3 id="ceSent" class="hx-section-title"><i class="pi pi-send"></i> Mes demandes en attente</h3>
+                        <ui:repeat value="#{constituerEquipeView.envoyees}" var="d">
+                            <div class="hx-ce__req">
+                                <span class="hx-avatar hx-avatar--sm">#{constituerEquipeView.initiales(d.destinataire)}</span>
+                                <div class="hx-ce__req-txt">
+                                    <strong>#{d.declarationN1 ? d.n1.nomComplet.concat(' comme mon N+1') : (d.pourUnAutre ? d.collaborateur.nomComplet.concat(' sous ').concat(d.n1.nomComplet) : d.collaborateur.nomComplet.concat(' dans mon équipe'))}</strong>
+                                    <small>Envoyée le <h:outputText value="#{d.dateDemande}"><f:convertDateTime pattern="dd/MM/yyyy 'à' HH:mm"/></h:outputText> · en attente de la réponse de #{d.destinataire.nomComplet}<ui:fragment rendered="#{d.fonctionChangee}"> · fonction proposée : #{d.fonctionProposee}</ui:fragment><ui:fragment rendered="#{d.sexeChange}"> · sexe indiqué : #{d.sexeProposeLabel}</ui:fragment></small>
+                                </div>
+                                <p:commandButton value="Annuler" icon="pi pi-times" styleClass="hx-btn-secondary hx-btn-sm" process="@this"
+                                                 actionListener="#{constituerEquipeView.annuler(d)}" update=":ceZone :globalGrowl">
+                                    <p:confirm header="Annuler la demande" message="Retirer cette demande ? #{d.destinataire.nomComplet} ne pourra plus y répondre." icon="pi pi-exclamation-triangle"/>
+                                </p:commandButton>
+                            </div>
+                        </ui:repeat>
+                    </section>
+                </ui:fragment>
+
+                <!-- Historique -->
+                <ui:fragment rendered="#{not empty constituerEquipeView.historique}">
+                    <section class="hx-card" aria-labelledby="ceHisto">
+                        <h3 id="ceHisto" class="hx-section-title"><i class="pi pi-history"></i> Réponses des 30 derniers jours</h3>
+                        <ul class="hx-ce__histo">
+                            <ui:repeat value="#{constituerEquipeView.historique}" var="d">
+                                <li><span class="hx-badge #{d.statut eq 'ACCEPTEE' ? 'hx-badge--done' : (d.statut eq 'REFUSEE' ? 'hx-badge--late' : 'hx-badge--draft')}">#{d.statutLabel}</span>
+                                    #{d.collaborateur.nomComplet} → N+1 : #{d.n1.nomComplet}
+                                    <small class="hx-muted"> · <h:outputText value="#{d.dateReponse}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{not empty d.motifRefus}"> · « #{d.motifRefus} »</ui:fragment></small></li>
+                            </ui:repeat>
+                        </ul>
+                    </section>
+                </ui:fragment>
+            </h:panelGroup>
+            <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="460">
+                <p:commandButton value="Annuler" type="button" styleClass="ui-confirmdialog-no hx-btn-secondary" icon="pi pi-times"/>
+                <p:commandButton value="Confirmer" type="button" styleClass="ui-confirmdialog-yes" icon="pi pi-check"/>
+            </p:confirmDialog>
+        </h:form>
+
+        <!-- Nouvelle demande -->
+        <p:dialog id="dlgDemande" widgetVar="dlgDemande" header="#{constituerEquipeView.mode eq 'n1' ? 'Indiquer mon N+1' : 'Ajouter un collaborateur à mon équipe'}"
+                  modal="true" responsive="true" width="560" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade">
+            <h:form id="frmDemande">
+                <p class="hx-field__help" style="margin:0 0 12px"><i class="pi pi-info-circle"></i>
+                    #{constituerEquipeView.mode eq 'n1' ? 'La personne choisie recevra une demande : vous ne serez rattaché(e) à elle qu’après son acceptation.' : 'Le collaborateur recevra une demande : il ne rejoindra votre équipe qu’après son acceptation.'}</p>
+                <div class="hx-form-col">
+                    <div class="hx-field">
+                        <p:outputLabel for="ceChoix" value="#{constituerEquipeView.mode eq 'n1' ? 'Mon N+1' : 'Collaborateur'}"/>
+                        <p:autoComplete id="ceChoix" value="#{constituerEquipeView.choisi}" completeMethod="#{constituerEquipeView.completer}" converter="userConverter"
+                                        var="u" itemValue="#{u}" itemLabel="#{u.nomComplet}" forceSelection="true" minQueryLength="2" queryDelay="250" maxResults="15"
+                                        placeholder="Nom, identifiant, matricule ou fonction" emptyMessage="Aucun compte actif ne correspond" scrollHeight="260" styleClass="hx-ce__ac">
+                            <p:ajax event="itemSelect" listener="#{constituerEquipeView.surChoix}" update="ceProfil"/>
+                            <p:column><b>#{u.nomComplet}</b><br/><small class="hx-muted">#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}#{empty u.direction ? '' : ' · '.concat(u.direction.nom)}#{empty u.superieurHierarchique ? '' : ' · N+1 : '.concat(u.superieurHierarchique.nomComplet)}</small></p:column>
+                        </p:autoComplete>
+                    </div>
+                    <ui:fragment rendered="#{constituerEquipeView.mode eq 'collaborateur' and constituerEquipeView.responsablesPossibles.size() gt 1}">
+                        <div class="hx-field">
+                            <p:outputLabel for="ceSous" value="Le placer sous"/>
+                            <p:selectOneMenu id="ceSous" value="#{constituerEquipeView.n1CibleId}" filter="true" filterMatchMode="contains">
+                                <f:selectItems value="#{constituerEquipeView.responsablesPossibles}" var="r" itemValue="#{r.id}"
+                                               itemLabel="#{r.id eq constituerEquipeView.moi.id ? 'Moi-même (N+1 direct)' : r.nomComplet.concat(empty r.fonction ? '' : ' · '.concat(r.fonction))}"/>
+                            </p:selectOneMenu>
+                            <small class="hx-field__help"><i class="pi pi-info-circle"></i> Choisissez un membre de votre équipe pour qu'il devienne son N+1 : il en sera informé quand le collaborateur aura accepté.</small>
+                        </div>
+                    </ui:fragment>
+                    <h:panelGroup id="ceProfil" layout="block" styleClass="hx-form-col">
+                        <ui:fragment rendered="#{constituerEquipeView.mode eq 'collaborateur' and not empty constituerEquipeView.choisi}">
+                            <div class="hx-field">
+                                <p:outputLabel for="ceFonction" value="Intitulé de sa fonction"/>
+                                <p:inputText id="ceFonction" value="#{constituerEquipeView.fonction}" maxlength="150" placeholder="Ex. Chargé de clientèle entreprises"/>
+                            </div>
+                            <div class="hx-field">
+                                <p:outputLabel for="ceSexe" value="Sexe"/>
+                                <p:selectOneButton id="ceSexe" value="#{constituerEquipeView.sexe}" unselectable="true">
+                                    <f:selectItem itemLabel="Homme" itemValue="M"/>
+                                    <f:selectItem itemLabel="Femme" itemValue="F"/>
+                                </p:selectOneButton>
+                            </div>
+                            <small class="hx-field__help"><i class="pi pi-info-circle"></i> Corrigez sa fonction ou son sexe si besoin : ces informations seront enregistrées sur son compte s'il accepte.</small>
+                        </ui:fragment>
+                    </h:panelGroup>
+                    <div class="hx-field">
+                        <p:outputLabel for="ceMsg" value="Message (facultatif)"/>
+                        <p:inputTextarea id="ceMsg" value="#{constituerEquipeView.message}" rows="3" maxlength="500" autoResize="false"
+                                         placeholder="#{constituerEquipeView.mode eq 'n1' ? 'Ex. Je vous suis rattaché(e) depuis ma mutation au service Crédits.' : 'Ex. Vous rejoignez le service Crédits à compter du 1er janvier.'}"/>
+                    </div>
+                </div>
+                <div class="hx-dialog__foot">
+                    <p:commandButton value="Annuler" styleClass="hx-btn-secondary" type="button" onclick="PF('dlgDemande').hide()"/>
+                    <p:commandButton value="Envoyer la demande" icon="pi pi-send" process="@form" update=":ceZone :globalGrowl"
+                                     actionListener="#{constituerEquipeView.envoyer}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgDemande').hide()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+
+        <!-- Réponse à une demande -->
+        <p:dialog id="dlgReponse" widgetVar="dlgReponse" header="Demande de rattachement" modal="true" responsive="true" width="580" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade">
+            <h:form id="frmReponse">
+                <ui:fragment rendered="#{not empty constituerEquipeView.demande}">
+                    <ui:param name="d" value="#{constituerEquipeView.demande}"/>
+                    <div class="hx-ce__detail">
+                        <span class="hx-avatar #{empty photo.url(d.demandeur) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(d.demandeur)}"><img src="#{photo.url(d.demandeur)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(d.demandeur)}">#{constituerEquipeView.initiales(d.demandeur)}</ui:fragment></span>
+                        <div>
+                            <strong>#{d.demandeur.nomComplet}</strong>
+                            <small>#{empty d.demandeur.fonction ? 'Fonction non renseignée' : d.demandeur.fonction}#{empty d.demandeur.direction ? '' : ' · '.concat(d.demandeur.direction.nom)}</small>
+                            <small>Matricule #{empty d.demandeur.matricule ? '—' : d.demandeur.matricule} · #{empty d.demandeur.email ? 'pas d’e-mail' : d.demandeur.email}</small>
+                        </div>
+                    </div>
+                    <p class="hx-ce__ask">#{d.pourUnAutre ? 'souhaite vous rattacher à son équipe, sous '.concat(d.n1.nomComplet).concat(', qui deviendrait votre N+1 : il (elle) fixera vos objectifs et vous évaluera.') : d.declarationN1 ? 'vous indique comme son N+1. Si vous acceptez, il (elle) rejoint votre équipe : vous fixerez ses objectifs et l’évaluerez.' : 'souhaite vous ajouter à son équipe. Si vous acceptez, il (elle) devient votre N+1 : il (elle) fixera vos objectifs et vous évaluera.'}</p>
+                    <ui:fragment rendered="#{not empty d.message}"><blockquote class="hx-ce__msg">« #{d.message} »</blockquote></ui:fragment>
+                    <dl class="hx-ce__dl">
+                        <dt>Rattachement demandé</dt><dd>#{d.collaborateur.nomComplet} → N+1 : #{d.n1.nomComplet}</dd>
+                        <dt>N+1 actuel de #{d.collaborateur.nomComplet}</dt><dd>#{empty constituerEquipeView.n1Actuel ? 'aucun' : constituerEquipeView.n1Actuel.nomComplet.concat(' (sera remplacé)')}</dd>
+                        <ui:fragment rendered="#{not d.declarationN1}">
+                            <dt>Équipe de #{d.n1.nomComplet}</dt><dd>#{constituerEquipeView.nbDirectsDe(d.n1)} collaborateur(s) direct(s)</dd>
+                        </ui:fragment>
+                        <ui:fragment rendered="#{d.fonctionChangee}"><dt>Fonction indiquée pour vous</dt><dd><b>#{d.fonctionProposee}</b> <small class="hx-muted">(actuellement : #{empty d.collaborateur.fonction ? 'non renseignée' : d.collaborateur.fonction})</small></dd></ui:fragment>
+                        <ui:fragment rendered="#{d.sexeChange}"><dt>Sexe indiqué</dt><dd><b>#{d.sexeProposeLabel}</b></dd></ui:fragment>
+                        <dt>Demande du</dt><dd><h:outputText value="#{d.dateDemande}"><f:convertDateTime pattern="dd/MM/yyyy 'à' HH:mm"/></h:outputText></dd>
+                    </dl>
+                    <p class="hx-field__help"><i class="pi pi-info-circle"></i> En acceptant, les fiches d'objectifs et d'évaluation encore ouvertes suivent le nouveau N+1<ui:fragment rendered="#{d.fonctionChangee or d.sexeChange}">, et les informations ci-dessus sont enregistrées sur votre compte</ui:fragment>. Si le collaborateur est éligible, il est intégré automatiquement à la campagne ouverte.</p>
+                    <div class="hx-field" style="margin-top:10px">
+                        <p:outputLabel for="ceMotif" value="Motif en cas de refus (facultatif)"/>
+                        <p:inputTextarea id="ceMotif" value="#{constituerEquipeView.motifRefus}" rows="2" maxlength="500" autoResize="false" placeholder="Ex. Je ne suis pas son responsable : il dépend du service Trésorerie."/>
+                    </div>
+                    <div class="hx-dialog__foot">
+                        <p:commandButton value="Refuser" icon="pi pi-times" styleClass="hx-btn-secondary" process="@form" update=":ceZone :globalGrowl"
+                                         actionListener="#{constituerEquipeView.refuser}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgReponse').hide()"/>
+                        <p:commandButton value="Accepter" icon="pi pi-check" process="@this" update=":ceZone :globalGrowl"
+                                         actionListener="#{constituerEquipeView.accepter}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgReponse').hide()"/>
+                    </div>
+                </ui:fragment>
+            </h:form>
+        </p:dialog>
+    </ui:define>
+</ui:composition>

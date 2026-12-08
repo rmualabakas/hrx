@@ -1,0 +1,183 @@
+package cd.mura.hrx.bean.eval;
+
+import cd.mura.hrx.bean.config.LoginBean;
+import cd.mura.hrx.dao.config.UserDAO;
+import cd.mura.hrx.entity.config.DemandeEquipe;
+import cd.mura.hrx.entity.config.Users;
+import cd.mura.hrx.service.EquipeService;
+import cd.mura.hrx.utils.Dialogue;
+import jakarta.annotation.PostConstruct;
+import jakarta.ejb.EJB;
+import jakarta.faces.view.ViewScoped;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import lombok.Getter;
+import lombok.Setter;
+import org.primefaces.PrimeFaces;
+
+import java.io.Serializable;
+import java.util.*;
+
+/**
+ * Constituer mon équipe : chaque utilisateur ajoute ses collaborateurs ou indique son N+1.
+ * La personne sollicitée accepte ou refuse ; en attendant, le lien figure dans le mini-organigramme avec la mention « en attente de validation ».
+ */
+@Named
+@ViewScoped
+@Getter @Setter
+public class ConstituerEquipeView implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @Inject private LoginBean loginBean;
+    @EJB private UserDAO userDAO;
+    @EJB private EquipeService equipeService;
+
+    private Users moi;
+    private Users monN1;
+    private List<Users> directs = new ArrayList<>();
+    private List<DemandeEquipe> enAttente = new ArrayList<>();
+    private List<DemandeEquipe> historique = new ArrayList<>();
+
+    /** Formulaire : "collaborateur" (ajouter à mon équipe) ou "n1" (indiquer mon N+1). */
+    private String mode = "collaborateur";
+    private Users choisi;
+    private String fonction;
+    private String sexe;
+    private String message;
+    /** Membre de mon équipe sous lequel placer le collaborateur ajouté (par défaut : moi). */
+    private Integer n1CibleId;
+    private List<Users> responsablesPossibles = new ArrayList<>();
+
+    /** Demande ouverte dans le dialogue de réponse. */
+    private DemandeEquipe demande;
+    private String motifRefus;
+
+    @PostConstruct
+    public void init() { charger(); }
+
+    public void charger() {
+        moi = userDAO.findAccountById(loginBean.getUsers().getId());
+        monN1 = moi == null || moi.getSuperieurHierarchique() == null ? null : userDAO.findAccountById(moi.getSuperieurHierarchique().getId());
+        directs = userDAO.findBySuperieur(moi.getId());
+        enAttente = equipeService.enAttente(moi.getId());
+        historique = equipeService.historique(moi.getId());
+    }
+
+    // ------------------------------------------------------------------ organigramme
+
+    /** Demande en attente sur mon N+1 (je l'ai déclaré, ou quelqu'un veut m'ajouter à son équipe). */
+    public DemandeEquipe getN1EnAttente() {
+        return enAttente.stream().filter(d -> d.getCollaborateur().getId() == moi.getId()).findFirst().orElse(null);
+    }
+    /** Collaborateurs en attente de rattachement à moi ou, à ma demande, à un membre de mon équipe. */
+    public List<DemandeEquipe> getEquipeEnAttente() {
+        return enAttente.stream().filter(d -> d.getN1().getId() == moi.getId() || (d.isPourUnAutre() && d.getDemandeur().getId() == moi.getId())).toList();
+    }
+    /** Demandes que je dois accepter ou refuser. */
+    public List<DemandeEquipe> getATraiter() { return enAttente.stream().filter(this::aMoiDeRepondre).toList(); }
+    /** Demandes envoyées par moi, sans réponse. */
+    public List<DemandeEquipe> getEnvoyees() { return enAttente.stream().filter(d -> d.getDemandeur().getId() == moi.getId()).toList(); }
+
+    public boolean aMoiDeRepondre(DemandeEquipe d) { return d != null && d.isEnAttente() && d.getDestinataire().getId() == moi.getId(); }
+    public String mentionAttente(DemandeEquipe d) { return aMoiDeRepondre(d) ? "À valider par vous" : "En attente de validation"; }
+
+    public String initiales(Users u) {
+        if (u == null) return "";
+        String p = u.getPrenom() == null ? "" : u.getPrenom().trim(), n = u.getNom() == null ? "" : u.getNom().trim();
+        return ((p.isEmpty() ? "" : p.substring(0, 1)) + (n.isEmpty() ? "" : n.substring(0, 1))).toUpperCase(Locale.ROOT);
+    }
+
+    // ------------------------------------------------------------------ demande
+
+    public List<Users> completer(String q) { return equipeService.rechercher(q, moi.getId()); }
+
+    public void nouvelleDemande(String m) {
+        mode = "n1".equals(m) ? "n1" : "collaborateur";
+        choisi = null; fonction = null; sexe = null; message = null;
+        n1CibleId = moi.getId();
+        responsablesPossibles = "collaborateur".equals(mode) ? equipeService.perimetre(moi.getId()) : new ArrayList<>();
+    }
+
+    /** À la sélection d'un collaborateur : fonction et sexe actuels pré-remplis, modifiables par le N+1. */
+    public void surChoix() {
+        if (choisi == null) return;
+        Users u = userDAO.findAccountById(choisi.getId());
+        fonction = u == null ? null : u.getFonction();
+        sexe = u == null ? null : u.getSexe();
+    }
+
+    public void envoyer() {
+        if (choisi == null) { Dialogue.erreur("Personne non choisie", "Recherchez la personne par son nom, son identifiant ou son matricule, puis sélectionnez-la dans la liste."); return; }
+        try {
+            boolean ajout = "collaborateur".equals(mode);
+            DemandeEquipe d = equipeService.demander(moi, choisi.getId(), ajout, message, ajout ? fonction : null, ajout ? sexe : null, ajout ? n1CibleId : null);
+            PrimeFaces.current().ajax().addCallbackParam("ok", true);
+            Dialogue.succes("Demande envoyée à " + d.getDestinataire().getNomComplet(),
+                    "Elle (il) est prévenu(e) par e-mail et sur son tableau de bord. En attendant sa réponse, le lien figure dans votre organigramme avec la mention « en attente de validation ».");
+            charger();
+        } catch (IllegalArgumentException | SecurityException e) {
+            Dialogue.erreur("Demande impossible", e.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------ réponse
+
+    public void ouvrir(DemandeEquipe d) {
+        demande = d == null ? null : equipeService.find(d.getId());
+        motifRefus = null;
+    }
+
+    /** Le N+1 actuel de la personne concernée, qui sera remplacé en cas d'acceptation. */
+    public Users getN1Actuel() {
+        if (demande == null) return null;
+        Users c = userDAO.findAccountById(demande.getCollaborateur().getId());
+        return c == null || c.getSuperieurHierarchique() == null ? null : userDAO.findAccountById(c.getSuperieurHierarchique().getId());
+    }
+    /** Nombre de collaborateurs directs de l'autre personne (contexte pour décider). */
+    public int nbDirectsDe(Users u) { return u == null ? 0 : userDAO.findBySuperieur(u.getId()).size(); }
+
+    public void accepter() {
+        if (demande == null) return;
+        try {
+            EquipeService.Acceptation a = equipeService.accepter(demande.getId(), moi);
+            PrimeFaces.current().ajax().addCallbackParam("ok", true);
+            DemandeEquipe d = a.demande();
+            Dialogue.succes("Rattachement confirmé",
+                    (d.isDeclarationN1() ? d.getCollaborateur().getNomComplet() + " fait désormais partie de votre équipe."
+                                         : d.getN1().getNomComplet() + " est désormais votre N+1.")
+                            + (a.integration() == null ? "" : " " + a.integration()));
+            demande = null;
+            // le lien hiérarchique a changé : la session doit le voir (menus, Mon équipe)
+            loginBean.getUsers().setSuperieurHierarchique(userDAO.findAccountById(moi.getId()).getSuperieurHierarchique());
+            charger();
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
+            Dialogue.erreur("Acceptation impossible", e.getMessage());
+            charger();
+        }
+    }
+
+    public void refuser() {
+        if (demande == null) return;
+        try {
+            equipeService.refuser(demande.getId(), moi, motifRefus);
+            PrimeFaces.current().ajax().addCallbackParam("ok", true);
+            Dialogue.succes("Demande refusée", demande.getDemandeur().getNomComplet() + " est prévenu(e) par e-mail. L'organigramme reste inchangé.");
+            demande = null;
+            charger();
+        } catch (IllegalArgumentException | SecurityException e) {
+            Dialogue.erreur("Refus impossible", e.getMessage());
+            charger();
+        }
+    }
+
+    public void annuler(DemandeEquipe d) {
+        try {
+            equipeService.annuler(d.getId(), moi);
+            Dialogue.succes("Demande annulée", "La demande concernant " + (d.isDeclarationN1() ? d.getN1().getNomComplet() : d.getCollaborateur().getNomComplet()) + " est retirée.");
+        } catch (IllegalArgumentException | SecurityException e) {
+            Dialogue.erreur("Annulation impossible", e.getMessage());
+        }
+        charger();
+    }
+}

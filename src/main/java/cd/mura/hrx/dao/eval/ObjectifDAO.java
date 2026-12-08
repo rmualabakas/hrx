@@ -62,7 +62,18 @@ public class ObjectifDAO implements Serializable {
         return f;
     }
 
-    public FicheObjectifs saveFiche(FicheObjectifs f) { f.setDateMaj(new Date()); return em.merge(f); }
+    /**
+     * Enregistre l'en-tête de la fiche (mission, signatures, statut). Les objectifs s'enregistrent un par un via {@link #save(Objectif)} :
+     * la liste portée par une fiche détachée peut être périmée, et la fusion en cascade écraserait alors un objectif modifié entre-temps.
+     */
+    public FicheObjectifs saveFiche(FicheObjectifs f) {
+        f.setDateMaj(new Date());
+        if (f.getId() > 0 && org.hibernate.Hibernate.isInitialized(f.getObjectifs())) {
+            FicheObjectifs actuelle = em.find(FicheObjectifs.class, f.getId());
+            if (actuelle != null && actuelle != f) f.setObjectifs(new java.util.ArrayList<>(actuelle.getObjectifs()));
+        }
+        return em.merge(f);
+    }
 
     public Objectif save(Objectif o) {
         if (o.getId() == 0) { em.persist(o); em.flush(); return o; }

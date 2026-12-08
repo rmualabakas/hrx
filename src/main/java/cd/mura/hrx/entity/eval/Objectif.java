@@ -113,6 +113,82 @@ public class Objectif implements Serializable {
     @Column(name = "valide_par") private Integer validePar;
     @Column(name = "date_validation") @Temporal(TemporalType.TIMESTAMP) private Date dateValidation;
 
+    /**
+     * Version de l'objectif avant sa modification par le collaborateur (JSON des valeurs affichées) :
+     * le N+1 voit ce qui a changé, et un refus rétablit cette version. Null si l'objectif n'est pas une modification en attente.
+     */
+    @Column(name = "version_precedente", columnDefinition = "TEXT")
+    private String versionPrecedente;
+
+    /** Valeurs affichées des champs suivis, dans l'ordre de la fiche. */
+    public java.util.LinkedHashMap<String, String> valeursAffichees() {
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        m.put("Rubrique", nature == null ? "" : nature.getLibelle());
+        m.put("Activité", activite == null ? "" : activite);
+        m.put("Objectif", libelle == null ? "" : libelle);
+        m.put("Moyens", moyens == null ? "" : moyens);
+        m.put("Indicateur", indicateur == null ? "" : indicateur);
+        m.put("Cible", cible == null ? "" : cible);
+        m.put("Périodicité", getPeriodiciteEnum().getLibelle());
+        m.put("Période", getPeriodeLabel());
+        m.put("Échéance", echeance == null ? "" : echeance.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        m.put("Pondération", poids > 0 ? poids + " %" : "");
+        return m;
+    }
+
+    /** Fige l'état actuel comme version de référence, si aucune n'est déjà enregistrée. */
+    public void memoriserVersion() {
+        if (versionPrecedente != null) return;
+        jakarta.json.JsonObjectBuilder b = jakarta.json.Json.createObjectBuilder();
+        valeursAffichees().forEach(b::add);
+        b.add("_id_nature", nature == null ? 0 : nature.getId());
+        b.add("_activite", activite == null ? "" : activite).add("_libelle", libelle == null ? "" : libelle).add("_moyens", moyens == null ? "" : moyens)
+         .add("_indicateur", indicateur == null ? "" : indicateur).add("_cible", cible == null ? "" : cible).add("_periodicite", periodicite)
+         .add("_t", (t1 ? "1" : "0") + (t2 ? "1" : "0") + (t3 ? "1" : "0") + (t4 ? "1" : "0"))
+         .add("_echeance", echeance == null ? "" : echeance.toString()).add("_poids", poids);
+        versionPrecedente = b.build().toString();
+    }
+
+    private jakarta.json.JsonObject version() {
+        if (versionPrecedente == null || versionPrecedente.isBlank()) return null;
+        try (jakarta.json.JsonReader r = jakarta.json.Json.createReader(new java.io.StringReader(versionPrecedente))) { return r.readObject(); }
+        catch (RuntimeException e) { return null; }
+    }
+
+    /** Une modification du collaborateur attend la validation du N+1. */
+    public boolean isModifie() { return versionPrecedente != null; }
+
+    /** Champs modifiés par le collaborateur : libellé, valeur avant, valeur après. */
+    public java.util.List<String[]> getModifications() {
+        jakarta.json.JsonObject v = version();
+        if (v == null) return java.util.List.of();
+        java.util.List<String[]> l = new java.util.ArrayList<>();
+        valeursAffichees().forEach((k, apres) -> {
+            String avant = v.containsKey(k) ? v.getString(k, "") : "";
+            if (!avant.equals(apres)) l.add(new String[]{k, avant.isEmpty() ? "(vide)" : avant, apres.isEmpty() ? "(vide)" : apres});
+        });
+        return l;
+    }
+
+    /** Rétablit la version d'avant la modification (refus du N+1). Renvoie faux s'il n'y en a pas. */
+    public boolean restaurerVersion(java.util.function.IntFunction<NatureObjectif> natures) {
+        jakarta.json.JsonObject v = version();
+        if (v == null) return false;
+        NatureObjectif n = natures.apply(v.getInt("_id_nature", 0));
+        if (n != null) nature = n;
+        activite = vide(v.getString("_activite", "")); libelle = v.getString("_libelle", libelle);
+        moyens = vide(v.getString("_moyens", "")); indicateur = vide(v.getString("_indicateur", "")); cible = vide(v.getString("_cible", ""));
+        periodicite = v.getString("_periodicite", periodicite);
+        String t = v.getString("_t", "1111");
+        if (t.length() == 4) { t1 = t.charAt(0) == '1'; t2 = t.charAt(1) == '1'; t3 = t.charAt(2) == '1'; t4 = t.charAt(3) == '1'; }
+        String e = v.getString("_echeance", "");
+        echeance = e.isEmpty() ? null : LocalDate.parse(e);
+        poids = v.getInt("_poids", poids);
+        versionPrecedente = null;
+        return true;
+    }
+    private static String vide(String s) { return s == null || s.isEmpty() ? null : s; }
+
     public Periodicite getPeriodiciteEnum() { return Periodicite.of(periodicite); }
     public boolean isValide() { return VALIDE.equals(statut); }
     public boolean isPropose() { return PROPOSE.equals(statut); }

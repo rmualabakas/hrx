@@ -132,9 +132,18 @@
                                                         <span><b>Objectif #{st.index + 1} :</b> #{o.libelle}</span>
                                                         <div class="hx-objtab__tags">
                                                             <ui:fragment rendered="#{o.parSalarie}"><span class="hx-tag">proposé par le collaborateur</span></ui:fragment>
+                                                            <ui:fragment rendered="#{o.modifie}"><span class="hx-tag">modifié par le collaborateur</span></ui:fragment>
                                                             <ui:fragment rendered="#{o.propose}"><span class="hx-badge hx-badge--pending">à valider</span></ui:fragment>
                                                             <ui:fragment rendered="#{o.statut eq 'REFUSE'}"><span class="hx-badge hx-badge--late" title="#{o.motifRefus}">refusé</span></ui:fragment>
                                                         </div>
+                                                        <ui:fragment rendered="#{o.modifie and not empty o.modifications}">
+                                                            <div class="hx-modifs">
+                                                                <span class="hx-modifs__head"><i class="pi pi-pencil"></i> Modifié par le collaborateur : avant → après</span>
+                                                                <ui:repeat value="#{o.modifications}" var="m">
+                                                                    <span class="hx-modifs__row"><span class="hx-muted">#{m[0]}</span><span><s>#{m[1]}</s> → <ins>#{m[2]}</ins></span></span>
+                                                                </ui:repeat>
+                                                            </div>
+                                                        </ui:fragment>
                                                         <ui:fragment rendered="#{o.statut eq 'REFUSE' and not empty o.motifRefus}"><small class="hx-objtab__motif"><i class="pi pi-comment"></i> #{o.motifRefus}</small></ui:fragment>
                                                         <ui:fragment rendered="#{not empty o.contestationStatut}">
                                                             <div class="hx-contest hx-contest--#{o.contestationStatut}">
@@ -164,9 +173,11 @@
                                                                        actionListener="#{objectifsView.reviser(o)}" update=":dlgObjectif" oncomplete="PF('dlgObjectif').show()"><i class="pi pi-pencil"></i> Réviser</p:commandLink>
                                                         <p:commandLink process="@this" title="Maintenir l'objectif en motivant votre réponse" styleClass="hx-contest-btn hx-contest-btn--ghost" rendered="#{objectifsView.isPeutTraiterContestation(o)}"
                                                                        actionListener="#{objectifsView.preparerMaintien(o)}" update=":dlgMaintien" oncomplete="PF('dlgMaintien').show()"><i class="pi pi-lock"></i> Maintenir</p:commandLink>
-                                                        <p:commandLink process="@this" title="Valider" styleClass="hx-icon-btn hx-icon-btn--ok" rendered="#{o.propose and objectifsView.peutFixer}"
+                                                        <p:commandLink process="@this" title="Annuler ma modification (rétablir la version fixée par mon N+1)" styleClass="hx-contest-btn hx-contest-btn--ghost" rendered="#{objectifsView.isPeutAnnulerModification(o)}"
+                                                                       actionListener="#{objectifsView.annulerModification(o)}" update="@form :globalGrowl"><i class="pi pi-undo"></i> Annuler</p:commandLink>
+                                                        <p:commandLink process="@this" title="#{o.modifie ? 'Accepter la modification' : 'Valider'}" styleClass="hx-icon-btn hx-icon-btn--ok" rendered="#{o.propose and objectifsView.peutFixer}"
                                                                        actionListener="#{objectifsView.valider(o)}" update="@form :globalGrowl"><i class="pi pi-check"></i></p:commandLink>
-                                                        <p:commandLink process="@this" title="Refuser" styleClass="hx-icon-btn hx-icon-btn--danger" rendered="#{o.propose and objectifsView.peutFixer}"
+                                                        <p:commandLink process="@this" title="#{o.modifie ? 'Refuser la modification (la version d’origine est rétablie)' : 'Refuser'}" styleClass="hx-icon-btn hx-icon-btn--danger" rendered="#{o.propose and objectifsView.peutFixer}"
                                                                        actionListener="#{objectifsView.preparerRefus(o)}" update=":dlgRefus" oncomplete="PF('dlgRefus').show()"><i class="pi pi-ban"></i></p:commandLink>
                                                         <p:commandLink process="@this" title="Modifier" styleClass="hx-icon-btn" rendered="#{objectifsView.isPeutModifier(o)}"
                                                                        actionListener="#{objectifsView.modifier(o)}" update=":dlgObjectif" oncomplete="PF('dlgObjectif').show()"><i class="pi pi-pencil"></i></p:commandLink>
@@ -184,12 +195,11 @@
                         </div>
                     </ui:repeat>
 
-                    <!-- Circuit de signature : N+1 saisit et transmet → collaborateur signe (ou demande une révision) → N+1 signe -->
+                    <!-- Circuit : l'un saisit et signe, l'autre passe en revue et signe ; une modification renvoie à l'autre partie -->
                     <ol class="hx-circuit" aria-label="Circuit de la fiche d'objectifs">
-                        <li class="#{objectifsView.etapeCircuit eq 'saisie' ? 'is-on' : 'is-done'}"><i class="pi pi-pencil"></i><span>Saisie par le N+1</span></li>
-                        <li class="#{objectifsView.etapeCircuit eq 'collaborateur' or objectifsView.etapeCircuit eq 'revision' ? 'is-on' : (objectifsView.etapeCircuit eq 'n1' or objectifsView.etapeCircuit eq 'signee' ? 'is-done' : '')}"><i class="pi #{objectifsView.etapeCircuit eq 'revision' ? 'pi-comments' : 'pi-send'}"></i><span>#{objectifsView.etapeCircuit eq 'revision' ? 'Révision demandée' : 'Chez le collaborateur'}</span></li>
-                        <li class="#{objectifsView.etapeCircuit eq 'n1' ? 'is-on' : (objectifsView.etapeCircuit eq 'signee' ? 'is-done' : '')}"><i class="pi pi-user-edit"></i><span>Signée par le collaborateur</span></li>
-                        <li class="#{objectifsView.etapeCircuit eq 'signee' ? 'is-done' : ''}"><i class="pi pi-verified"></i><span>Signée par le N+1</span></li>
+                        <li class="#{objectifsView.etapeCircuit eq 'saisie' ? 'is-on' : 'is-done'}"><i class="pi pi-pencil"></i><span>Saisie et signature</span></li>
+                        <li class="#{objectifsView.etapeCircuit eq 'saisie' ? '' : (objectifsView.etapeCircuit eq 'signee' ? 'is-done' : 'is-on')}"><i class="pi #{objectifsView.etapeCircuit eq 'revision' ? 'pi-comments' : (objectifsView.etapeCircuit eq 'n1' ? 'pi-user-edit' : 'pi-send')}"></i><span>#{objectifsView.etapeRevueLibelle}</span></li>
+                        <li class="#{objectifsView.etapeCircuit eq 'signee' ? 'is-done' : ''}"><i class="pi pi-verified"></i><span>Signée par les deux</span></li>
                     </ol>
 
                     <ui:fragment rendered="#{not empty objectifsView.echeanceCircuit}">
@@ -213,24 +223,30 @@
                         </div>
                         <div class="hx-sign__actions">
                             <ui:fragment rendered="#{objectifsView.peutTransmettre}">
-                                <p class="hx-sign__hint"><i class="pi pi-info-circle"></i> Une fois les objectifs saisis, transmettez la fiche au collaborateur : il la signera ou demandera une révision. Vous signerez après lui.</p>
-                                <p:commandButton value="Transmettre au collaborateur" icon="pi pi-send" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.transmettre}">
-                                    <p:confirm header="Transmettre la fiche" message="#{objectifsView.salarie.nomComplet} sera prévenu par e-mail pour consulter et signer ses objectifs." icon="pi pi-send"/>
+                                <p class="hx-sign__hint"><i class="pi pi-info-circle"></i> Une fois les objectifs saisis, signez et transmettez la fiche : si le collaborateur la signe à son tour, elle est définitive. S'il modifie un objectif, vous verrez ses changements avant de signer.</p>
+                                <p:commandButton value="Signer et transmettre" icon="pi pi-send" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.transmettre}">
+                                    <p:confirm header="Signer et transmettre la fiche" message="Vous signez la fiche. #{objectifsView.salarie.nomComplet} sera prévenu par e-mail : s'il la signe, elle est définitive." icon="pi pi-send"/>
                                 </p:commandButton>
                             </ui:fragment>
-                            <ui:fragment rendered="#{objectifsView.moi and not empty objectifsView.fiche and not objectifsView.fiche.transmise and not objectifsView.fiche.signee}">
-                                <p class="hx-sign__hint"><i class="pi pi-hourglass"></i> Votre N+1 prépare vos objectifs. Vous pourrez les signer ou demander une révision dès qu'il vous aura transmis la fiche.</p>
+                            <ui:fragment rendered="#{objectifsView.moi and not empty objectifsView.fiche and not objectifsView.fiche.signee and not objectifsView.fiche.signeeSalarie and not objectifsView.peutSignerSalarie and objectifsView.nbContestations eq 0}">
+                                <p class="hx-sign__hint"><i class="pi pi-hourglass"></i> Votre N+1 prépare vos objectifs. Vous pourrez signer dès qu'il vous aura transmis la fiche. Vous pouvez aussi proposer vos objectifs, puis signer pour les lui soumettre.</p>
                             </ui:fragment>
-                            <ui:fragment rendered="#{not objectifsView.moi and not empty objectifsView.fiche and objectifsView.fiche.transmise and not objectifsView.fiche.signeeSalarie and objectifsView.nbContestations eq 0}">
-                                <p class="hx-sign__hint"><i class="pi pi-hourglass"></i> Fiche transmise le <h:outputText value="#{objectifsView.fiche.dateTransmission}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText> : en attente de la signature du collaborateur. Vous signerez après lui.</p>
+                            <ui:fragment rendered="#{objectifsView.moi and not empty objectifsView.fiche and objectifsView.fiche.signeeSalarie and not objectifsView.fiche.signee}">
+                                <p class="hx-sign__hint"><i class="pi pi-hourglass"></i> Vous avez signé : votre N+1 passe la fiche en revue#{objectifsView.nbProposes gt 0 ? ' et valide vos propositions' : ''}. Dès qu'il signe, elle est définitive.</p>
                             </ui:fragment>
-                            <p:commandButton value="Signer la fiche" icon="pi pi-pencil" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.signer}"
+                            <ui:fragment rendered="#{not objectifsView.moi and not empty objectifsView.fiche and objectifsView.fiche.signeeN1 and not objectifsView.fiche.signeeSalarie and not objectifsView.fiche.signee and objectifsView.nbContestations eq 0}">
+                                <p class="hx-sign__hint"><i class="pi pi-hourglass"></i> Signée et transmise le <h:outputText value="#{objectifsView.fiche.dateSignatureN1}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText> : en attente de la signature du collaborateur, qui rendra la fiche définitive.</p>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{objectifsView.peutSignerN1}">
+                                <p class="hx-sign__hint"><i class="pi pi-info-circle"></i> #{objectifsView.nbProposes gt 0 ? 'Le collaborateur a signé avec ' += objectifsView.nbProposes += ' proposition(s) ou modification(s), surlignées ci-dessus. Validez et signez en une fois si elles vous conviennent ; sinon, refusez ou corrigez : il devra alors signer de nouveau.' : 'Le collaborateur a signé. Votre signature rend la fiche définitive.'}</p>
+                            </ui:fragment>
+                            <p:commandButton value="#{objectifsView.peutSignerN1 ? (objectifsView.nbProposes gt 0 ? 'Valider et signer' : 'Signer la fiche') : (objectifsView.nbProposes gt 0 ? 'Signer et soumettre à mon N+1' : 'Signer la fiche')}" icon="pi pi-pencil" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.signer}"
                                              rendered="#{objectifsView.peutSignerSalarie or objectifsView.peutSignerN1}">
-                                <p:confirm header="Signer la fiche d'objectifs" message="#{objectifsView.peutSignerSalarie ? 'Vous attestez avoir pris connaissance de vos objectifs et les acceptez. Votre N+1 signera ensuite.' : 'Le collaborateur a signé. Votre signature fige la fiche pour l’exercice.'}" icon="pi pi-pencil"/>
+                                <p:confirm header="Signer la fiche d'objectifs" message="#{objectifsView.peutSignerSalarie ? (objectifsView.fiche.signeeN1 and objectifsView.nbProposes eq 0 ? 'Vous acceptez vos objectifs : votre N+1 a déjà signé, la fiche sera définitive.' : 'Vous signez la fiche et la soumettez à votre N+1, qui passera vos propositions et modifications en revue.') : (objectifsView.nbProposes gt 0 ? 'Les propositions et modifications du collaborateur seront validées et la fiche signée : elle sera définitive.' : 'Votre signature rend la fiche définitive.')}" icon="pi pi-pencil"/>
                             </p:commandButton>
                             <p:commandButton value="Rouvrir la fiche" icon="pi pi-unlock" styleClass="hx-btn-secondary" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.rouvrir}"
                                              rendered="#{objectifsView.peutRouvrir}">
-                                <p:confirm header="Rouvrir la fiche" message="Toutes les signatures seront annulées. Corrigez puis transmettez de nouveau la fiche au collaborateur." icon="pi pi-exclamation-triangle"/>
+                                <p:confirm header="Rouvrir la fiche" message="Toutes les signatures seront annulées. Corrigez puis signez et transmettez de nouveau la fiche au collaborateur." icon="pi pi-exclamation-triangle"/>
                             </p:commandButton>
                         </div>
                     </div>

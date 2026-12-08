@@ -26,7 +26,9 @@ public class FilterProfilPage implements Filter {
     private static final Set<String> ALWAYS_ALLOW = Set.of(
             "ui/home", "ui/monCompte", "ui/rechercheGlobale", "ui/fiche", "ui/objectifs", "ui/suiviObjectifs", "ui/organigramme",
             // fiche de fin d'essai (N+1, collaborateur) et questionnaire d'évaluation à chaud (participant) : droits vérifiés dans la page
-            "ui/periodeEssai", "ui/questionnaire");
+            "ui/periodeEssai", "ui/questionnaire",
+            // chacun constitue son équipe et indique son N+1 (rattachement soumis à l'acceptation de l'autre personne)
+            "ui/constituerEquipe");
 
     @Override public void init(FilterConfig filterConfig) { /* no-op */ }
     @Override public void destroy() { /* no-op */ }

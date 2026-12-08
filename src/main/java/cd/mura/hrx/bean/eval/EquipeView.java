@@ -323,7 +323,7 @@ public class EquipeView implements Serializable {
                           : "Un collaborateur n'est évalué que sur une fiche d'objectifs signée par les deux parties : d'abord par lui, puis par vous. Finalisez la fiche, puis intégrez-le à la campagne.",
                     "Fiche d'objectifs " + exercice, aucun ? "à fixer" : etatFicheObjectifs(u),
                     aucun ? (nbProposes(u) > 0 ? nbProposes(u) + " proposition(s) en attente de votre validation" : "aucun objectif validé")
-                          : f0.getNbValides() + " objectif(s) validé(s)" + (f0.isSigneeSalarie() ? " · signée par le collaborateur" : f0.isTransmise() ? " · transmise, en attente de sa signature" : " · pas encore transmise"),
+                          : f0.getNbValides() + " objectif(s) validé(s)" + (f0.isSigneeSalarie() ? " · signée par le collaborateur, à valider et signer par vous" : f0.isSigneeN1() ? " · signée par vous, en attente de sa signature" : " · pas encore signée ni transmise"),
                     aucun ? "Fixer les objectifs" : "Ouvrir la fiche d'objectifs", "/ui/objectifs?salarie=" + u.getId() + "&exercice=" + exercice);
             return;
         }
@@ -349,9 +349,9 @@ public class EquipeView implements Serializable {
         if (f == null || f.getNbValides() == 0) return "objectifs à fixer";
         if (f.isSignee()) return "fiche signée";
         if (f.getNbContestations() > 0) return "révision demandée";
-        if (f.isSigneeSalarie()) return "à signer par vous";
-        if (f.isTransmise()) return "chez le collaborateur";
-        return f.getNbProposes() > 0 ? "propositions à traiter" : "à transmettre";
+        if (f.isSigneeSalarie()) return f.getNbProposes() > 0 ? "modifications à valider et signer" : "à signer par vous";
+        if (f.isSigneeN1()) return "chez le collaborateur";
+        return f.getNbProposes() > 0 ? "propositions en cours" : "à signer et transmettre";
     }
     public List<Users> getCandidatsEligibles() { return getCandidats().stream().filter(this::aObjectifsEnCours).toList(); }
     public List<Users> getCandidatsBloques() { return getCandidats().stream().filter(u -> !aObjectifsEnCours(u)).toList(); }
@@ -373,6 +373,24 @@ public class EquipeView implements Serializable {
         if (n == 0) { if (refuses.isEmpty()) error("Aucune sélection", "Cochez au moins un collaborateur."); return; }
         cd.mura.hrx.utils.Dialogue.succes(n + " collaborateur" + (n > 1 ? "s intégrés" : " intégré") + " à la campagne", "Chacun reçoit un e-mail et peut remplir son auto-évaluation depuis « Mes évaluations ».");
         org.primefaces.PrimeFaces.current().ajax().addCallbackParam("ok", true);
+        charger();
+    }
+
+    @EJB private cd.mura.hrx.service.EquipeService equipeService;
+    /** Le N+1 direct peut retirer un collaborateur de la campagne tant que l'auto-évaluation n'est pas soumise. */
+    public boolean peutRetirer(Users u) {
+        Evaluation e = fiche(u);
+        return e != null && isDirect(u) && Evaluation.INITIEE.equals(e.getStatut()) && e.getDateSoumission() == null;
+    }
+    public void retirer(Users u) {
+        Evaluation e = fiche(u);
+        if (e == null) return;
+        try {
+            equipeService.retirerDeCampagne(e.getId(), loginBean.getUsers());
+            cd.mura.hrx.utils.Dialogue.succes("Retiré(e) de la campagne", u.getNomComplet() + " ne fait plus partie de la population évaluable de « " + campagne.getLibelle() + " ». Vous pouvez l'intégrer de nouveau à tout moment.");
+        } catch (RuntimeException ex) {
+            cd.mura.hrx.utils.Dialogue.erreur("Retrait impossible", ex.getMessage());
+        }
         charger();
     }
 

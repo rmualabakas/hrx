@@ -126,15 +126,20 @@ public class ObjectifsView implements Serializable {
     public void changerExercice() { fiche = null; charger(); }
 
     // droits
-    /** Le N+1 (ou la DCHT) pilote la fiche : fixe, valide, refuse, signe côté N+1. */
     /**
-     * Circuit : le N+1 saisit puis transmet ; le collaborateur signe (ou demande une révision) ; le N+1 signe en dernier.
-     * La signature du collaborateur fige le contenu : toute correction passe par « Rouvrir la fiche ».
+     * Circuit à double signature, sans aller-retour inutile : celui qui saisit ou modifie signe ce qu'il propose,
+     * l'autre partie passe en revue et, s'il n'a rien à redire, signe à son tour : la fiche est alors définitive.
+     * <ul>
+     *   <li>Le N+1 saisit puis « signe et transmet » : le collaborateur signe (fiche définitive), demande une révision ou modifie.</li>
+     *   <li>Le collaborateur propose ou modifie puis « signe et soumet » : le N+1 voit les modifications, valide et signe en une fois.</li>
+     *   <li>Toute modification d'une partie annule la signature de l'autre, qui doit revoir la fiche.</li>
+     * </ul>
      */
-    public boolean isFigee() { return fiche != null && (fiche.isSignee() || fiche.isSigneeSalarie() || fiche.isSigneeN1()); }
+    public boolean isFigee() { return fiche != null && fiche.isSignee(); }
     private boolean pilote() { return (n1 || hierarchie || dcht) && !moi; }
 
     @jakarta.ejb.EJB private cd.mura.hrx.service.AlertesService alertes;
+    @jakarta.ejb.EJB private cd.mura.hrx.service.EquipeService equipeService;
     /** Échéance en cours du circuit (48 h ouvrées) : signature du collaborateur ou réponse du N+1 à une révision. */
     public LocalDate getEcheanceCircuit() {
         if (fiche == null) return null;
@@ -150,40 +155,74 @@ public class ObjectifsView implements Serializable {
         long j = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), e);
         return j < 0 ? "échéance dépassée depuis le " + d : j == 0 ? "échéance aujourd'hui (" + d + ")" : j == 1 ? "échéance demain (" + d + ")" : "à faire avant le " + d;
     }
-    public boolean isPeutTransmettre() { return pilote() && fiche != null && !fiche.isTransmise() && !fiche.isSigneeSalarie() && !isVerrouEvaluation(); }
-    /** Le collaborateur signe une fiche transmise, sans demande de révision ni proposition en attente. */
-    public boolean isPeutSignerSalarie() { return moi && fiche != null && fiche.isTransmise() && !fiche.isSigneeSalarie() && !fiche.isSignee() && getNbContestations() == 0 && getNbProposes() == 0; }
-    public boolean isPeutSignerN1() { return pilote() && fiche != null && fiche.isSigneeSalarie() && !fiche.isSigneeN1() && !fiche.isSignee(); }
+    /** Objectifs modifiés par le collaborateur, en attente de la revue du N+1. */
+    public long getNbModifies() { return objectifs.stream().filter(o -> o.isPropose() && o.isModifie()).count(); }
+    /** Le N+1 signe et transmet : rien n'est encore signé, aucune révision en attente. */
+    public boolean isPeutTransmettre() {
+        return pilote() && fiche != null && !fiche.isSignee() && !fiche.isSigneeN1() && !fiche.isSigneeSalarie() && getNbContestations() == 0 && !isVerrouEvaluation();
+    }
+    /** Le collaborateur signe : fiche que son N+1 lui a transmise, ou ses propres propositions et modifications à soumettre. */
+    public boolean isPeutSignerSalarie() {
+        if (!moi || fiche == null || fiche.isSignee() || fiche.isSigneeSalarie() || getNbContestations() > 0 || isVerrouEvaluation()) return false;
+        if (getNbValides() + getNbProposes() == 0) return false;
+        return fiche.isSigneeN1() || fiche.isTransmise() || getNbProposes() > 0;
+    }
+    /** Le N+1 passe en revue ce que le collaborateur a signé : il valide et signe en une seule fois. */
+    public boolean isPeutSignerN1() { return pilote() && fiche != null && fiche.isSigneeSalarie() && !fiche.isSigneeN1() && !fiche.isSignee() && getNbContestations() == 0 && !isVerrouEvaluation(); }
     /** Étape du circuit, pour l'affichage. */
     public String getEtapeCircuit() {
-        if (fiche == null || getNbValides() == 0) return "saisie";
+        if (fiche == null) return "saisie";
         if (fiche.isSignee()) return "signee";
-        if (fiche.isSigneeSalarie()) return "n1";
         if (getNbContestations() > 0) return "revision";
-        if (fiche.isTransmise()) return "collaborateur";
+        if (fiche.isSigneeSalarie()) return "n1";
+        if (fiche.isSigneeN1()) return "collaborateur";
         return "saisie";
     }
-    /** Toute modification de la hiérarchie après transmission annule celle-ci : la fiche doit être retransmise. */
+    /** Libellé de l'étape de revue (2e étape du circuit). */
+    public String getEtapeRevueLibelle() {
+        return switch (getEtapeCircuit()) {
+            case "revision" -> "Révision demandée";
+            case "n1" -> "Revue par le N+1";
+            case "collaborateur" -> "Chez le collaborateur";
+            default -> "Revue par l'autre partie";
+        };
+    }
+    /** Le N+1 (ou la hiérarchie) modifie la fiche : sa propre signature et celle du collaborateur tombent. */
     private void annulerTransmissionSiModifiee() {
-        if (fiche != null && fiche.isTransmise() && pilote()) {
-            fiche.setDateTransmission(null);
-            fiche = objectifDAO.saveFiche(fiche);
-            FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "Fiche à retransmettre",
-                    "Vous avez modifié une fiche déjà transmise : transmettez-la à nouveau au collaborateur une fois vos corrections terminées."));
-        }
+        if (fiche == null || !pilote()) return;
+        boolean avaitN1 = fiche.isSigneeN1(), avaitSal = fiche.isSigneeSalarie();
+        if (!avaitN1 && !avaitSal) return;
+        fiche.setDateSignatureN1(null); fiche.setSignataireN1(null); fiche.setDateSignatureSalarie(null);
+        fiche = objectifDAO.saveFiche(fiche);
+        FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "Fiche à signer de nouveau",
+                avaitSal ? "Vous avez modifié une fiche déjà signée par le collaborateur : signez-la et transmettez-la de nouveau, il devra la signer à son tour."
+                         : "Vous avez modifié une fiche déjà transmise : signez-la et transmettez-la de nouveau une fois vos corrections terminées."));
+    }
+    /** Le collaborateur modifie la fiche : sa signature et celle du N+1 tombent ; il soumettra de nouveau en signant. */
+    private void annulerSignaturesSiModifieeParSalarie() {
+        if (fiche == null || !moi) return;
+        if (!fiche.isSigneeN1() && !fiche.isSigneeSalarie()) return;
+        boolean avaitN1 = fiche.isSigneeN1();
+        fiche.setDateSignatureN1(null); fiche.setSignataireN1(null); fiche.setDateSignatureSalarie(null);
+        fiche = objectifDAO.saveFiche(fiche);
+        if (avaitN1) FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_WARN, "Modification à faire valider",
+                "Votre N+1 avait signé la fiche : votre modification annule sa signature. Signez la fiche pour la lui soumettre, il validera vos modifications."));
     }
 
+    /** Le N+1 signe la fiche et la transmet au collaborateur, qui n'aura plus qu'à signer s'il est d'accord. */
     public void transmettre() {
         if (!isPeutTransmettre()) return;
         if (getNbValides() == 0) { cd.mura.hrx.utils.Dialogue.erreur("Aucun objectif validé", "Saisissez au moins un objectif avant de transmettre la fiche."); return; }
         if (getNbProposes() > 0) { cd.mura.hrx.utils.Dialogue.erreur("Propositions en attente", "Validez ou refusez d'abord les objectifs proposés par le collaborateur."); return; }
-        if (getNbContestations() > 0) { cd.mura.hrx.utils.Dialogue.erreur("Demande de révision en attente", "Répondez d'abord aux demandes de révision du collaborateur (réviser ou maintenir)."); return; }
         if (!isPonderationLibre() && getPoidsTotal() != 100) { cd.mura.hrx.utils.Dialogue.erreur("Pondération incomplète", "La somme des pondérations doit faire 100 %. Laissez-les toutes à 0 pour donner la même pondération à chaque objectif."); return; }
-        fiche.setDateTransmission(new Date());
+        Date now = new Date();
+        fiche.setDateTransmission(now);
+        fiche.setDateSignatureN1(now);
+        fiche.setSignataireN1(loginBean.getUsers());
         fiche = objectifDAO.saveFiche(fiche);
-        auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), "Fiche d'objectifs transmise au collaborateur", salarie.getNomComplet() + " : " + exercice + " (" + getNbValides() + " objectifs)");
+        auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), "Fiche d'objectifs signée par le N+1 et transmise au collaborateur", salarie.getNomComplet() + " : " + exercice + " (" + getNbValides() + " objectifs)");
         try { notifications.ficheObjectifsTransmise(objectifDAO.findFiche(fiche.getId())); } catch (Exception ex) { }
-        cd.mura.hrx.utils.Dialogue.succes("Fiche transmise au collaborateur", salarie.getNomComplet() + " est prévenu par e-mail. Il peut signer ou demander la révision d'un objectif ; vous signerez après lui.");
+        cd.mura.hrx.utils.Dialogue.succes("Fiche signée et transmise", salarie.getNomComplet() + " est prévenu par e-mail. S'il signe, la fiche est définitive ; s'il modifie un objectif ou demande une révision, vous passerez ses changements en revue.");
     }
     /** Une fiche d'évaluation de l'exercice existe : les objectifs ne peuvent plus bouger, même après réouverture. */
     public boolean isVerrouEvaluation() { return evaluationBloquante != null; }
@@ -200,9 +239,11 @@ public class ObjectifsView implements Serializable {
     public boolean isPeutModifier(Objectif o) {
         if (!ouverte()) return false;
         if (n1 || hierarchie || dcht) return true;
-        // le salarié ne retouche que ses propres propositions non encore validées ;
-        // pour un objectif fixé par la hiérarchie, il passe par « Demander une révision »
-        return moi && o.isParSalarie() && o.isPropose();
+        // le salarié retouche ses propositions, et les objectifs fixés par sa hiérarchie une fois la fiche transmise :
+        // sa modification est alors soumise au N+1, qui voit l'avant / après
+        if (!moi || o.isContestationEnAttente()) return false;
+        if (o.isPropose()) return o.isParSalarie() || o.isModifie();
+        return o.isValide() && fiche != null && fiche.isTransmise();
     }
     public boolean isPeutSupprimer(Objectif o) {
         if (!ouverte()) return false;
@@ -282,31 +323,71 @@ public class ObjectifsView implements Serializable {
 
     public void signer() {
         if (fiche == null) { error("Fiche vide", "Ajoutez au moins un objectif avant de signer."); return; }
-        if (getNbValides() == 0) { error("Aucun objectif validé", "La fiche doit contenir au moins un objectif validé."); return; }
-        if (!isPonderationLibre() && getPoidsTotal() != 100) { error("Pondération incomplète", "La somme des pondérations doit faire 100 %. Laissez-les toutes à 0 pour donner la même pondération à chaque objectif."); return; }
-        if (getNbProposes() > 0 && (n1 || hierarchie || dcht)) { error("Propositions en attente", "Validez ou refusez d'abord les objectifs proposés par le collaborateur."); return; }
-        if (getNbContestations() > 0) { cd.mura.hrx.utils.Dialogue.erreur("Révision demandée", (n1 || hierarchie || dcht)
+        if (getNbContestations() > 0) { cd.mura.hrx.utils.Dialogue.erreur("Révision demandée", pilote()
                 ? "Le collaborateur demande la révision de " + getNbContestations() + " objectif(s) : révisez-les ou maintenez-les en motivant votre réponse avant de signer."
                 : "Votre N+1 doit d'abord répondre à votre demande de révision avant que la fiche puisse être signée."); return; }
         Date now = new Date();
-        boolean signeCollaborateur = false;
         if (moi) {
             if (!isPeutSignerSalarie()) { cd.mura.hrx.utils.Dialogue.erreur("Signature impossible",
-                    !fiche.isTransmise() ? "Votre N+1 ne vous a pas encore transmis la fiche : vous pourrez la signer dès qu'il l'aura fait."
-                    : getNbContestations() > 0 ? "Votre demande de révision est en attente de la réponse de votre N+1 : vous signerez ensuite."
-                    : getNbProposes() > 0 ? "Vos propositions d'objectifs doivent d'abord être validées ou refusées par votre N+1."
-                    : "Vous avez déjà signé cette fiche."); return; }
-            fiche.setDateSignatureSalarie(now); signeCollaborateur = true;
-        } else if (n1 || hierarchie || dcht) {
-            if (!fiche.isSigneeSalarie()) { cd.mura.hrx.utils.Dialogue.erreur("Signature du collaborateur attendue", "Le N+1 signe toujours après le collaborateur : transmettez-lui la fiche, il la signera ou demandera une révision."); return; }
-            if (!fiche.isSigneeN1()) { fiche.setDateSignatureN1(now); fiche.setSignataireN1(loginBean.getUsers()); }
+                    fiche.isSigneeSalarie() ? "Vous avez déjà signé cette fiche : votre N+1 la passe en revue."
+                    : "Votre N+1 prépare vos objectifs. Vous pourrez signer dès qu'il vous aura transmis la fiche, ou proposer vous-même des objectifs puis signer pour les lui soumettre."); return; }
+            long aRevoir = getNbProposes();
+            fiche.setDateSignatureSalarie(now);
+            if (fiche.isSigneeN1() && aRevoir == 0) fiche.setStatut(FicheObjectifs.SIGNEE);
+            fiche = objectifDAO.saveFiche(fiche);
+            auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), fiche.isSignee() ? "Fiche d'objectifs signée par les deux parties" : "Fiche d'objectifs signée et soumise par le collaborateur",
+                    salarie.getNomComplet() + " : " + exercice + (aRevoir > 0 ? " (" + aRevoir + " proposition(s) ou modification(s) à valider)" : ""));
+            if (fiche.isSignee()) apresSignatureComplete();
+            else {
+                try { notifications.ficheObjectifsSoumise(objectifDAO.findFiche(fiche.getId()), aRevoir); } catch (Exception ex) { }
+                cd.mura.hrx.utils.Dialogue.succes("Fiche signée et soumise", "Votre N+1 est prévenu par e-mail. "
+                        + (aRevoir > 0 ? "Il verra vos propositions et modifications ; s'il les accepte, il signe et la fiche est définitive." : "Dès qu'il aura signé, la fiche sera définitive."));
+            }
+        } else if (pilote()) {
+            if (!fiche.isSigneeSalarie()) { transmettre(); return; }
+            if (!isPeutSignerN1()) return;
+            // valider et signer en une seule fois : les propositions et modifications du collaborateur sont acceptées
+            int acceptees = 0;
+            for (Objectif o : objectifs) {
+                if (!o.isPropose()) continue;
+                Objectif x = objectifDAO.find(o.getId());
+                x.setStatut(Objectif.VALIDE); x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(now); x.setMotifRefus(null); x.setVersionPrecedente(null);
+                objectifDAO.save(x); acceptees++;
+            }
+            objectifs = objectifDAO.objectifs(fiche.getId());
+            if (getNbValides() == 0) { error("Aucun objectif", "La fiche doit contenir au moins un objectif."); return; }
+            if (!isPonderationLibre() && getPoidsTotal() != 100) { cd.mura.hrx.utils.Dialogue.erreur("Pondération incomplète", "Les propositions sont validées, mais la somme des pondérations doit faire 100 % pour signer. Corrigez-les : le collaborateur devra alors signer de nouveau."); charger(); return; }
+            fiche.setDateSignatureN1(now); fiche.setSignataireN1(loginBean.getUsers());
+            if (fiche.getDateTransmission() == null) fiche.setDateTransmission(now);
+            fiche.setStatut(FicheObjectifs.SIGNEE);
+            fiche = objectifDAO.saveFiche(fiche);
+            auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), "Fiche d'objectifs validée et signée par le N+1",
+                    salarie.getNomComplet() + " : " + exercice + (acceptees > 0 ? " (" + acceptees + " proposition(s) ou modification(s) du collaborateur acceptée(s))" : ""));
+            apresSignatureComplete();
         }
-        if (fiche.isSigneeSalarie() && fiche.isSigneeN1()) fiche.setStatut(FicheObjectifs.SIGNEE);
-        fiche = objectifDAO.saveFiche(fiche);
-        auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), fiche.isSignee() ? "Fiche d'objectifs signée par les deux parties" : "Signature de la fiche d'objectifs", salarie.getNomComplet() + " : " + exercice);
-        if (fiche.isSignee()) { try { notifications.ficheObjectifsSignee(objectifDAO.findFiche(fiche.getId())); } catch (Exception ex) { } }
-        else if (signeCollaborateur) { try { notifications.ficheObjectifsSigneeCollaborateur(objectifDAO.findFiche(fiche.getId())); } catch (Exception ex) { } }
-        cd.mura.hrx.utils.Dialogue.succes(fiche.isSignee() ? "Fiche signée" : "Signature enregistrée", fiche.isSignee() ? "Les objectifs sont figés pour l'exercice " + exercice + "." : "Votre N+1 est prévenu par e-mail : il signera à son tour.");
+        charger();
+    }
+
+    /** Fiche signée par les deux parties : notification, puis intégration automatique à la campagne ouverte si le collaborateur est éligible. */
+    private void apresSignatureComplete() {
+        try { notifications.ficheObjectifsSignee(objectifDAO.findFiche(fiche.getId())); } catch (Exception ex) { }
+        String integration = null;
+        try { integration = equipeService.integrerSiEligible(salarie.getId()); } catch (Exception ex) { }
+        cd.mura.hrx.utils.Dialogue.succes("Fiche signée par les deux parties", "Les objectifs sont figés pour l'exercice " + exercice + "."
+                + (integration == null ? "" : " " + integration));
+    }
+
+    /** Le collaborateur annule sa modification d'un objectif fixé par son N+1 : la version d'origine revient. */
+    public boolean isPeutAnnulerModification(Objectif o) { return moi && ouverte() && o.isPropose() && o.isModifie(); }
+    public void annulerModification(Objectif o) {
+        Objectif x = objectifDAO.find(o.getId());
+        if (x == null || !isPeutAnnulerModification(x)) return;
+        x.restaurerVersion(natureObjectifDAO::find);
+        x.setStatut(Objectif.VALIDE);
+        objectifDAO.save(x);
+        auditService.updated("Objectifs", "Objectif", x.getId(), "Modification d'objectif annulée par le collaborateur", salarie.getNomComplet() + " : " + x.getLibelle());
+        info("Modification annulée", x.getLibelle());
+        charger();
     }
 
     public void rouvrir() {
@@ -333,7 +414,11 @@ public class ObjectifsView implements Serializable {
         if (moi && !n1 && !dcht) { edit.setOrigine(Objectif.ORIGINE_SALARIE); edit.setStatut(Objectif.PROPOSE); }
     }
 
-    public void modifier(Objectif o) { edit = objectifDAO.find(o.getId()); if (edit == null) edit = o; editNatureId = edit.getNature() == null ? null : edit.getNature().getId(); }
+    public void modifier(Objectif o) {
+        edit = objectifDAO.find(o.getId()); if (edit == null) edit = o;
+        editNatureId = edit.getNature() == null ? null : edit.getNature().getId();
+        if (moi && !isPeutFixer() && edit.isValide()) edit.memoriserVersion();   // le N+1 verra ce que le collaborateur a changé
+    }
 
     public void enregistrer() {
         if (edit.getLibelle() == null || edit.getLibelle().isBlank()) { error("Objectif incomplet", "Formulez l'objectif."); return; }
@@ -352,6 +437,10 @@ public class ObjectifsView implements Serializable {
         else if (!isPeutFixer()) {
             // mise à jour par le salarié lui-même : l'objectif redevient une proposition soumise à la hiérarchie
             edit.setStatut(Objectif.PROPOSE); edit.setValidePar(null); edit.setDateValidation(null); edit.setMotifRefus(null);
+            if (edit.isModifie() && edit.getModifications().isEmpty()) {   // rien n'a changé : l'objectif reste tel que fixé
+                edit.setVersionPrecedente(null); edit.setStatut(Objectif.VALIDE);
+                info("Aucune modification", "L'objectif est inchangé."); charger(); return;
+            }
         }
         edit.setLibelle(edit.getLibelle().trim());
         boolean revision = !creation && isPeutFixer() && edit.isContestationEnAttente();
@@ -362,6 +451,7 @@ public class ObjectifsView implements Serializable {
         }
         objectifDAO.save(edit);
         if (!revision && isPeutFixer()) annulerTransmissionSiModifiee();
+        if (!isPeutFixer()) annulerSignaturesSiModifieeParSalarie();
         if (revision) {
             auditService.updated("Objectifs", "Objectif", edit.getId(), "Objectif révisé à la demande du collaborateur", salarie.getNomComplet() + " : " + edit.getLibelle());
             try { notifications.contestationTraitee(objectifDAO.findFiche(fiche.getId()), edit); } catch (Exception ex) { }
@@ -369,15 +459,15 @@ public class ObjectifsView implements Serializable {
         auditService.log(creation ? "CREATE" : "UPDATE", "Objectifs", "Objectif", edit.getId(),
                 creation ? (edit.isPropose() ? "Proposition d'objectif" : "Fixation d'un objectif") : "Modification d'un objectif",
                 salarie.getNomComplet() + " : " + nat.getLibelle() + " : " + edit.getLibelle(), true);
-        info(creation ? (edit.isPropose() ? "Proposition envoyée à votre hiérarchie" : "Objectif fixé") : (edit.isPropose() && !isPeutFixer() ? "Modification soumise à validation" : "Objectif mis à jour"), edit.getLibelle());
-        if (edit.isPropose() && !isPeutFixer()) { try { notifications.objectifPropose(objectifDAO.findFiche(fiche.getId()), edit, loginBean.getUsers()); } catch (Exception ex) { } }
+        info(creation ? (edit.isPropose() ? "Proposition enregistrée" : "Objectif fixé") : (edit.isPropose() && !isPeutFixer() ? "Modification enregistrée" : "Objectif mis à jour"),
+                edit.isPropose() && !isPeutFixer() ? "Quand vous avez terminé, signez la fiche pour soumettre vos propositions et modifications à votre N+1." : edit.getLibelle());
         charger();
     }
 
     public void valider(Objectif o) {
         if (!isPeutFixer()) return;
         Objectif x = objectifDAO.find(o.getId());
-        x.setStatut(Objectif.VALIDE); x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date()); x.setMotifRefus(null);
+        x.setStatut(Objectif.VALIDE); x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date()); x.setMotifRefus(null); x.setVersionPrecedente(null);
         boolean revision = x.isContestationEnAttente();
         if (revision) { x.setContestationStatut(Objectif.CONTEST_REVISE); x.setDateReponseContestation(new Date()); x.setContestationReponse("Proposition du collaborateur acceptée."); }
         objectifDAO.save(x);
@@ -393,11 +483,17 @@ public class ObjectifsView implements Serializable {
     public void refuser() {
         if (!isPeutFixer() || edit == null) return;
         Objectif x = objectifDAO.find(edit.getId());
-        x.setStatut(Objectif.REFUSE); x.setMotifRefus(motifRefus); x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date());
+        boolean modification = x.isModifie();
+        if (modification) {   // refus d'une modification : l'objectif revient à sa version d'origine
+            x.restaurerVersion(natureObjectifDAO::find);
+            x.setStatut(Objectif.VALIDE); x.setMotifRefus(motifRefus);
+        } else { x.setStatut(Objectif.REFUSE); x.setMotifRefus(motifRefus); }
+        x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date());
         objectifDAO.save(x);
+        annulerTransmissionSiModifiee();
         auditService.updated("Objectifs", "Objectif", x.getId(), "Refus d'un objectif proposé", salarie.getNomComplet() + " : " + x.getLibelle());
         try { notifications.objectifTraite(objectifDAO.findFiche(fiche.getId()), x, false); } catch (Exception ex) { }
-        info("Proposition refusée", x.getLibelle());
+        info(modification ? "Modification refusée : version d'origine rétablie" : "Proposition refusée", x.getLibelle());
         charger();
     }
 
@@ -483,6 +579,7 @@ public class ObjectifsView implements Serializable {
         if (!isPeutSupprimer(o)) { error("Suppression refusée", "Cet objectif ne peut pas être supprimé."); return; }
         objectifDAO.remove(o.getId());
         annulerTransmissionSiModifiee();
+        annulerSignaturesSiModifieeParSalarie();
         auditService.deleted("Objectifs", "Objectif", o.getId(), "Suppression d'un objectif", salarie.getNomComplet() + " : " + o.getLibelle());
         info("Objectif supprimé", o.getLibelle());
         charger();

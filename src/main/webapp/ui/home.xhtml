@@ -22,6 +22,7 @@
             </div>
             <div class="hx-page-head__actions">
                 <p:button value="Mon équipe" icon="pi pi-sitemap" outcome="/ui/equipe" styleClass="hx-btn-secondary" rendered="#{tableauBordView.manager}"/>
+                <p:button value="Constituer mon équipe" icon="pi pi-user-plus" outcome="/ui/constituerEquipe" styleClass="hx-btn-secondary"/>
                 <p:button value="Mes évaluations" icon="pi pi-file-edit" outcome="/ui/mesEvaluations" styleClass="hx-btn-secondary" rendered="#{tableauBordView.moiEvaluable}"/>
                 <p:button value="Suivi des évaluations" icon="pi pi-list-check" outcome="/ui/evaluations" styleClass="hx-btn-secondary" rendered="#{tableauBordView.dcht and tableauBordView.campagneOuverte}"/>
                 <p:button value="Nouvelle campagne" icon="pi pi-plus" outcome="/ui/campagnes" rendered="#{privilegeBean.hasPrivilege('CAMP_CREATE') and not tableauBordView.campagneOuverte}"/>

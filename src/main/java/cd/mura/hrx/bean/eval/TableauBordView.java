@@ -46,6 +46,7 @@ public class TableauBordView implements Serializable {
     @EJB private ObjectifDAO objectifDAO;
     @EJB private cd.mura.hrx.service.SuiviObjectifsService suiviObjectifs;
     @EJB private cd.mura.hrx.service.AlertesService alertesService;
+    @EJB private cd.mura.hrx.service.EquipeService equipeService;
     @EJB private cd.mura.hrx.service.EvalChaudService evalChaud;
     /** Fixation des objectifs de l'année en cours (DCHT). */
     private cd.mura.hrx.service.SuiviObjectifsService.Agregat objectifsAnnee;
@@ -209,28 +210,36 @@ public class TableauBordView implements Serializable {
     private void construireTaches() {
         taches = new ArrayList<>();
         String ctx = "";
+        // --- rattachements hiérarchiques demandés par d'autres : à accepter ou refuser
+        for (cd.mura.hrx.entity.config.DemandeEquipe d : equipeService.aTraiter(moi.getId()))
+            taches.add(new Tache("pi-user-plus", d.isDeclarationN1() ? d.getDemandeur().getNomComplet() + " vous indique comme son N+1"
+                                                                    : d.getDemandeur().getNomComplet() + " souhaite vous ajouter à son équipe",
+                    "Lisez les détails puis acceptez si c'est exact, ou refusez s'il s'agit d'une erreur.", "/ui/constituerEquipe", "primary"));
         // --- moi
         if (moi.getEvaluable() == 1) {
-            if (mesObjectifs == null || mesObjectifs.getNbValides() == 0)
+            if (mesObjectifs == null || mesObjectifs.getNbValides() + mesObjectifs.getNbProposes() == 0)
                 taches.add(new Tache("pi-flag", "Vos objectifs " + exercice + " ne sont pas encore fixés",
                         "Vous pouvez en proposer : votre N+1 les validera avant toute évaluation.", "/ui/mesEvaluations", "warn"));
-            else if (mesObjectifs.getNbProposes() > 0)
-                taches.add(new Tache("pi-hourglass", pluriel(mesObjectifs.getNbProposes(), "proposition d'objectif", "propositions d'objectifs") + " en attente de validation",
-                        "Votre hiérarchie doit les valider ou les refuser.", "/ui/mesEvaluations", "info"));
+            else if (mesObjectifs.isSignee()) { /* rien à faire */ }
             else if (mesObjectifs.getNbContestations() > 0)
                 taches.add(new Tache("pi-flag", pluriel(mesObjectifs.getNbContestations(), "demande de révision d'objectif", "demandes de révision d'objectifs") + " en attente de réponse",
                         "Votre N+1 doit réviser ou maintenir ces objectifs avant la signature.", "/ui/objectifs?salarie=" + moi.getId() + "&exercice=" + exercice, "info"));
-            else if (mesObjectifs.isTransmise() && !mesObjectifs.isSignee() && !mesObjectifs.isSigneeSalarie()) {
+            else if (mesObjectifs.isSigneeSalarie())
+                taches.add(new Tache("pi-hourglass", "Fiche d'objectifs signée, en revue chez votre N+1",
+                        mesObjectifs.getNbProposes() > 0 ? pluriel(mesObjectifs.getNbProposes(), "proposition ou modification", "propositions ou modifications") + " à valider : s'il les accepte, il signe et la fiche est définitive."
+                                                         : "Dès qu'il aura signé, la fiche sera définitive.", "/ui/objectifs?salarie=" + moi.getId() + "&exercice=" + exercice, "info"));
+            else if (mesObjectifs.getNbProposes() > 0)
+                taches.add(new Tache("pi-send", "Soumettre vos objectifs à votre N+1",
+                        pluriel(mesObjectifs.getNbProposes(), "proposition ou modification", "propositions ou modifications") + " pas encore soumise(s) : signez la fiche pour les envoyer à votre N+1.",
+                        "/ui/objectifs?salarie=" + moi.getId() + "&exercice=" + exercice, "primary"));
+            else if (mesObjectifs.isSigneeN1() || mesObjectifs.isTransmise()) {
                 LocalDate ech = alertesService.echeanceSignature(mesObjectifs);
                 boolean late = ech != null && LocalDate.now().isAfter(ech);
                 taches.add(new Tache("pi-pen-to-square", "Signer votre fiche d'objectifs " + exercice,
                         (ech == null ? "" : (late ? "Échéance dépassée (" : "À faire avant le ") + ech.format(DF) + (late ? ") · " : " · "))
-                                + "signez-la, ou demandez la révision d'un objectif. Votre N+1 signera après vous.",
+                                + (mesObjectifs.isSigneeN1() ? "votre N+1 l'a signée : si elle vous convient, signez-la et elle sera définitive." : "signez-la, ou demandez la révision d'un objectif."),
                         "/ui/objectifs?salarie=" + moi.getId() + "&exercice=" + exercice, late ? "danger" : "primary"));
             }
-            else if (!mesObjectifs.isSignee())
-                taches.add(new Tache("pi-hourglass", "Fiche d'objectifs signée, en attente de votre N+1",
-                        "Elle sera figée dès que votre N+1 l'aura signée à son tour.", "/ui/objectifs?salarie=" + moi.getId() + "&exercice=" + exercice, "info"));
             if (maFiche != null) {
                 switch (maFiche.getStatut()) {
                     case Evaluation.INITIEE -> taches.add(new Tache("pi-pencil", "Renseigner votre auto-évaluation",
@@ -288,24 +297,25 @@ public class TableauBordView implements Serializable {
             // fiches prêtes à être transmises au collaborateur (le N+1 ne signe jamais avant lui)
             List<FicheObjectifs> aTransmettre = equipe.stream().filter(u -> niveaux.get(u.getId()) == 1)
                     .map(u -> objectifsEquipe.get(u.getId()))
-                    .filter(f -> f != null && !f.isTransmise() && !f.isSigneeSalarie() && f.getNbValides() > 0 && f.getNbProposes() == 0 && f.getNbContestations() == 0).toList();
+                    .filter(f -> f != null && !f.isSignee() && !f.isSigneeN1() && !f.isSigneeSalarie() && f.getNbValides() > 0 && f.getNbProposes() == 0 && f.getNbContestations() == 0).toList();
             if (aTransmettre.size() == 1) {
                 FicheObjectifs f = aTransmettre.get(0);
                 taches.add(new Tache("pi-send", "Transmettre ses objectifs à " + f.getSalarie().getNomComplet(),
-                        pluriel(f.getNbValides(), "objectif saisi", "objectifs saisis") + " : le collaborateur signera ou demandera une révision, puis vous signerez.",
+                        pluriel(f.getNbValides(), "objectif saisi", "objectifs saisis") + " : signez et transmettez ; si le collaborateur signe à son tour, la fiche est définitive.",
                         "/ui/objectifs?salarie=" + f.getSalarie().getId() + "&exercice=" + exercice, "primary"));
             } else if (aTransmettre.size() > 1) {
                 taches.add(new Tache("pi-send", pluriel(aTransmettre.size(), "fiche d'objectifs", "fiches d'objectifs") + " à transmettre à vos collaborateurs",
-                        "Une fois transmise, chaque fiche est signée d'abord par le collaborateur, puis par vous.", "/ui/equipe", "primary"));
+                        "Signez et transmettez chaque fiche : le collaborateur n'aura plus qu'à la signer s'il est d'accord.", "/ui/equipe", "primary"));
             }
             // fiches signées par le collaborateur, en attente de ma signature (N+1)
             List<FicheObjectifs> aSigner = equipe.stream().filter(u -> niveaux.get(u.getId()) == 1)
                     .map(u -> objectifsEquipe.get(u.getId()))
-                    .filter(f -> f != null && !f.isSignee() && f.isSigneeSalarie() && !f.isSigneeN1()).toList();
+                    .filter(f -> f != null && !f.isSignee() && f.isSigneeSalarie() && !f.isSigneeN1() && f.getNbContestations() == 0).toList();
             if (aSigner.size() == 1) {
                 FicheObjectifs f = aSigner.get(0);
-                taches.add(new Tache("pi-pen-to-square", "Signer la fiche d'objectifs de " + f.getSalarie().getNomComplet(),
-                        "Le collaborateur a signé : il ne manque que votre signature pour figer la fiche.",
+                taches.add(new Tache("pi-pen-to-square", "Valider et signer la fiche d'objectifs de " + f.getSalarie().getNomComplet(),
+                        f.getNbProposes() > 0 ? "Le collaborateur a signé avec " + pluriel(f.getNbProposes(), "proposition ou modification", "propositions ou modifications") + " : passez-les en revue, puis validez et signez en une fois."
+                                              : "Le collaborateur a signé : il ne manque que votre signature pour figer la fiche.",
                         "/ui/objectifs?salarie=" + f.getSalarie().getId() + "&exercice=" + exercice, "primary"));
             } else if (aSigner.size() > 1) {
                 taches.add(new Tache("pi-pen-to-square", pluriel(aSigner.size(), "fiche d'objectifs", "fiches d'objectifs") + " à signer",
@@ -441,7 +451,8 @@ public class TableauBordView implements Serializable {
     public long getMesObjectifsProposes() { return mesObjectifs == null ? 0 : mesObjectifs.getNbProposes(); }
     public boolean isMesObjectifsSignes() { return mesObjectifs != null && mesObjectifs.isSignee(); }
     /** Objectifs validés, sans proposition en attente, et pas encore signés par moi. */
-    public boolean isMesObjectifsASigner() { return mesObjectifs != null && mesObjectifs.isTransmise() && !mesObjectifs.isSignee() && !mesObjectifs.isSigneeSalarie() && mesObjectifs.getNbValides() > 0 && mesObjectifs.getNbProposes() == 0 && mesObjectifs.getNbContestations() == 0; }
+    public boolean isMesObjectifsASigner() { return mesObjectifs != null && !mesObjectifs.isSignee() && !mesObjectifs.isSigneeSalarie() && mesObjectifs.getNbContestations() == 0
+            && ((mesObjectifs.isSigneeN1() || mesObjectifs.isTransmise()) && mesObjectifs.getNbValides() > 0 || mesObjectifs.getNbProposes() > 0); }
     public String getMaFicheEtat() {
         if (!isMoiEvaluable()) return "Compte non évaluable";
         if (campagne == null) return "Aucune campagne ouverte";
