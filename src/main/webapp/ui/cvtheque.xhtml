@@ -18,7 +18,7 @@
             <div class="hx-page-head">
                 <div>
                     <h2>CVthèque</h2>
-                    <p>Rangez les CV comme dans un explorateur de fichiers. Un CV déposé deux fois n'est conservé qu'une fois ; une fois lu par l'IA, il est retrouvable par nom, intitulé, diplôme ou compétence et réutilisable pour tous les postes.</p>
+                    <p>Rangez les CV comme dans un explorateur de fichiers. Un CV déposé deux fois n'est conservé qu'une fois ; une fois lu par l'agent automatisé, il est retrouvable par nom, intitulé, diplôme ou compétence et réutilisable pour tous les postes.</p>
                 </div>
                 <div class="hx-page-head__actions">
                     <p:commandButton value="#{cvthequeView.archives ? 'CV actifs' : 'Archives'}" icon="pi pi-box" styleClass="hx-btn-secondary" process="@this" update="@form" actionListener="#{cvthequeView.basculerArchives}"/>
@@ -100,7 +100,7 @@
                             <ui:fragment rendered="#{cvthequeView.nbSelection gt 0}">
                                 <strong>#{cvthequeView.nbSelection} sélectionné(s)</strong>
                                 <p:commandButton value="Ajouter à un poste" icon="pi pi-briefcase" styleClass="hx-btn-sm" process="contenu" update="dlgPoste" actionListener="#{cvthequeView.preparerPoste}" oncomplete="PF('dlgPst').show()" rendered="#{not cvthequeView.archives}"/>
-                                <p:commandButton value="Lire avec l'IA" icon="pi pi-sparkles" styleClass="hx-btn-secondary hx-btn-sm" process="contenu" update="@form" actionListener="#{cvthequeView.lireSelection(false)}"/>
+                                <p:commandButton value="Lire avec l'agent automatisé" icon="pi pi-sparkles" styleClass="hx-btn-secondary hx-btn-sm" process="contenu" update="@form" actionListener="#{cvthequeView.lireSelection(false)}"/>
                                 <p:commandButton value="Déplacer" icon="pi pi-folder" styleClass="hx-btn-secondary hx-btn-sm" process="contenu" update="dlgDeplacer" oncomplete="PF('dlgDep').show()"/>
                                 <p:commandButton value="#{cvthequeView.archives ? 'Désarchiver' : 'Archiver'}" icon="pi pi-box" styleClass="hx-btn-secondary hx-btn-sm" process="contenu" update="@form" actionListener="#{cvthequeView.archiver}"/>
                                 <p:commandButton value="Supprimer" icon="pi pi-trash" styleClass="hx-btn-secondary hx-btn-sm hx-btn-sm--danger" process="contenu" update="@form" actionListener="#{cvthequeView.supprimer}">
@@ -128,7 +128,7 @@
                                                 <i class="hx-cvt__ico-lines"></i>
                                                 <ui:fragment rendered="#{c.extension eq 'pdf' or c.extension eq 'jpg' or c.extension eq 'jpeg' or c.extension eq 'png'}"><img class="hx-cvt__mini" src="#{request.contextPath}/cv/#{c.id}?mini=1" alt="" loading="lazy" decoding="async" onload="this.parentNode.classList.add('has-mini')" onerror="this.remove()"/></ui:fragment>
                                                 <b>#{c.extension}</b>
-                                                <ui:fragment rendered="#{c.lu}"><em class="hx-cvt__ico-badge" title="Lu par l'IA"><i class="pi pi-sparkles"></i></em></ui:fragment>
+                                                <ui:fragment rendered="#{c.lu}"><em class="hx-cvt__ico-badge" title="Lu par l'agent automatisé"><i class="pi pi-sparkles"></i></em></ui:fragment>
                                                 <ui:fragment rendered="#{c.enErreur}"><em class="hx-cvt__ico-badge is-err" title="#{c.erreurLecture}"><i class="pi pi-exclamation-triangle"></i></em></ui:fragment>
                                             </span>
                                             <span class="hx-cvt__name">#{c.nomAffiche}</span>
@@ -140,7 +140,7 @@
                         </div>
 
                         <ui:fragment rendered="#{empty cvthequeView.cvs and empty cvthequeView.sousDossiers}">
-                            <div class="hx-empty"><i class="pi pi-folder-open"></i><strong>#{empty cvthequeView.recherche ? (cvthequeView.archives ? 'Aucun CV archivé ici' : 'Dossier vide') : 'Aucun CV ne correspond'}</strong>#{empty cvthequeView.recherche ? 'Importez des CV ou créez un sous-dossier.' : 'La recherche porte sur les noms de fichiers et les profils lus par l\'IA.'}</div>
+                            <div class="hx-empty"><i class="pi pi-folder-open"></i><strong>#{empty cvthequeView.recherche ? (cvthequeView.archives ? 'Aucun CV archivé ici' : 'Dossier vide') : 'Aucun CV ne correspond'}</strong>#{empty cvthequeView.recherche ? 'Importez des CV ou créez un sous-dossier.' : 'La recherche porte sur les noms de fichiers et les profils lus par l\'agent automatisé.'}</div>
                         </ui:fragment>
 
                         <!-- fichiers : liste -->
@@ -197,7 +197,7 @@
                         <div class="hx-cvt__side-acts">
                             <a class="ui-button ui-widget hx-btn-sm" href="#{request.contextPath}/cv/#{cvthequeView.detail.id}" target="_blank" rel="noopener"><i class="pi pi-eye"></i> Ouvrir</a>
                             <a class="ui-button ui-widget hx-btn-secondary hx-btn-sm" href="#{request.contextPath}/cv/#{cvthequeView.detail.id}?dl=1"><i class="pi pi-download"></i> Télécharger</a>
-                            <p:commandButton value="#{cvthequeView.detail.lu ? 'Relire avec l\'IA' : 'Lire avec l\'IA'}" icon="pi pi-sparkles" styleClass="hx-btn-secondary hx-btn-sm" process="@this" update="@form" actionListener="#{cvthequeView.relireDetail}"/>
+                            <p:commandButton value="#{cvthequeView.detail.lu ? 'Relire avec l\'agent automatisé' : 'Lire avec l\'agent automatisé'}" icon="pi pi-sparkles" styleClass="hx-btn-secondary hx-btn-sm" process="@this" update="@form" actionListener="#{cvthequeView.relireDetail}"/>
                         </div>
                         <p class="hx-cvt__state #{cvthequeView.detail.enErreur ? 'is-ko' : (cvthequeView.detail.lu ? 'is-ok' : '')}">
                             <i class="pi #{cvthequeView.detail.lu ? 'pi-sparkles' : (cvthequeView.detail.enErreur ? 'pi-exclamation-triangle' : 'pi-clock')}"></i>

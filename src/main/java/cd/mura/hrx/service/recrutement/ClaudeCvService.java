@@ -234,7 +234,7 @@ public class ClaudeCvService {
 
     private synchronized AnthropicClient client(App app) {
         String cle = cle(app);
-        if (cle == null) throw new IllegalStateException("Aucune clé d'API Claude n'est configurée (Paramètres > IA).");
+        if (cle == null) throw new IllegalStateException("Aucune clé d'API Claude n'est configurée (Paramètres > Agent automatisé).");
         if (client == null || !cle.equals(cleClient)) {
             if (client != null) try { client.close(); } catch (Exception ignored) { }
             client = AnthropicOkHttpClient.builder().apiKey(cle).maxRetries(3).build();
@@ -396,7 +396,7 @@ public class ClaudeCvService {
     private <T> StructuredMessage<T> appeler(App app, java.util.function.LongFunction<StructuredMessageCreateParams<T>> params) {
         StructuredMessage<T> r = appeler(app, params.apply(MAX_TOKENS));
         if (r.stopReason().filter(StopReason.MAX_TOKENS::equals).isEmpty()) return r;
-        LOG.info("HRX IA : réponse coupée à " + MAX_TOKENS + " tokens, nouvelle tentative à " + MAX_TOKENS_LONG);
+        LOG.info("HRX agent automatisé : réponse coupée à " + MAX_TOKENS + " tokens, nouvelle tentative à " + MAX_TOKENS_LONG);
         r = appeler(app, params.apply(MAX_TOKENS_LONG));
         if (r.stopReason().filter(StopReason.MAX_TOKENS::equals).isPresent())
             throw new IllegalStateException(TRONQUEE);
@@ -424,14 +424,14 @@ public class ClaudeCvService {
 
     /** Message d'erreur lisible pour l'utilisateur. */
     static String message(Throwable e) {
-        if (e instanceof UnauthorizedException) return "Clé d'API Claude refusée : vérifiez-la dans Paramètres > IA.";
+        if (e instanceof UnauthorizedException) return "Clé d'API Claude refusée : vérifiez-la dans Paramètres > Agent automatisé.";
         if (e instanceof PermissionDeniedException) return "Cette clé d'API n'a pas accès à ce modèle.";
-        if (e instanceof NotFoundException) return "Modèle Claude inconnu : vérifiez le nom du modèle dans Paramètres > IA.";
+        if (e instanceof NotFoundException) return "Modèle Claude inconnu : vérifiez le nom du modèle dans Paramètres > Agent automatisé.";
         if (e instanceof RateLimitException) return "Limite de débit de l'API Claude atteinte : réessayez dans quelques minutes ou réduisez le parallélisme.";
         if (e instanceof OverloadedException || e instanceof ServiceUnavailableException) return "L'API Claude est momentanément surchargée : relancez l'analyse dans quelques minutes.";
         if (e instanceof ContentTooLargeException) return "Document trop volumineux pour l'API Claude.";
         if (e instanceof AnthropicServiceException s) return "Erreur de l'API Claude (" + s.statusCode() + ") : " + e.getMessage();
-        LOG.warning("HRX IA : " + e);
+        LOG.warning("HRX agent automatisé : " + e);
         return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
     }
 }

@@ -181,7 +181,7 @@ public class EvalChaudExportService implements Serializable {
             // Analyse de Claude
             if (ia != null || iaIndispo != null) {
                 Sheet sa = wb.createSheet("Analyse Claude");
-                int ra = entete(sa, st, c, "Analyse des résultats (rédigée par Claude, IA)");
+                int ra = entete(sa, st, c, "Analyse des résultats (rédigée par Claude, agent automatisé)");
                 if (ia == null) { txt(sa.createRow(ra), 0, iaIndispo, st.sous); }
                 else {
                     ra = blocXls(sa, st, ra, "Synthèse", ia.synthese(), null);
@@ -326,7 +326,7 @@ public class EvalChaudExportService implements Serializable {
             LIGNE = new DeviceRgb(220, 226, 232), FOND = new DeviceRgb(244, 247, 250), VERT = new DeviceRgb(46, 125, 80),
             ORANGE = new DeviceRgb(196, 132, 29), ROUGE = new DeviceRgb(185, 56, 56), PISTE = new DeviceRgb(229, 233, 238);
 
-    public static final String MENTION_IA = "Analyse rédigée par Claude (IA, Anthropic) à partir des seuls chiffres et réponses anonymes de ce rapport. À relire : elle éclaire la décision sans la remplacer.";
+    public static final String MENTION_IA = "Analyse rédigée par Claude (agent automatisé, Anthropic) à partir des seuls chiffres et réponses anonymes de ce rapport. À relire : elle éclaire la décision sans la remplacer.";
 
     public byte[] pdf(Depouillement d) { return pdf(d, null, null); }
 
@@ -367,7 +367,7 @@ public class EvalChaudExportService implements Serializable {
             // Analyse de Claude
             if (ia != null) analysePdf(doc, reg, bold, ia);
             else if (iaIndispo != null) {
-                titre(doc, bold, "Analyse des résultats par Claude (IA)");
+                titre(doc, bold, "Analyse des résultats par Claude (agent automatisé)");
                 doc.add(new Paragraph(iaIndispo).setFontSize(8.5f).setFontColor(GRIS).setItalic());
             }
 
@@ -468,7 +468,7 @@ public class EvalChaudExportService implements Serializable {
     }
 
     private static void analysePdf(Document doc, PdfFont reg, PdfFont bold, AnalyseFormation ia) {
-        titre(doc, bold, "Analyse des résultats par Claude (IA)");
+        titre(doc, bold, "Analyse des résultats par Claude (agent automatisé)");
         Color cf = "FIABLE".equalsIgnoreCase(ia.fiabilite()) ? VERT : "INSUFFISANTE".equalsIgnoreCase(ia.fiabilite()) ? ROUGE : ORANGE;
         doc.add(new Paragraph().add(new com.itextpdf.layout.element.Text("Fiabilité : " + (ia.fiabilite() == null ? "—" : ia.fiabilite().toLowerCase()) + "  ").setFont(bold).setFontColor(cf))
                 .add(new com.itextpdf.layout.element.Text(ia.fiabiliteJustification() == null ? "" : ia.fiabiliteJustification()).setFontColor(GRIS)).setFontSize(8.5f).setMarginBottom(4));

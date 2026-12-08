@@ -163,7 +163,7 @@ public class AnalyseMoteur {
 
     /**
      * Texte d'un ancien document Word 97-2003 (.doc). Les tableaux sont rendus ligne par ligne,
-     * cellules séparées par « | », pour que l'IA garde l'alignement objectif / indicateur / pondération.
+     * cellules séparées par « | », pour que l'agent automatisé garde l'alignement objectif / indicateur / pondération.
      */
     private static String texteDoc(byte[] contenu) throws java.io.IOException {
         if (contenu.length > 4 && contenu[0] == '{' && contenu[1] == '\\' && contenu[2] == 'r')

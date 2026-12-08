@@ -1737,7 +1737,7 @@ a.hx-cvt__item-body { display: flex; flex-direction: column; align-items: center
 .hx-rec-postefacts { margin: calc(-1 * var(--hx-s3)) 0 var(--hx-s4); }
 .hx-rec-postefacts .hx-rec-fiche__facts { gap: 6px 18px; }
 
-/* ---------- Attente pendant une lecture par l'IA ---------- */
+/* ---------- Attente pendant une lecture par l'agent automatisé ---------- */
 .hx-wait { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--hx-sidebar) 45%, transparent); backdrop-filter: blur(3px); animation: hx-wait-in .18s var(--hx-ease); }
 .hx-wait[hidden] { display: none; }
 body.hx-wait-on { overflow: hidden; }
@@ -1771,7 +1771,7 @@ body.hx-wait-on { overflow: hidden; }
 .hx-wait__bar.is-det span { animation: none; transform: none; width: 0; transition: width .3s var(--hx-ease); }
 .hx-wait__fichier { font-variant-numeric: tabular-nums; }
 
-/* ---------- Recrutement : avancement de l'analyse par l'IA ---------- */
+/* ---------- Recrutement : avancement de l'analyse par l'agent automatisé ---------- */
 .hx-rec-prog { position: relative; margin-bottom: var(--hx-s5); padding: var(--hx-s5); overflow: hidden; }
 .hx-rec-prog.is-run::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--hx-primary), var(--hx-gold), var(--hx-primary)); background-size: 200% 100%; animation: hx-prog-flow 2.4s linear infinite; }
 @keyframes hx-prog-flow { to { background-position: -200% 0; } }
@@ -1920,9 +1920,9 @@ body.hx-wait-on { overflow: hidden; }
 .hx-alertes__list li.is-critique .hx-alertes__txt small b { color: var(--hx-danger); }
 @media (max-width: 700px) { .hx-alertes__list li { grid-template-columns: 1fr auto; } .hx-alertes__lvl { grid-column: 1 / -1; } }
 
-/* Fiche d'objectifs : import d'une fiche par l'IA et revue */
+/* Fiche d'objectifs : import d'une fiche par l'agent automatisé et revue */
 .hx-fiche__bar-right { align-items: center; flex-wrap: wrap; }
-/* Le composant d'envoi reste dans la page mais invisible : le bouton « Importer une fiche (IA) » de la barre ouvre son sélecteur. */
+/* Le composant d'envoi reste dans la page mais invisible : le bouton « Importer une fiche (agent automatisé) » de la barre ouvre son sélecteur. */
 .hx-obj-import.ui-fileupload { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; opacity: 0; pointer-events: none; margin: 0; padding: 0; border: 0; clip: rect(0 0 0 0); }
 .hx-objimp__intro p { margin: 0 0 8px; font-size: var(--hx-fs-sm); }
 .hx-objimp__intro .pi-sparkles { color: var(--hx-primary); }

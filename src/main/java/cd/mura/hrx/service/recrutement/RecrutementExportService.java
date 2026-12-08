@@ -40,7 +40,7 @@ public class RecrutementExportService implements Serializable {
 
             List<PosteCritere> criteres = p.getCriteres();
             Row r0 = s.createRow(0); txt(r0, 0, "BGFIBank RDC - HRX · Présélection des CV : " + p.getIntitule(), titre);
-            Row r1 = s.createRow(1); txt(r1, 0, "Seuils : bon ≥ " + p.getSeuilBon() + " %, moyen ≥ " + p.getSeuilMoyen() + " % · analyse assistée par IA, à valider par le recruteur · édité le "
+            Row r1 = s.createRow(1); txt(r1, 0, "Seuils : bon ≥ " + p.getSeuilBon() + " %, moyen ≥ " + p.getSeuilMoyen() + " % · analyse assistée par l'agent automatisé, à valider par le recruteur · édité le "
                     + new SimpleDateFormat("dd/MM/yyyy").format(new Date()) + " · document confidentiel", sous);
             Row rh = s.createRow(3); rh.setHeightInPoints(42);
             String[] fixes = {"Rang", "Candidat", "Fichier", "E-mail", "Téléphone", "Âge", "Expérience (ans)", "Niveau d'études", "Score %", "Appréciation", "Action suggérée", "Décision"};

@@ -285,15 +285,15 @@ public class CvthequeView implements Serializable {
         PrimeFaces.current().ajax().addCallbackParam("ok", true);
     }
 
-    /** Fait lire par l'IA les CV cochés qui ne le sont pas encore (ou tous, pour une relecture). */
+    /** Fait lire par l'agent automatisé les CV cochés qui ne le sont pas encore (ou tous, pour une relecture). */
     public void lireSelection(boolean forcer) {
         exiger();
         App app = appDAO.findFirst();
-        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("IA désactivée", "Activez l'analyse de documents par l'IA dans Paramètres > IA."); return; }
+        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("Agent automatisé désactivé", "Activez l'analyse de documents par l'agent automatisé dans Paramètres > Agent automatisé."); return; }
         List<Integer> ids = cvs.stream().filter(c -> getSelection().contains(c.getId()) && (forcer || !c.isLu())).map(Cv::getId).toList();
         if (ids.isEmpty()) { info("Rien à lire", "Les CV cochés ont déjà été lus. Utilisez « Relire » pour forcer une nouvelle lecture."); return; }
         moteur.lireCvs(new ArrayList<>(ids));
-        info("Lecture lancée", ids.size() + " CV en cours de lecture par l'IA ; actualisez dans quelques instants.");
+        info("Lecture lancée", ids.size() + " CV en cours de lecture par l'agent automatisé ; actualisez dans quelques instants.");
         coches.clear();
     }
 
@@ -308,14 +308,14 @@ public class CvthequeView implements Serializable {
     }
     public void fermerDetail() { detail = null; }
 
-    /** Relance la lecture IA du CV affiché (utile après un échec de lecture). */
+    /** Relance la lecture par l'agent automatisé du CV affiché (utile après un échec de lecture). */
     public void relireDetail() {
         exiger();
         if (detail == null) return;
         App app = appDAO.findFirst();
-        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("IA désactivée", "Activez l'analyse de documents par l'IA dans Paramètres > IA."); return; }
+        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("Agent automatisé désactivé", "Activez l'analyse de documents par l'agent automatisé dans Paramètres > Agent automatisé."); return; }
         moteur.lireCvs(new ArrayList<>(List.of(detail.getId())));
-        info("Lecture relancée", "Le CV est en cours de lecture par l'IA ; actualisez dans quelques instants.");
+        info("Lecture relancée", "Le CV est en cours de lecture par l'agent automatisé ; actualisez dans quelques instants.");
     }
 
     public void enregistrerDetail() {

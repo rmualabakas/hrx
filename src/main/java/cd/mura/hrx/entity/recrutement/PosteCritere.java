@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Critère de sélection d'un poste. L'âge, l'expérience et le niveau d'études sont évalués par calcul
- * à partir du profil extrait du CV ; les autres types sont appréciés par l'IA.
+ * à partir du profil extrait du CV ; les autres types sont appréciés par l'agent automatisé.
  */
 @Getter @Setter
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
@@ -36,7 +36,7 @@ public class PosteCritere implements Serializable {
 
     @Column(nullable = false) private int ordre;
     @Column(nullable = false, length = 20) private String type = COMPETENCE;
-    /** Énoncé du critère (obligatoire pour les critères appréciés par l'IA). */
+    /** Énoncé du critère (obligatoire pour les critères appréciés par l'agent automatisé). */
     @Column(length = 400) private String libelle;
     @Column(name = "valeur_min") private Integer valeurMin;
     @Column(name = "valeur_max") private Integer valeurMax;
@@ -47,14 +47,14 @@ public class PosteCritere implements Serializable {
 
     public boolean isCalcule() { return AGE.equals(type) || EXPERIENCE.equals(type) || DIPLOME.equals(type); }
 
-    /** Expérience exigée dans un domaine précis (précision renseignée) : seules les années dans ce domaine comptent, estimées par l'IA. */
+    /** Expérience exigée dans un domaine précis (précision renseignée) : seules les années dans ce domaine comptent, estimées par l'agent automatisé. */
     public boolean isExperienceDomaine() { return EXPERIENCE.equals(type) && libelle != null && !libelle.isBlank(); }
-    /** Le critère passe par l'IA : critères qualitatifs et expérience dans un domaine. */
+    /** Le critère passe par l'agent automatisé : critères qualitatifs et expérience dans un domaine. */
     public boolean isApprecieIa() { return !isCalcule() || isExperienceDomaine(); }
     public String getModeLabel() {
-        return isExperienceDomaine() ? "années dans le domaine estimées par l'IA"
-                : DOMAINE.equals(type) ? "diplôme, formations et expérience appréciés par l'IA"
-                : isCalcule() ? "calculé" : "apprécié par l'IA";
+        return isExperienceDomaine() ? "années dans le domaine estimées par l'agent automatisé"
+                : DOMAINE.equals(type) ? "diplôme, formations et expérience appréciés par l'agent automatisé"
+                : isCalcule() ? "calculé" : "apprécié par l'agent automatisé";
     }
 
     public static String typeLabel(String t) {

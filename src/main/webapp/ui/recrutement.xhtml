@@ -7,7 +7,7 @@
                 template="/WEB-INF/template.xhtml">
 
     <ui:param name="pageTitle" value="Présélection des CV"/>
-    <ui:param name="pageSubtitle" value="Aide à la sélection des candidatures par l'IA"/>
+    <ui:param name="pageSubtitle" value="Aide à la sélection des candidatures par l'agent automatisé"/>
     <ui:define name="title">Présélection des CV</ui:define>
 
     <ui:define name="content">
@@ -123,7 +123,7 @@
                     <div>
                         <p:commandLink process="@this" update="@form" actionListener="#{recrutementView.annulerEdition}" styleClass="hx-pill-retour"><i class="pi pi-arrow-left"></i> Annuler</p:commandLink>
                         <h2>#{recrutementView.edit.id eq 0 ? 'Nouveau poste' : 'Fiche et critères du poste'}</h2>
-                        <p>Les critères d'âge, d'expérience et de niveau d'études sont vérifiés par calcul ; les autres sont appréciés par l'IA à la lecture du CV. Une information absente du CV ne satisfait pas le critère.</p>
+                        <p>Les critères d'âge, d'expérience et de niveau d'études sont vérifiés par calcul ; les autres sont appréciés par l'agent automatisé à la lecture du CV. Une information absente du CV ne satisfait pas le critère.</p>
                     </div>
                     <div class="hx-page-head__actions">
                         <p:commandButton value="Enregistrer" icon="pi pi-check" process="@form" update="@form" actionListener="#{recrutementView.enregistrer}"/>
@@ -135,13 +135,13 @@
                         <span class="hx-rec-import__ico"><i class="pi pi-sparkles"></i></span>
                         <div>
                             <h3>Importer une fiche de poste existante</h3>
-                            <p>Déposez l'offre d'emploi (PDF même scanné, Word ou image) : l'IA reprend l'intitulé, le lieu, le rattachement et la date limite#{recrutementView.edit.id eq 0 ? ', et propose les critères de sélection vérifiables sur un CV' : ''}. Vous vérifiez avant d'enregistrer.</p>
+                            <p>Déposez l'offre d'emploi (PDF même scanné, Word ou image) : l'agent automatisé reprend l'intitulé, le lieu, le rattachement et la date limite#{recrutementView.edit.id eq 0 ? ', et propose les critères de sélection vérifiables sur un CV' : ''}. Vous vérifiez avant d'enregistrer.</p>
                         </div>
                     </div>
                     <p:fileUpload listener="#{recrutementView.importerFiche}" mode="advanced" auto="true" multiple="false" dragDrop="true"
                                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Choisir la fiche" chooseIcon="pi pi-upload"
                                   process="@form" update="@form" styleClass="hx-rec-upload hx-rec-import__up"
-                                  onstart="hxAttente.envoi(this, {titre: 'Lecture de la fiche de poste', icone: 'pi-sparkles', etapes: ['Envoi du document', 'Lecture par l\'IA', 'Reprise de l\'en-tête du poste', 'Proposition des critères de sélection'], rythme: [2, 12, 22], note: 'Un document scanné prend en général 20 à 40 secondes.'})"
+                                  onstart="hxAttente.envoi(this, {titre: 'Lecture de la fiche de poste', icone: 'pi-sparkles', etapes: ['Envoi du document', 'Lecture par l\'agent automatisé', 'Reprise de l\'en-tête du poste', 'Proposition des critères de sélection'], rythme: [2, 12, 22], note: 'Un document scanné prend en général 20 à 40 secondes.'})"
                                   oncomplete="hxAttente.suite(this)" onerror="hxAttente.suite(this)" onvalidationfailure="hxAttente.suite(this)">
                         <p:validateFile allowTypes="/(\.|\/)(pdf|docx?|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
                     </p:fileUpload>
@@ -340,7 +340,7 @@
                 <p:remoteCommand name="hxSuivreAnalyse" process="@this" update="kpis avancement actionsAnalyse exceptions"
                                  actionListener="#{recrutementView.suivre}" oncomplete="hxSuivi.apres(args)" global="false"/>
 
-                <!-- Avancement de l'analyse par l'IA -->
+                <!-- Avancement de l'analyse par l'agent automatisé -->
                 <h:panelGroup id="avancement" layout="block">
                     <ui:fragment rendered="#{recrutementView.suivi}"><script>if (window.hxSuivi) hxSuivi.start();</script></ui:fragment>
                     <ui:fragment rendered="#{recrutementView.suivi or recrutementView.nbEnCours gt 0}">
@@ -348,7 +348,7 @@
                             <div class="hx-rec-prog__head">
                                 <span class="hx-rec-prog__orb" aria-hidden="true"><span></span><i class="pi #{recrutementView.traitementActif ? 'pi-sparkles' : 'pi-pause'}"></i></span>
                                 <div class="hx-rec-prog__title">
-                                    <h3>#{recrutementView.traitementActif ? 'Analyse des CV par l\'IA en cours' : 'Analyse en pause'}</h3>
+                                    <h3>#{recrutementView.traitementActif ? 'Analyse des CV par l\'agent automatisé en cours' : 'Analyse en pause'}</h3>
                                     <p>
                                         <ui:fragment rendered="#{recrutementView.traitementActif}">Vous pouvez quitter cette page : l'analyse continue sur le serveur.</ui:fragment>
                                         <ui:fragment rendered="#{not recrutementView.traitementActif}">#{recrutementView.nbEnCours} CV restent à analyser (l'analyse a été interrompue, par exemple par un redémarrage du serveur). Reprenez-la : les CV déjà analysés ne sont pas refaits.</ui:fragment>
@@ -442,7 +442,7 @@
                 <!-- Classement -->
                 <h:panelGroup id="classement" layout="block" styleClass="hx-card">
                     <div class="hx-card__head">
-                        <div><h3>Classement des candidats</h3><p>Score décroissant. Les avis de l'IA sont une aide : la décision reste celle du recruteur.</p></div>
+                        <div><h3>Classement des candidats</h3><p>Score décroissant. Les avis de l'agent automatisé sont une aide : la décision reste celle du recruteur.</p></div>
                         <div class="hx-rec-head-tools">
                         <p:selectOneButton value="#{recrutementView.vue}" styleClass="hx-segment hx-rec-vue" unselectable="false">
                             <f:selectItem itemLabel="Tableau" itemValue="tableau"/>

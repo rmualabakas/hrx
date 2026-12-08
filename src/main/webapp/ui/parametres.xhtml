@@ -224,13 +224,13 @@
                         </div>
                     </div>
                 </p:tab>
-                <p:tab title="Intelligence artificielle" titleStyleClass="hx-tabs__title">
-                    <f:facet name="title"><i class="pi pi-sparkles"></i> IA</f:facet>
-                    <p class="hx-tab__intro">Analyse de documents par Claude (Anthropic) : présélection des CV, lecture des fiches de poste et pré-remplissage des fiches de fixation des objectifs. L'IA prépare, l'utilisateur relit et valide toujours.</p>
+                <p:tab title="Agent automatisé" titleStyleClass="hx-tabs__title">
+                    <f:facet name="title"><i class="pi pi-sparkles"></i> Agent automatisé</f:facet>
+                    <p class="hx-tab__intro">Analyse de documents par Claude (Anthropic) : présélection des CV, lecture des fiches de poste et pré-remplissage des fiches de fixation des objectifs. L'agent automatisé prépare, l'utilisateur relit et valide toujours.</p>
                     <div class="hx-tab__body hx-form">
                         <div class="hx-field hx-field--inline">
                             <p:selectBooleanCheckbox id="iaActive" value="#{appBean.app1.iaActive}"/>
-                            <p:outputLabel for="iaActive" value="Activer l'analyse de documents par l'IA"/>
+                            <p:outputLabel for="iaActive" value="Activer l'analyse de documents par l'agent automatisé"/>
                         </div>
                         <div class="hx-field">
                             <p:outputLabel for="iaCle" value="Clé d'API Anthropic"/>

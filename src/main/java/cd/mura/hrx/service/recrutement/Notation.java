@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Calcul du score d'un CV pour un poste. L'âge, l'expérience et le niveau d'études sont vérifiés par calcul
- * (l'expérience exigée dans un domaine compte seulement les années dans ce domaine, estimées par l'IA) ;
+ * (l'expérience exigée dans un domaine compte seulement les années dans ce domaine, estimées par l'agent automatisé) ;
  * une information absente du CV ne satisfait pas le critère. Score = somme des pondérations obtenues
  * (OUI = 1, PARTIEL = 0,5, NON = 0) rapportée au total des pondérations.
  */
@@ -51,7 +51,7 @@ public final class Notation {
     private static String format(double d) { return d == Math.floor(d) ? String.valueOf((long) d) : String.valueOf(d).replace('.', ','); }
 
     /**
-     * Expérience exigée dans un domaine : on compare les années dans ce domaine (estimées par l'IA poste par poste)
+     * Expérience exigée dans un domaine : on compare les années dans ce domaine (estimées par l'agent automatisé poste par poste)
      * aux bornes, et non l'expérience totale. Au moins la moitié du minimum : PARTIEL ; en dessous : NON.
      */
     static Detail experienceDomaine(PosteCritere c, Cv cv, Double annees, Detail avis) {
@@ -67,7 +67,7 @@ public final class Notation {
         return new Detail(c.getId(), NON, constat + (okMin ? ", au-dessus du maximum" : ", en dessous du minimum de " + c.getValeurMin() + " an(s)") + "." + pourquoi);
     }
 
-    /** Assemble les avis (calculés et IA) et calcule le score. */
+    /** Assemble les avis (calculés et de l'agent automatisé) et calcule le score. */
     public static Resultat noter(List<PosteCritere> criteres, Cv cv, Map<Integer, Detail> avisIa) { return noter(criteres, cv, avisIa, Map.of()); }
 
     public static Resultat noter(List<PosteCritere> criteres, Cv cv, Map<Integer, Detail> avisIa, Map<Integer, Double> anneesDomaine) {

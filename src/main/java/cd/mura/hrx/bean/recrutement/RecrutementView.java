@@ -29,7 +29,7 @@ import java.io.Serializable;
 import java.text.Normalizer;
 import java.util.*;
 
-/** Présélection des CV : postes et critères, dépôt des CV, analyse par l'IA, classement et décisions. */
+/** Présélection des CV : postes et critères, dépôt des CV, analyse par l'agent automatisé, classement et décisions. */
 @Named
 @ViewScoped
 @Getter
@@ -185,10 +185,10 @@ public class RecrutementView implements Serializable {
     private static final Map<String, String> TYPES_FICHE = Map.of("pdf", "application/pdf", "jpg", "image/jpeg", "jpeg", "image/jpeg",
             "png", "image/png", "webp", "image/webp", "docx", "docx", "doc", "doc", "txt", "text/plain");
 
-    /** Fait lire la fiche de poste par l'IA : les rubriques sont remplies et, pour un nouveau poste, les critères proposés. */
+    /** Fait lire la fiche de poste par l'agent automatisé : les rubriques sont remplies et, pour un nouveau poste, les critères proposés. */
     public void importerFiche(FileUploadEvent e) {
         // PrimeFaces diffuse l'envoi de fichier avant la mise à jour du modèle : les champs du formulaire (vides)
-        // écraseraient alors l'en-tête rempli par l'IA. On rejoue donc l'événement en phase « Invoke Application ».
+        // écraseraient alors l'en-tête rempli par l'agent automatisé. On rejoue donc l'événement en phase « Invoke Application ».
         if (e.getPhaseId() != jakarta.faces.event.PhaseId.INVOKE_APPLICATION) {
             e.setPhaseId(jakarta.faces.event.PhaseId.INVOKE_APPLICATION);
             e.queue();
@@ -205,7 +205,7 @@ public class RecrutementView implements Serializable {
             String texte = "docx".equals(ext) || "doc".equals(ext) || "txt".equals(ext) ? AnalyseMoteur.texte(contenu, ext) : null;
             ClaudeCvService.FichePoste f = claude.lireFiche(appDAO.findFirst(), contenu, mime, nom, texte);
             appliquer(f);
-            auditService.updated("Recrutement", "Poste", edit.getId(), "Import d'une fiche de poste par l'IA", nom);
+            auditService.updated("Recrutement", "Poste", edit.getId(), "Import d'une fiche de poste par l'agent automatisé", nom);
         } catch (Exception ex) { error("Lecture de la fiche impossible", cause(ex)); }
     }
 
@@ -236,7 +236,7 @@ public class RecrutementView implements Serializable {
             }
         }
         info("Fiche de poste importée", remplacer
-                ? edit.getCriteres().size() + " critère(s) proposé(s) par l'IA : vérifiez l'en-tête, les pondérations et les critères éliminatoires avant d'enregistrer."
+                ? edit.getCriteres().size() + " critère(s) proposé(s) par l'agent automatisé : vérifiez l'en-tête, les pondérations et les critères éliminatoires avant d'enregistrer."
                 : "En-tête mis à jour. Les critères existants sont conservés.");
     }
     private static boolean vide(String v) { return v == null || v.isBlank(); }
@@ -357,7 +357,7 @@ public class RecrutementView implements Serializable {
     public long getNbTraitement() { return lignes.stream().filter(x -> CvAnalyse.EN_COURS.equals(x.getStatut())).count(); }
     public long getNbAttente() { return lignes.stream().filter(x -> CvAnalyse.EN_ATTENTE.equals(x.getStatut())).count(); }
     public long getNbFaits() { return getNbAnalysees() + getNbErreurs(); }
-    /** CV en cours de lecture ou d'appréciation par l'IA, pour l'afficher. */
+    /** CV en cours de lecture ou d'appréciation par l'agent automatisé, pour l'afficher. */
     public List<String> getNomsEnTraitement() {
         return lignes.stream().filter(x -> CvAnalyse.EN_COURS.equals(x.getStatut()))
                 .map(x -> x.getCv().getNomAffiche()).limit(8).toList();
@@ -475,9 +475,9 @@ public class RecrutementView implements Serializable {
 
     private boolean iaPrete() {
         App app = appDAO.findFirst();
-        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("IA désactivée", "Activez l'analyse de documents par l'IA dans Paramètres > IA."); return false; }
+        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("Agent automatisé désactivé", "Activez l'analyse de documents par l'agent automatisé dans Paramètres > Agent automatisé."); return false; }
         if ((app.getIaCleApi() == null || app.getIaCleApi().isBlank()) && (System.getenv("ANTHROPIC_API_KEY") == null || System.getenv("ANTHROPIC_API_KEY").isBlank())) {
-            error("Clé d'API manquante", "Saisissez la clé d'API Claude dans Paramètres > IA."); return false;
+            error("Clé d'API manquante", "Saisissez la clé d'API Claude dans Paramètres > Agent automatisé."); return false;
         }
         return true;
     }
@@ -494,7 +494,7 @@ public class RecrutementView implements Serializable {
         if (n == 0) { info("Rien à analyser", "Tous les CV de ce poste sont déjà analysés. « Tout réanalyser » recalcule les scores."); return; }
         moteur.lancer(courant.getId());
         demarrerSuivi();
-        auditService.log("ANALYSE", "Recrutement", "Poste", courant.getId(), "Analyse des CV par l'IA", courant.getIntitule() + " : " + n + " CV", true);
+        auditService.log("ANALYSE", "Recrutement", "Poste", courant.getId(), "Analyse des CV par l'agent automatisé", courant.getIntitule() + " : " + n + " CV", true);
         info("Analyse lancée", n + " CV en cours d'analyse. Le classement se met à jour au fil de l'eau.");
         rafraichir();
     }
@@ -523,14 +523,14 @@ public class RecrutementView implements Serializable {
     /** Titre court de l'exception, compréhensible par un recruteur. */
     public String causeErreur(Ligne x) {
         String e = erreurBrute(x);
-        if (e.contains("tronquée")) return "CV trop long ou trop dense pour l'IA";
-        if (e.contains("refusé")) return "L'IA a refusé de traiter ce document";
+        if (e.contains("tronquée")) return "CV trop long ou trop dense pour l'agent automatisé";
+        if (e.contains("refusé")) return "L'agent automatisé a refusé de traiter ce document";
         if (e.contains("texte lisible") || e.contains("vide")) return "Aucun texte lisible dans le fichier";
-        if (e.contains("Clé d'API") || e.contains("clé d'API") || e.contains("accès à ce modèle") || e.contains("Modèle Claude inconnu")) return "Configuration de l'IA à vérifier";
-        if (e.contains("Limite de débit")) return "Trop de demandes envoyées à l'IA en même temps";
-        if (e.contains("surchargée")) return "Service d'IA momentanément surchargé";
+        if (e.contains("Clé d'API") || e.contains("clé d'API") || e.contains("accès à ce modèle") || e.contains("Modèle Claude inconnu")) return "Configuration de l'agent automatisé à vérifier";
+        if (e.contains("Limite de débit")) return "Trop de demandes envoyées à l'agent automatisé en même temps";
+        if (e.contains("surchargée")) return "Agent automatisé momentanément surchargé";
         if (e.contains("trop volumineux")) return "Fichier trop volumineux";
-        if (e.toLowerCase(Locale.ROOT).contains("timeout") || e.contains("timed out")) return "L'IA a mis trop de temps à répondre";
+        if (e.toLowerCase(Locale.ROOT).contains("timeout") || e.contains("timed out")) return "L'agent automatisé a mis trop de temps à répondre";
         return "Analyse interrompue par une erreur";
     }
 
@@ -540,7 +540,7 @@ public class RecrutementView implements Serializable {
         if (e.contains("tronquée")) return "Le CV a été relu avec une réponse plus longue sans succès. Réanalysez-le ; si l'échec persiste, ouvrez-le et appréciez-le vous-même, ou déposez une version plus courte (sans annexes ni diplômes scannés).";
         if (e.contains("refusé")) return "Vérifiez que le fichier est bien un CV, puis réanalysez-le.";
         if (e.contains("texte lisible") || e.contains("vide")) return "Le fichier semble vide ou protégé. Déposez-le à nouveau en PDF ou en photo lisible.";
-        if (e.contains("Clé d'API") || e.contains("clé d'API") || e.contains("accès à ce modèle") || e.contains("Modèle Claude inconnu")) return "Corrigez la clé ou le modèle dans Paramètres > IA, puis réanalysez.";
+        if (e.contains("Clé d'API") || e.contains("clé d'API") || e.contains("accès à ce modèle") || e.contains("Modèle Claude inconnu")) return "Corrigez la clé ou le modèle dans Paramètres > Agent automatisé, puis réanalysez.";
         if (e.contains("Limite de débit") || e.contains("surchargée")) return "Ce n'est pas lié au CV : réanalysez dans quelques minutes.";
         if (e.contains("trop volumineux")) return "Réduisez la taille du fichier (moins de 30 Mo, sans pages inutiles) et déposez-le à nouveau.";
         return "Réanalysez ce CV ; si l'échec persiste, ouvrez-le pour l'apprécier vous-même.";

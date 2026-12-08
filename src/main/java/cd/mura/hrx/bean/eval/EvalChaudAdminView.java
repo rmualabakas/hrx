@@ -407,11 +407,11 @@ public class EvalChaudAdminView implements Serializable {
         analyseIA = null; analyseIndispo = null;
         cd.mura.hrx.entity.config.App app = appDAO.findFirst();
         if (d.nbRepondants() == 0) analyseIndispo = "Aucune réponse reçue : pas d'analyse à produire.";
-        else if (app == null || !Boolean.TRUE.equals(app.getIaActive())) analyseIndispo = "Analyse par Claude non incluse : l'IA est désactivée (Paramètres > IA).";
+        else if (app == null || !Boolean.TRUE.equals(app.getIaActive())) analyseIndispo = "Analyse par Claude non incluse : l'agent automatisé est désactivé (Paramètres > Agent automatisé).";
         else try {
             analyseIA = claude.analyserFormation(app, EvalChaudExportService.donneesAnalyse(d, avis));
         } catch (RuntimeException e) {
-            java.util.logging.Logger.getLogger(EvalChaudAdminView.class.getName()).warning("HRX analyse IA du dépouillement " + d.evalChaud().getId() + " : " + e.getMessage());
+            java.util.logging.Logger.getLogger(EvalChaudAdminView.class.getName()).warning("HRX analyse par l'agent automatisé du dépouillement " + d.evalChaud().getId() + " : " + e.getMessage());
             analyseIndispo = "Analyse par Claude indisponible : " + e.getMessage();
         }
         // une erreur n'est pas mise en cache : le prochain export retentera

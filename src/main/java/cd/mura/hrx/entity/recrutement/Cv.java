@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.util.Date;
 
 /**
- * CV de la CVthèque : le fichier d'origine (stocké sur disque) et le profil structuré qu'en a extrait l'IA.
+ * CV de la CVthèque : le fichier d'origine (stocké sur disque) et le profil structuré qu'en a extrait l'agent automatisé.
  * Le profil est réutilisé pour tous les postes : un CV n'est lu qu'une fois.
  */
 @Getter @Setter
@@ -44,7 +44,7 @@ public class Cv implements Serializable {
     @Column(name = "importe_par") private int importePar;
     @Column(name = "date_import") @Temporal(TemporalType.TIMESTAMP) private Date dateImport = new Date();
 
-    // lecture par l'IA
+    // lecture par l'agent automatisé
     @Column(name = "statut_lecture", nullable = false, length = 10) private String statutLecture = A_LIRE;
     @Column(name = "erreur_lecture", columnDefinition = "TEXT") private String erreurLecture;
     @Column(name = "date_lecture") @Temporal(TemporalType.TIMESTAMP) private Date dateLecture;

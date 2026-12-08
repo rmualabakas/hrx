@@ -509,9 +509,9 @@ public class ObjectifsView implements Serializable {
         return "MAF066_Fixation_Objectifs_" + exercice + "_" + n + "." + ext;
     }
 
-    // ------------------------------------------------------------------ import d'une fiche par l'IA
+    // ------------------------------------------------------------------ import d'une fiche par l'agent automatisé
 
-    /** Objectif lu par l'IA, en revue : rien n'est enregistré tant que l'utilisateur n'a pas confirmé. */
+    /** Objectif lu par l'agent automatisé, en revue : rien n'est enregistré tant que l'utilisateur n'a pas confirmé. */
     @Getter @Setter
     public static class Brouillon implements Serializable {
         private static final long serialVersionUID = 1L;
@@ -554,7 +554,7 @@ public class ObjectifsView implements Serializable {
     }
     public long getNbRetenus() { return brouillons.stream().filter(b -> b.isRetenu() && b.getLibelle() != null && !b.getLibelle().isBlank()).count(); }
 
-    /** Fait lire une fiche d'objectifs (Word, PDF, scan, photo) par l'IA puis ouvre la revue. */
+    /** Fait lire une fiche d'objectifs (Word, PDF, scan, photo) par l'agent automatisé puis ouvre la revue. */
     public void importerFiche(org.primefaces.event.FileUploadEvent e) {
         if (e.getPhaseId() != jakarta.faces.event.PhaseId.INVOKE_APPLICATION) {
             e.setPhaseId(jakarta.faces.event.PhaseId.INVOKE_APPLICATION);
@@ -563,7 +563,7 @@ public class ObjectifsView implements Serializable {
         }
         if (!isPeutImporter()) { error("Import impossible", "La fiche n'est pas modifiable."); return; }
         cd.mura.hrx.entity.config.App app = appDAO.findFirst();
-        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("IA désactivée", "Activez l'analyse de documents par l'IA dans Paramètres > IA."); return; }
+        if (app == null || !Boolean.TRUE.equals(app.getIaActive())) { error("Agent automatisé désactivé", "Activez l'analyse de documents par l'agent automatisé dans Paramètres > Agent automatisé."); return; }
         try {
             String nom = e.getFile().getFileName();
             String ext = nom.contains(".") ? nom.substring(nom.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
@@ -577,9 +577,9 @@ public class ObjectifsView implements Serializable {
                    .append(n.getAide() == null || n.getAide().isBlank() ? "" : " (" + n.getAide() + ")").append('\n');
             var lu = claude.lireObjectifs(app, contenu, mime, nom, texte, rub.toString(), exercice, getTrimestreDebut());
             preparerRevue(lu, nom);
-            auditService.log("IMPORT", "Objectifs", "FicheObjectifs", fiche == null ? 0 : fiche.getId(), "Lecture d'une fiche d'objectifs par l'IA",
+            auditService.log("IMPORT", "Objectifs", "FicheObjectifs", fiche == null ? 0 : fiche.getId(), "Lecture d'une fiche d'objectifs par l'agent automatisé",
                     salarie.getNomComplet() + " : " + nom + " (" + brouillons.size() + " objectif(s) lu(s))", true);
-            if (brouillons.isEmpty()) { error("Aucun objectif trouvé", "L'IA n'a trouvé aucun objectif dans « " + nom + " »."); return; }
+            if (brouillons.isEmpty()) { error("Aucun objectif trouvé", "L'agent automatisé n'a trouvé aucun objectif dans « " + nom + " »."); return; }
             org.primefaces.PrimeFaces.current().ajax().update("frmImportObj:impCorps", "frmImportObj:impPied");
             org.primefaces.PrimeFaces.current().executeScript("PF('dlgImportObj').show()");
         } catch (Exception ex) {
@@ -633,7 +633,7 @@ public class ObjectifsView implements Serializable {
 
     /**
      * Indicateur = énoncé mesurable complet ; cible = valeur courte, 100 % par défaut.
-     * Si l'IA a placé un énoncé dans la cible (ou recopié l'indicateur), il revient dans l'indicateur et la cible repasse à 100 %.
+     * Si l'agent automatisé a placé un énoncé dans la cible (ou recopié l'indicateur), il revient dans l'indicateur et la cible repasse à 100 %.
      */
     static void recalerIndicateurCible(Brouillon b, String indicateur, String cible) {
         String ind = indicateur == null ? "" : indicateur.trim(), cib = cible == null ? "" : cible.trim();
@@ -707,7 +707,7 @@ public class ObjectifsView implements Serializable {
             fiche.setMission(coupe(missionLue, 3000));
             fiche = objectifDAO.saveFiche(fiche);
         }
-        auditService.log("CREATE", "Objectifs", "FicheObjectifs", f.getId(), fixe ? "Fixation d'objectifs importés par l'IA" : "Propositions d'objectifs importées par l'IA",
+        auditService.log("CREATE", "Objectifs", "FicheObjectifs", f.getId(), fixe ? "Fixation d'objectifs importés par l'agent automatisé" : "Propositions d'objectifs importées par l'agent automatisé",
                 salarie.getNomComplet() + " : " + l.size() + " objectif(s) depuis « " + fichierImporte + " »", true);
         if (!proposes.isEmpty()) try { notifications.objectifPropose(objectifDAO.findFiche(f.getId()), proposes.get(0), loginBean.getUsers()); } catch (Exception ex) { }
         info(fixe ? l.size() + " objectif(s) fixé(s)" : l.size() + " proposition(s) envoyée(s) à votre hiérarchie",

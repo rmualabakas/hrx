@@ -61,8 +61,8 @@
                 '-'
             ];
             if (!archives) l.push({ label: 'Ajouter à un poste…', icon: 'pi-briefcase', run: function () { agir(cible, 'poste'); } });
-            l.push({ label: 'Lire avec l\'IA', icon: 'pi-sparkles', run: function () { agir(cible, 'lire'); } });
-            if (lu || multi) l.push({ label: 'Relire avec l\'IA', icon: 'pi-refresh', run: function () { agir(cible, 'relire'); } });
+            l.push({ label: 'Lire avec l\'agent automatisé', icon: 'pi-sparkles', run: function () { agir(cible, 'lire'); } });
+            if (lu || multi) l.push({ label: 'Relire avec l\'agent automatisé', icon: 'pi-refresh', run: function () { agir(cible, 'relire'); } });
             l.push('-');
             l.push({ label: 'Déplacer…', icon: 'pi-folder', run: function () { agir(cible, 'deplacer'); } });
             l.push({ label: archives ? 'Désarchiver' : 'Archiver', icon: 'pi-box', run: function () { agir(cible, 'archiver'); } });

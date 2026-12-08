@@ -76,7 +76,7 @@ public class Poste implements Serializable {
         return dateLimite != null && new java.sql.Date(dateLimite.getTime()).toLocalDate().isBefore(java.time.LocalDate.now());
     }
 
-    /** Contexte du poste transmis à l'IA : seules les données visibles dans le formulaire. */
+    /** Contexte du poste transmis à l'agent automatisé : seules les données visibles dans le formulaire. */
     public String getFicheTexte() {
         StringBuilder sb = new StringBuilder();
         ligne(sb, "Lieu d'affectation", lieuAffectation);

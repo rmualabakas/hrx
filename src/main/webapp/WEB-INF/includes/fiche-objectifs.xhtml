@@ -15,13 +15,13 @@
                 </div>
                 <div class="hx-fiche__bar-right">
                     <ui:fragment rendered="#{objectifsView.peutImporter and objectifsView.iaActive}">
-                        <p:commandButton type="button" value="Importer une fiche (IA)" icon="pi pi-sparkles" styleClass="hx-btn-sm"
+                        <p:commandButton type="button" value="Importer une fiche (agent automatisé)" icon="pi pi-sparkles" styleClass="hx-btn-sm"
                                          title="Pré-remplir les objectifs à partir d'une fiche existante (Word .doc ou .docx, PDF, scan ou photo)"
                                          onclick="var f = document.querySelector('.hx-obj-import input[type=file]'); if (f) f.click();"/>
                         <p:fileUpload listener="#{objectifsView.importerFiche}" mode="advanced" auto="true" multiple="false" skinSimple="true"
-                                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Importer une fiche (IA)" chooseIcon="pi pi-sparkles"
+                                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt" label="Importer une fiche (agent automatisé)" chooseIcon="pi pi-sparkles"
                                       process="@this" update=":globalGrowl" styleClass="hx-obj-import"
-                                      onstart="hxAttente.envoi(this, {titre: 'Lecture de la fiche d\'objectifs', icone: 'pi-sparkles', etapes: ['Envoi du document', 'Lecture par l\'IA', 'Rattachement aux rubriques de la fiche', 'Préparation de la revue'], rythme: [2, 12, 25], note: 'Un document scanné prend en général 20 à 60 secondes.'})"
+                                      onstart="hxAttente.envoi(this, {titre: 'Lecture de la fiche d\'objectifs', icone: 'pi-sparkles', etapes: ['Envoi du document', 'Lecture par l\'agent automatisé', 'Rattachement aux rubriques de la fiche', 'Préparation de la revue'], rythme: [2, 12, 25], note: 'Un document scanné prend en général 20 à 60 secondes.'})"
                                       oncomplete="hxAttente.suite(this)" onerror="hxAttente.suite(this)" onvalidationfailure="hxAttente.suite(this)">
                             <p:validateFile allowTypes="/(\.|\/)(pdf|docx?|jpe?g|png|webp|txt)$/i" sizeLimit="20971520"/>
                         </p:fileUpload>

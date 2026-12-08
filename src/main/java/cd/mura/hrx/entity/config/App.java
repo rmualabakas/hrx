@@ -120,7 +120,7 @@ public class App {
 
     public boolean isRappelsObjectifsActifs() { return rappelsObjectifs == null || rappelsObjectifs; }
 
-    // IA (présélection des CV) : API Claude d'Anthropic
+    // Agent automatisé (présélection des CV) : API Claude d'Anthropic
     @Column(name = "ia_active")
     private Boolean iaActive = Boolean.FALSE;
 
