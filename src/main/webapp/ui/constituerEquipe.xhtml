@@ -94,19 +94,42 @@
                             <div class="hx-ce__link" aria-hidden="true"></div>
                             <div class="hx-ce__level hx-ce__level--team">
                                 <ui:repeat value="#{constituerEquipeView.directs}" var="u">
-                                    <div class="hx-ce__node hx-ce__node--sm">
-                                        <span class="hx-avatar hx-avatar--sm #{empty photo.url(u) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(u)}"><img src="#{photo.url(u)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(u)}">#{constituerEquipeView.initiales(u)}</ui:fragment></span>
-                                        <strong>#{u.nomComplet}</strong>
-                                        <small>#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small>
+                                    <div class="hx-ce__branch">
+                                        <div class="hx-ce__node hx-ce__node--sm">
+                                            <span class="hx-avatar hx-avatar--sm #{empty photo.url(u) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(u)}"><img src="#{photo.url(u)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(u)}">#{constituerEquipeView.initiales(u)}</ui:fragment></span>
+                                            <strong>#{u.nomComplet}</strong>
+                                            <small>#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small>
+                                        </div>
+                                        <ui:fragment rendered="#{not empty constituerEquipeView.sousEquipe(u) or not empty constituerEquipeView.enAttenteSous(u)}">
+                                            <ul class="hx-ce__sub" aria-label="Équipe de #{u.nomComplet}">
+                                                <ui:repeat value="#{constituerEquipeView.sousEquipe(u)}" var="s">
+                                                    <li class="hx-ce__subitem">
+                                                        <span class="hx-avatar hx-avatar--xs #{empty photo.url(s) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(s)}"><img src="#{photo.url(s)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(s)}">#{constituerEquipeView.initiales(s)}</ui:fragment></span>
+                                                        <span><strong>#{s.nomComplet}</strong><small>#{empty s.fonction ? 'Fonction non renseignée' : s.fonction}</small></span>
+                                                    </li>
+                                                </ui:repeat>
+                                                <ui:fragment rendered="#{constituerEquipeView.sousEquipeMasques(u) gt 0}">
+                                                    <li class="hx-ce__subitem hx-ce__subitem--more">+ #{constituerEquipeView.sousEquipeMasques(u)} autre(s)</li>
+                                                </ui:fragment>
+                                                <ui:repeat value="#{constituerEquipeView.enAttenteSous(u)}" var="d">
+                                                    <li class="hx-ce__subitem is-pending">
+                                                        <span class="hx-avatar hx-avatar--xs">#{constituerEquipeView.initiales(d.collaborateur)}</span>
+                                                        <span><strong>#{d.collaborateur.nomComplet}</strong><small><i class="pi pi-hourglass"></i> #{constituerEquipeView.mentionAttente(d)}</small></span>
+                                                    </li>
+                                                </ui:repeat>
+                                            </ul>
+                                        </ui:fragment>
                                     </div>
                                 </ui:repeat>
                                 <ui:repeat value="#{constituerEquipeView.equipeEnAttente}" var="d">
-                                    <div class="hx-ce__node hx-ce__node--sm is-pending">
-                                        <span class="hx-avatar hx-avatar--sm #{empty photo.url(d.collaborateur) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(d.collaborateur)}"><img src="#{photo.url(d.collaborateur)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(d.collaborateur)}">#{constituerEquipeView.initiales(d.collaborateur)}</ui:fragment></span>
-                                        <strong>#{d.collaborateur.nomComplet}</strong>
-                                        <small>#{d.fonctionChangee ? d.fonctionProposee : (empty d.collaborateur.fonction ? 'Fonction non renseignée' : d.collaborateur.fonction)}</small>
-                                        <ui:fragment rendered="#{d.pourUnAutre}"><small class="hx-ce__replace">sous #{d.n1.nomComplet}</small></ui:fragment>
-                                        <span class="hx-badge hx-badge--pending"><i class="pi pi-hourglass"></i> #{constituerEquipeView.mentionAttente(d)}</span>
+                                    <div class="hx-ce__branch is-pending">
+                                        <div class="hx-ce__node hx-ce__node--sm is-pending">
+                                            <span class="hx-avatar hx-avatar--sm #{empty photo.url(d.collaborateur) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(d.collaborateur)}"><img src="#{photo.url(d.collaborateur)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(d.collaborateur)}">#{constituerEquipeView.initiales(d.collaborateur)}</ui:fragment></span>
+                                            <strong>#{d.collaborateur.nomComplet}</strong>
+                                            <small>#{d.fonctionChangee ? d.fonctionProposee : (empty d.collaborateur.fonction ? 'Fonction non renseignée' : d.collaborateur.fonction)}</small>
+                                            <ui:fragment rendered="#{d.pourUnAutre}"><small class="hx-ce__replace">sous #{d.n1.nomComplet}</small></ui:fragment>
+                                            <span class="hx-badge hx-badge--pending"><i class="pi pi-hourglass"></i> #{constituerEquipeView.mentionAttente(d)}</span>
+                                        </div>
                                     </div>
                                 </ui:repeat>
                             </div>
@@ -169,10 +192,11 @@
                         <p:autoComplete id="ceChoix" value="#{constituerEquipeView.choisi}" completeMethod="#{constituerEquipeView.completer}" converter="userConverter"
                                         var="u" itemValue="#{u}" itemLabel="#{u.nomComplet}" forceSelection="true" minQueryLength="2" queryDelay="250" maxResults="15"
                                         placeholder="Nom, identifiant, matricule ou fonction" emptyMessage="Aucun compte actif ne correspond" scrollHeight="260" styleClass="hx-ce__ac">
-                            <p:ajax event="itemSelect" listener="#{constituerEquipeView.surChoix}" update="ceProfil"/>
+                            <p:ajax event="itemSelect" listener="#{constituerEquipeView.surChoix}" update="ceSousZone ceProfil"/>
                             <p:column><b>#{u.nomComplet}</b><br/><small class="hx-muted">#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}#{empty u.direction ? '' : ' · '.concat(u.direction.nom)}#{empty u.superieurHierarchique ? '' : ' · N+1 : '.concat(u.superieurHierarchique.nomComplet)}</small></p:column>
                         </p:autoComplete>
                     </div>
+                    <h:panelGroup id="ceSousZone" layout="block">
                     <ui:fragment rendered="#{constituerEquipeView.mode eq 'collaborateur' and constituerEquipeView.responsablesPossibles.size() gt 1}">
                         <div class="hx-field">
                             <p:outputLabel for="ceSous" value="Le placer sous"/>
@@ -183,6 +207,7 @@
                             <small class="hx-field__help"><i class="pi pi-info-circle"></i> Choisissez un membre de votre équipe pour qu'il devienne son N+1 : il en sera informé quand le collaborateur aura accepté.</small>
                         </div>
                     </ui:fragment>
+                    </h:panelGroup>
                     <h:panelGroup id="ceProfil" layout="block" styleClass="hx-form-col">
                         <ui:fragment rendered="#{constituerEquipeView.mode eq 'collaborateur' and not empty constituerEquipeView.choisi}">
                             <div class="hx-field">

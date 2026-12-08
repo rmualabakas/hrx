@@ -39,6 +39,11 @@ public class ConstituerEquipeView implements Serializable {
     private List<DemandeEquipe> enAttente = new ArrayList<>();
     private List<DemandeEquipe> historique = new ArrayList<>();
 
+ /** Équipe de chacun de mes collaborateurs directs (N-2), pour l'organigramme. */
+    private Map<Integer, List<Users>> sousEquipes = new HashMap<>();
+    /** Nombre de N-2 affichés sous chaque collaborateur direct, les autres sont résumés par « + n autres ». */
+    private static final int MAX_N2 = 6;
+
     /** Formulaire : "collaborateur" (ajouter à mon équipe) ou "n1" (indiquer mon N+1). */
     private String mode = "collaborateur";
     private Users choisi;
@@ -60,6 +65,8 @@ public class ConstituerEquipeView implements Serializable {
         moi = userDAO.findAccountById(loginBean.getUsers().getId());
         monN1 = moi == null || moi.getSuperieurHierarchique() == null ? null : userDAO.findAccountById(moi.getSuperieurHierarchique().getId());
         directs = userDAO.findBySuperieur(moi.getId());
+        sousEquipes = new HashMap<>();
+        for (Users d : directs) sousEquipes.put(d.getId(), userDAO.findBySuperieur(d.getId()));
         enAttente = equipeService.enAttente(moi.getId());
         historique = equipeService.historique(moi.getId());
     }
@@ -70,9 +77,27 @@ public class ConstituerEquipeView implements Serializable {
     public DemandeEquipe getN1EnAttente() {
         return enAttente.stream().filter(d -> d.getCollaborateur().getId() == moi.getId()).findFirst().orElse(null);
     }
-    /** Collaborateurs en attente de rattachement à moi ou, à ma demande, à un membre de mon équipe. */
+    /**
+     * Collaborateurs en attente de rattachement à moi ou, à ma demande, à un membre de mon équipe plus éloigné qu'un direct
+     * (ceux placés sous un direct s'affichent sous lui, voir {@link #enAttenteSous}).
+     */
     public List<DemandeEquipe> getEquipeEnAttente() {
-        return enAttente.stream().filter(d -> d.getN1().getId() == moi.getId() || (d.isPourUnAutre() && d.getDemandeur().getId() == moi.getId())).toList();
+        return enAttente.stream().filter(d -> d.getN1().getId() == moi.getId()
+                || (d.isPourUnAutre() && d.getDemandeur().getId() == moi.getId() && !sousEquipes.containsKey(d.getN1().getId()))).toList();
+    }
+    /** Équipe (N-2) d'un de mes collaborateurs directs, limitée à {@value #MAX_N2} personnes. */
+    public List<Users> sousEquipe(Users direct) {
+        List<Users> l = direct == null ? null : sousEquipes.get(direct.getId());
+        return l == null ? List.of() : l.subList(0, Math.min(MAX_N2, l.size()));
+    }
+    /** Nombre de N-2 non affichés sous ce collaborateur direct. */
+    public int sousEquipeMasques(Users direct) {
+        List<Users> l = direct == null ? null : sousEquipes.get(direct.getId());
+        return l == null ? 0 : Math.max(0, l.size() - MAX_N2);
+    }
+    /** Demandes en attente qui placeraient quelqu'un sous ce collaborateur direct. */
+    public List<DemandeEquipe> enAttenteSous(Users direct) {
+        return direct == null ? List.of() : enAttente.stream().filter(d -> !d.isDeclarationN1() && d.getN1().getId() == direct.getId()).toList();
     }
     /** Demandes que je dois accepter ou refuser. */
     public List<DemandeEquipe> getATraiter() { return enAttente.stream().filter(this::aMoiDeRepondre).toList(); }
@@ -102,6 +127,14 @@ public class ConstituerEquipeView implements Serializable {
     /** À la sélection d'un collaborateur : fonction et sexe actuels pré-remplis, modifiables par le N+1. */
     public void surChoix() {
         if (choisi == null) return;
+        if ("collaborateur".equals(mode)) {
+            // on ne place pas un collaborateur sous lui-même ni sous l'un de ses propres subordonnés (boucle)
+            Set<Integer> exclus = new HashSet<>();
+            for (Users x : equipeService.perimetre(choisi.getId())) exclus.add(x.getId());
+            responsablesPossibles = new ArrayList<>();
+            for (Users r : equipeService.perimetre(moi.getId())) if (!exclus.contains(r.getId())) responsablesPossibles.add(r);
+            if (n1CibleId == null || exclus.contains(n1CibleId)) n1CibleId = moi.getId();
+        }
         Users u = userDAO.findAccountById(choisi.getId());
         fonction = u == null ? null : u.getFonction();
         sexe = u == null ? null : u.getSexe();
@@ -116,7 +149,7 @@ public class ConstituerEquipeView implements Serializable {
             Dialogue.succes("Demande envoyée à " + d.getDestinataire().getNomComplet(),
                     "Elle (il) est prévenu(e) par e-mail et sur son tableau de bord. En attendant sa réponse, le lien figure dans votre organigramme avec la mention « en attente de validation ».");
             charger();
-        } catch (IllegalArgumentException | SecurityException e) {
+        } catch (cd.mura.hrx.service.EquipeException e) {
             Dialogue.erreur("Demande impossible", e.getMessage());
         }
     }
@@ -151,7 +184,7 @@ public class ConstituerEquipeView implements Serializable {
             // le lien hiérarchique a changé : la session doit le voir (menus, Mon équipe)
             loginBean.getUsers().setSuperieurHierarchique(userDAO.findAccountById(moi.getId()).getSuperieurHierarchique());
             charger();
-        } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
+        } catch (cd.mura.hrx.service.EquipeException e) {
             Dialogue.erreur("Acceptation impossible", e.getMessage());
             charger();
         }
@@ -165,7 +198,7 @@ public class ConstituerEquipeView implements Serializable {
             Dialogue.succes("Demande refusée", demande.getDemandeur().getNomComplet() + " est prévenu(e) par e-mail. L'organigramme reste inchangé.");
             demande = null;
             charger();
-        } catch (IllegalArgumentException | SecurityException e) {
+        } catch (cd.mura.hrx.service.EquipeException e) {
             Dialogue.erreur("Refus impossible", e.getMessage());
             charger();
         }
@@ -175,7 +208,7 @@ public class ConstituerEquipeView implements Serializable {
         try {
             equipeService.annuler(d.getId(), moi);
             Dialogue.succes("Demande annulée", "La demande concernant " + (d.isDeclarationN1() ? d.getN1().getNomComplet() : d.getCollaborateur().getNomComplet()) + " est retirée.");
-        } catch (IllegalArgumentException | SecurityException e) {
+        } catch (cd.mura.hrx.service.EquipeException e) {
             Dialogue.erreur("Annulation impossible", e.getMessage());
         }
         charger();

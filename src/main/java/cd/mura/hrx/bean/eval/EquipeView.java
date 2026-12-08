@@ -388,7 +388,7 @@ public class EquipeView implements Serializable {
         try {
             equipeService.retirerDeCampagne(e.getId(), loginBean.getUsers());
             cd.mura.hrx.utils.Dialogue.succes("Retiré(e) de la campagne", u.getNomComplet() + " ne fait plus partie de la population évaluable de « " + campagne.getLibelle() + " ». Vous pouvez l'intégrer de nouveau à tout moment.");
-        } catch (RuntimeException ex) {
+        } catch (cd.mura.hrx.service.EquipeException ex) {
             cd.mura.hrx.utils.Dialogue.erreur("Retrait impossible", ex.getMessage());
         }
         charger();

@@ -91,7 +91,7 @@ public class EquipeService {
     /**
      * Crée une demande de rattachement.
      * @param ajouterCollaborateur vrai : {@code autreId} rejoint l'équipe du demandeur ; faux : {@code autreId} devient le N+1 du demandeur
-     * @throws IllegalArgumentException avec un message lisible si la demande n'a pas de sens
+     * @throws EquipeException avec un message lisible si la demande n'a pas de sens
      */
     public DemandeEquipe demander(Users demandeurSession, int autreId, boolean ajouterCollaborateur, String message) {
         return demander(demandeurSession, autreId, ajouterCollaborateur, message, null, null, null);
@@ -122,30 +122,30 @@ public class EquipeService {
     public DemandeEquipe demander(Users demandeurSession, int autreId, boolean ajouterCollaborateur, String message, String fonction, String sexe, Integer n1CibleId) {
         Users demandeur = em.find(Users.class, demandeurSession.getId());
         Users autre = em.find(Users.class, autreId);
-        if (demandeur == null || autre == null || autre.getStatut() != 1) throw new IllegalArgumentException("Cette personne est introuvable ou son compte est désactivé.");
-        if (autre.getId() == demandeur.getId()) throw new IllegalArgumentException("Vous ne pouvez pas vous choisir vous-même.");
+        if (demandeur == null || autre == null || autre.getStatut() != 1) throw new EquipeException("Cette personne est introuvable ou son compte est désactivé.");
+        if (autre.getId() == demandeur.getId()) throw new EquipeException("Vous ne pouvez pas vous choisir vous-même.");
         Users collab = ajouterCollaborateur ? autre : demandeur;
         Users n1 = ajouterCollaborateur ? demandeur : autre;
         if (ajouterCollaborateur && n1CibleId != null && n1CibleId != demandeur.getId()) {
             Users cible = em.find(Users.class, n1CibleId);
             if (cible == null || cible.getStatut() != 1 || !organisation.descendants(demandeur.getId()).contains(cible.getId()))
-                throw new IllegalArgumentException("Vous ne pouvez placer un collaborateur que sous vous-même ou sous un membre de votre équipe.");
-            if (cible.getId() == collab.getId()) throw new IllegalArgumentException(collab.getNomComplet() + " ne peut pas être son propre N+1.");
+                throw new EquipeException("Vous ne pouvez placer un collaborateur que sous vous-même ou sous un membre de votre équipe.");
+            if (cible.getId() == collab.getId()) throw new EquipeException(collab.getNomComplet() + " ne peut pas être son propre N+1.");
             n1 = cible;
         }
 
         if (collab.getSuperieurHierarchique() != null && collab.getSuperieurHierarchique().getId() == n1.getId())
-            throw new IllegalArgumentException(ajouterCollaborateur ? collab.getNomComplet() + " est déjà rattaché(e) à " + (n1.getId() == demandeur.getId() ? "vous." : n1.getNomComplet() + ".")
+            throw new EquipeException(ajouterCollaborateur ? collab.getNomComplet() + " est déjà rattaché(e) à " + (n1.getId() == demandeur.getId() ? "vous." : n1.getNomComplet() + ".")
                                                                      : n1.getNomComplet() + " est déjà votre N+1.");
         if (organisation.descendants(collab.getId()).contains(n1.getId()))
-            throw new IllegalArgumentException(ajouterCollaborateur
+            throw new EquipeException(ajouterCollaborateur
                     ? collab.getNomComplet() + " est au-dessus de " + (n1.getId() == demandeur.getId() ? "vous" : n1.getNomComplet()) + " dans l'organigramme : ce rattachement créerait une boucle."
                     : n1.getNomComplet() + " fait partie de votre équipe (directement ou non) : il ne peut pas être votre N+1.");
         List<DemandeEquipe> deja = em.createQuery("select d from DemandeEquipe d where d.statut = :s and d.collaborateur.id = :c", DemandeEquipe.class)
                 .setParameter("s", DemandeEquipe.EN_ATTENTE).setParameter("c", collab.getId()).getResultList();
         for (DemandeEquipe d : deja) {
-            if (d.getN1().getId() == n1.getId()) throw new IllegalArgumentException("Une demande identique est déjà en attente de validation.");
-            throw new IllegalArgumentException(ajouterCollaborateur
+            if (d.getN1().getId() == n1.getId()) throw new EquipeException("Une demande identique est déjà en attente de validation.");
+            throw new EquipeException(ajouterCollaborateur
                     ? collab.getNomComplet() + " a déjà une demande de rattachement en attente (vers " + d.getN1().getNomComplet() + "). Elle doit d'abord être acceptée, refusée ou annulée."
                     : "Vous avez déjà une demande en attente pour votre N+1 (" + d.getN1().getNomComplet() + "). Annulez-la d'abord si vous vous êtes trompé.");
         }
@@ -176,7 +176,7 @@ public class EquipeService {
         Users collab = em.find(Users.class, d.getCollaborateur().getId());
         Users n1 = em.find(Users.class, d.getN1().getId());
         if (n1 == null || n1.getStatut() != 1 || collab == null || collab.getStatut() != 1)
-            throw new IllegalArgumentException("L'un des deux comptes a été désactivé entre-temps : la demande ne peut plus être acceptée.");
+            throw new EquipeException("L'un des deux comptes a été désactivé entre-temps : la demande ne peut plus être acceptée.");
         Users ancien = collab.getSuperieurHierarchique();
         List<String> profil = new ArrayList<>();
         if (d.isFonctionChangee()) { profil.add("fonction : " + (collab.getFonction() == null ? "—" : collab.getFonction()) + " → " + d.getFonctionProposee()); collab.setFonction(d.getFonctionProposee()); }
@@ -184,7 +184,16 @@ public class EquipeService {
         if (!profil.isEmpty()) collab.setDateMaj(new Date());
         Direction dir = collab.getDirection();
         boolean directeur = dir != null && dir.getDirigePar() == collab.getId();
-        OrganisationService.Resultat r = organisation.appliquer(collab.getId(), n1.getId(), dir == null ? null : dir.getId(), directeur, true);
+        OrganisationService.Resultat r;
+        try {
+            r = organisation.appliquer(collab.getId(), n1.getId(), dir == null ? null : dir.getId(), directeur, true);
+        } catch (jakarta.ejb.EJBException ex) {
+            // refus métier d'OrganisationService (boucle hiérarchique, compte introuvable) : message lisible à l'écran
+            Throwable c = ex;
+            while (c.getCause() != null && c != c.getCause()) c = c.getCause();
+            if (c instanceof IllegalArgumentException || c instanceof IllegalStateException) throw new EquipeException(c.getMessage());
+            throw ex;
+        }
 
         d.setStatut(DemandeEquipe.ACCEPTEE);
         d.setDateReponse(new Date());
@@ -220,8 +229,8 @@ public class EquipeService {
     /** Le demandeur retire sa demande tant qu'elle n'a pas reçu de réponse. */
     public void annuler(int demandeId, Users acteur) {
         DemandeEquipe d = em.find(DemandeEquipe.class, demandeId);
-        if (d == null || !d.isEnAttente()) throw new IllegalArgumentException("Cette demande a déjà reçu une réponse.");
-        if (d.getDemandeur().getId() != acteur.getId()) throw new SecurityException("Seul l'auteur de la demande peut l'annuler.");
+        if (d == null || !d.isEnAttente()) throw new EquipeException("Cette demande a déjà reçu une réponse.");
+        if (d.getDemandeur().getId() != acteur.getId()) throw new EquipeException("Seul l'auteur de la demande peut l'annuler.");
         d.setStatut(DemandeEquipe.ANNULEE);
         d.setDateReponse(new Date());
         em.flush();
@@ -230,8 +239,8 @@ public class EquipeService {
     }
 
     private static void verifierDestinataire(DemandeEquipe d, Users acteur) {
-        if (d == null || !d.isEnAttente()) throw new IllegalArgumentException("Cette demande n'est plus en attente : elle a déjà été traitée ou annulée.");
-        if (acteur == null || d.getDestinataire().getId() != acteur.getId()) throw new SecurityException("Seule la personne sollicitée peut répondre à cette demande.");
+        if (d == null || !d.isEnAttente()) throw new EquipeException("Cette demande n'est plus en attente : elle a déjà été traitée ou annulée.");
+        if (acteur == null || d.getDestinataire().getId() != acteur.getId()) throw new EquipeException("Seule la personne sollicitée peut répondre à cette demande.");
     }
 
     // ------------------------------------------------------------------ population évaluable
@@ -270,12 +279,12 @@ public class EquipeService {
     /** Retire un collaborateur de la campagne : seulement par son N+1 direct, et tant que la fiche n'a pas été soumise. */
     public void retirerDeCampagne(int evaluationId, Users acteur) {
         Evaluation e = em.find(Evaluation.class, evaluationId);
-        if (e == null) throw new IllegalArgumentException("Fiche introuvable.");
+        if (e == null) throw new EquipeException("Fiche introuvable.");
         Users s = em.find(Users.class, e.getSalarie().getId());
         if (acteur == null || s.getSuperieurHierarchique() == null || s.getSuperieurHierarchique().getId() != acteur.getId())
-            throw new SecurityException("Seul le N+1 direct peut retirer ce collaborateur de la campagne.");
+            throw new EquipeException("Seul le N+1 direct peut retirer ce collaborateur de la campagne.");
         if (!Evaluation.INITIEE.equals(e.getStatut()) || e.getDateSoumission() != null)
-            throw new IllegalStateException("L'auto-évaluation a déjà été soumise : la fiche ne peut plus être retirée de la campagne.");
+            throw new EquipeException("L'auto-évaluation a déjà été soumise : la fiche ne peut plus être retirée de la campagne.");
         String detail = s.getNomComplet() + " : " + e.getCampagne().getLibelle();
         em.remove(e);
         em.flush();
