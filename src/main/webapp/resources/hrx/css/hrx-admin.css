@@ -2389,8 +2389,12 @@ body .hx-essai-rin.ui-inputnumber input, body .hx-essai-rin input.ui-inputfield 
 .hx-modifs__row { display: grid; grid-template-columns: 90px 1fr; gap: 6px; padding: 2px 0; }
 .hx-modifs__row s { color: var(--hx-muted); }
 .hx-modifs__row ins { text-decoration: none; font-weight: 600; color: var(--hx-text-strong); }
-.hx-ce__sub { position: relative; list-style: none; margin: 0; padding: 12px 0 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
-.hx-ce__sub::before { content: ""; position: absolute; top: 0; bottom: 14px; left: 50%; width: 2px; background: var(--hx-border-strong); }
+/* N-2 : accolade à gauche, une branche par personne, toutes au même niveau sous le collaborateur direct. */
+.hx-ce__sub { position: relative; list-style: none; margin: 0; padding: 8px 0 0 14px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
+.hx-ce__subitem::before { content: ""; position: absolute; left: -10px; top: -8px; width: 9px; height: calc(50% + 8px);
+    border-left: 2px solid var(--hx-border-strong); border-bottom: 2px solid var(--hx-border-strong); border-bottom-left-radius: 4px; }
+.hx-ce__subitem:not(:last-child)::after { content: ""; position: absolute; left: -10px; top: 50%; bottom: -7px; border-left: 2px solid var(--hx-border-strong); }
+.hx-ce__subitem.is-pending::before { border-color: var(--hx-warning); border-style: dashed; }
 .hx-ce__subitem { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 7px; text-align: left; background: var(--hx-surface);
     border: 1px solid var(--hx-border); border-radius: 8px; }
 .hx-ce__subitem > span:last-child { display: flex; flex-direction: column; min-width: 0; }
