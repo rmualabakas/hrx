@@ -39,7 +39,7 @@ public class DirectionGeneraleView implements Serializable {
 
     private List<Users> membres = new ArrayList<>();
     private List<Rattache> rattaches = new ArrayList<>();
-    private Users aAjouter;
+    private Users nouveauMembre;
 
     @PostConstruct
     public void init() { charger(); }
@@ -59,10 +59,10 @@ public class DirectionGeneraleView implements Serializable {
 
     public void ajouter() {
         authorization.requireAnyPrivilege("CFG_EDIT", "EVAL_DCHT");
-        if (aAjouter == null) { Dialogue.erreur("Personne non choisie", "Recherchez la personne puis sélectionnez-la dans la liste."); return; }
-        if (modeleFicheDAO.definirMembreDg(aAjouter.getId(), true))
-            audit.updated("Paramètres", "Users", aAjouter.getId(), "Ajout à la Direction générale", aAjouter.getNomComplet());
-        aAjouter = null;
+        if (nouveauMembre == null) { Dialogue.erreur("Personne non choisie", "Recherchez la personne puis sélectionnez-la dans la liste."); return; }
+        if (modeleFicheDAO.definirMembreDg(nouveauMembre.getId(), true))
+            audit.updated("Paramètres", "Users", nouveauMembre.getId(), "Ajout à la Direction générale", nouveauMembre.getNomComplet());
+        nouveauMembre = null;
         charger();
     }
 

@@ -273,13 +273,13 @@
                         <p class="hx-field__help"><i class="pi pi-info-circle"></i> #{userAdminView.explicationFiche}</p>
                     </ui:fragment>
                     <div class="hx-field">
-                        <p:outputLabel for="uCircuit" value="Circuit de son évaluation"/>
-                        <p:selectManyCheckbox id="uCircuit" value="#{userAdminView.edit.etapesCircuit}" layout="responsive" columns="4" styleClass="hx-check hx-circuit">
-                            <f:selectItem itemLabel="1. Auto-évaluation" itemValue="AUTO"/>
-                            <f:selectItem itemLabel="2. N+1" itemValue="N1"/>
-                            <f:selectItem itemLabel="3. Directeur" itemValue="DIRECTEUR"/>
-                            <f:selectItem itemLabel="4. DCHT" itemValue="DCHT"/>
-                        </p:selectManyCheckbox>
+                        <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
+                        <div class="hx-circuit">
+                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc1" value="#{userAdminView.edit.etapeAuto}"/><p:outputLabel for="uCirc1" value="1. Auto-évaluation"/></span>
+                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc2" value="#{userAdminView.edit.etapeN1}"/><p:outputLabel for="uCirc2" value="2. N+1"/></span>
+                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc3" value="#{userAdminView.edit.etapeDirecteur}"/><p:outputLabel for="uCirc3" value="3. Directeur"/></span>
+                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc4" value="#{userAdminView.edit.etapeDcht}"/><p:outputLabel for="uCirc4" value="4. DCHT"/></span>
+                        </div>
                         <small class="hx-field__help">Sans N+1, c'est le directeur de sa direction qui l'évalue. Sans directeur, l'évaluation du N+1 va directement à la DCHT. Sans DCHT, la dernière étape rend la fiche définitive. Il faut au moins le N+1 ou le directeur.</small>
                     </div>
 

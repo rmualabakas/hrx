@@ -213,6 +213,20 @@ public class Users implements Serializable {
         java.util.List<String> e = ETAPES.stream().filter(x -> l != null && l.contains(x)).toList();
         circuitEvaluation = e.size() == ETAPES.size() ? null : String.join(",", e);
     }
+    private void basculerEtape(String e, boolean actif) {
+        java.util.List<String> l = new java.util.ArrayList<>(getEtapesCircuit());
+        if (actif && !l.contains(e)) l.add(e);
+        if (!actif) l.remove(e);
+        setEtapesCircuit(l);
+    }
+    public boolean isEtapeAuto() { return etape(ETAPE_AUTO); }
+    public void setEtapeAuto(boolean v) { basculerEtape(ETAPE_AUTO, v); }
+    public boolean isEtapeN1() { return etape(ETAPE_N1); }
+    public void setEtapeN1(boolean v) { basculerEtape(ETAPE_N1, v); }
+    public boolean isEtapeDirecteur() { return etape(ETAPE_DIRECTEUR); }
+    public void setEtapeDirecteur(boolean v) { basculerEtape(ETAPE_DIRECTEUR, v); }
+    public boolean isEtapeDcht() { return etape(ETAPE_DCHT); }
+    public void setEtapeDcht(boolean v) { basculerEtape(ETAPE_DCHT, v); }
     public boolean isCircuitComplet() { return getEtapesCircuit().size() == ETAPES.size(); }
     public static String etapeLabel(String e) {
         return switch (e) { case ETAPE_AUTO -> "Auto-évaluation"; case ETAPE_N1 -> "N+1"; case ETAPE_DIRECTEUR -> "Directeur"; case ETAPE_DCHT -> "DCHT"; default -> e; };

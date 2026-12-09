@@ -16,7 +16,7 @@
                             </div>
                             <ui:fragment rendered="#{directionGeneraleView.peutModifier}">
                                 <div class="hx-dg__ajout">
-                                    <p:autoComplete id="dgChoix" value="#{directionGeneraleView.aAjouter}" completeMethod="#{directionGeneraleView.completer}" converter="userConverter"
+                                    <p:autoComplete id="dgChoix" value="#{directionGeneraleView.nouveauMembre}" completeMethod="#{directionGeneraleView.completer}" converter="userConverter"
                                                     var="u" itemValue="#{u}" itemLabel="#{u.nomComplet}" forceSelection="true" minQueryLength="2" queryDelay="250" maxResults="15"
                                                     placeholder="Ajouter un membre : nom, identifiant ou fonction" emptyMessage="Aucun compte actif ne correspond" scrollHeight="260">
                                         <p:column><b>#{u.nomComplet}</b><br/><small class="hx-muted">#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small></p:column>

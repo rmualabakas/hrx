@@ -2424,7 +2424,10 @@ body .ui-button.hx-ce__retirer { color: var(--hx-danger); border-color: var(--hx
 .hx-dg__chip a { color: var(--hx-muted); text-decoration: none; margin-left: 2px; }
 .hx-dg__chip a:hover { color: var(--hx-danger); }
 .hx-dg__ajout { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.hx-dg__ajout .ui-autocomplete { min-width: 320px; }
+.hx-dg__ajout .ui-autocomplete { flex: 0 1 380px; min-width: 260px; }
+.hx-dg__ajout .ui-autocomplete input { width: 100%; }
 .hx-dg__table { width: 100%; border-collapse: collapse; font-size: var(--hx-fs-sm); }
 .hx-dg__table th { text-align: left; font-weight: 600; color: var(--hx-muted); padding: 6px 8px; border-bottom: 1px solid var(--hx-border); }
 .hx-dg__table td { padding: 6px 8px; border-bottom: 1px solid var(--hx-border); }
+.hx-circuit { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 6px 0; }
+.hx-circuit .hx-field--inline { display: inline-flex; align-items: center; gap: 8px; }
