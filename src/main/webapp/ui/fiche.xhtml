@@ -33,13 +33,15 @@
 
             <!-- Étapes -->
             <ol class="hx-flow">
+                <ui:fragment rendered="#{ficheView.etape('AUTO') or not empty ficheView.e.dateSoumission}">
                 <li class="#{ficheView.e.statut ne 'INITIEE' ? 'is-done' : 'is-current'}"><i class="pi pi-user-edit"></i><span>Auto-évaluation</span><small>#{ficheView.e.salarie.nomComplet}</small></li>
-                <li class="#{ficheView.e.statut eq 'EVALUEE' or ficheView.e.statut eq 'VALIDEE' ? 'is-done' : (ficheView.e.statut eq 'SOUMISE' ? 'is-current' : '')}"><i class="pi pi-star"></i><span>Évaluation N+1</span><small>#{empty ficheView.e.evaluateur ? '—' : ficheView.e.evaluateur.nomComplet}</small></li>
+                </ui:fragment>
+                <li class="#{ficheView.e.statut eq 'EVALUEE' or ficheView.e.statut eq 'VALIDEE' ? 'is-done' : (ficheView.e.statut eq 'SOUMISE' ? 'is-current' : '')}"><i class="pi pi-star"></i><span>#{ficheView.etape('N1') ? 'Évaluation N+1' : 'Évaluation du directeur'}</span><small>#{empty ficheView.e.evaluateur ? '—' : ficheView.e.evaluateur.nomComplet}</small></li>
                 <ui:fragment rendered="#{ficheView.visaN2Requis or not empty ficheView.e.dateVisaN2}">
                 <li class="#{not empty ficheView.e.dateVisaN2 ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-check"></i><span>Visa N+2</span><small>#{not empty ficheView.e.n2 ? ficheView.e.n2.nomComplet : (empty ficheView.n2Attendu ? 'facultatif' : ficheView.n2Attendu.nomComplet.concat(' · facultatif'))}</small></li>
                 </ui:fragment>
-                <li class="#{not empty ficheView.e.dateAvisDirecteur ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-briefcase"></i><span>#{ficheView.visaN2Requis or empty ficheView.n2Attendu ? 'Avis du directeur' : 'Avis du directeur (N+2)'}</span><small>#{empty ficheView.e.directeur ? (empty ficheView.directeurAttendu ? 'direction sans directeur' : ficheView.directeurAttendu.nomComplet) : ficheView.e.directeur.nomComplet}</small></li>
-                <li class="#{ficheView.e.statut eq 'VALIDEE' ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-verified"></i><span>Validation DCHT</span><small>#{ficheView.e.statut eq 'VALIDEE' ? 'validée' : 'en attente'}</small></li>
+<ui:fragment rendered="#{not empty ficheView.directeurAttendu or not empty ficheView.e.dateAvisDirecteur}">                <li class="#{not empty ficheView.e.dateAvisDirecteur ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-briefcase"></i><span>#{ficheView.visaN2Requis or empty ficheView.n2Attendu ? 'Avis du directeur' : 'Avis du directeur (N+2)'}</span><small>#{empty ficheView.e.directeur ? (empty ficheView.directeurAttendu ? 'direction sans directeur' : ficheView.directeurAttendu.nomComplet) : ficheView.e.directeur.nomComplet}</small></li></ui:fragment>
+                <li class="#{ficheView.e.statut eq 'VALIDEE' ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-verified"></i><span>#{ficheView.etape('DCHT') ? 'Validation DCHT' : 'Fiche définitive'}</span><small>#{ficheView.e.statut eq 'VALIDEE' ? 'validée' : 'en attente'}</small></li>
             </ol>
 
             <ui:fragment rendered="#{ficheView.e.statut eq 'RETOURNEE' and not empty ficheView.e.motifRetour}">
@@ -273,7 +275,7 @@
                             </ui:fragment>
                         </section>
 
-                        <section class="hx-appr #{ficheView.saisieDirecteur ? 'is-moi' : ''}">
+                        <section class="hx-appr #{ficheView.saisieDirecteur ? 'is-moi' : ''}" style="#{empty ficheView.directeurAttendu and empty ficheView.e.dateAvisDirecteur and not ficheView.etape('DIRECTEUR') ? 'display:none' : ''}">
                             <header><strong>#{ficheView.visaN2Requis or empty ficheView.n2Attendu ? 'Avis du directeur' : 'Avis du directeur (N+2)'}<ui:fragment rendered="#{ficheView.saisieDirecteur}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{empty ficheView.e.directeur ? '' : ficheView.e.directeur.nomComplet}<ui:fragment rendered="#{not empty ficheView.e.dateAvisDirecteur}"> · <h:outputText value="#{ficheView.e.dateAvisDirecteur}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
                             <ui:fragment rendered="#{ficheView.saisieDirecteur}">
                                 <p:outputLabel value="Appréciation générale du travail du collaborateur" styleClass="hx-appr__lbl"/>

@@ -146,6 +146,17 @@ public class ModeleFicheDAO implements Serializable {
     public long count() { return em.createQuery("select count(m) from ModeleFiche m", Long.class).getSingleResult(); }
 
     /** Modèle standard MAF 159 (compétences, valeurs du Groupe, discipline), créé une fois si aucun modèle n'existe ; modifiable ensuite. */
+    /** Crée le modèle MAF 158 (fiche des collaborateurs rattachés à la Direction générale) s'il n'existe pas encore. */
+    public void initialiserFicheDg() {
+        if (!em.createQuery("select m from ModeleFiche m where m.code = :c", ModeleFiche.class).setParameter("c", "MAF158_DG").getResultList().isEmpty()) return;
+        ModeleFiche m = new ModeleFiche();
+        m.setCode("MAF158_DG"); m.setLibelle("Fiche d'appréciation individuelle - Directeurs, rattachés à la Direction générale (MAF 158)");
+        m.setDescription("Critères spécifiques Top management (grille MAF 158) pré-remplis dans la fiche d'objectifs ; pas d'évaluation des compétences. "
+                + "À choisir dans la campagne comme fiche des collaborateurs rattachés à la Direction générale.");
+        m.setNoteMax(20); m.setPoidsObjectifs(100); m.setStatut(1); m.setFormat(cd.mura.hrx.entity.eval.GrilleDirectionGenerale.FORMAT);
+        em.persist(m);
+    }
+
     public void initialiserSiVide() {
         if (count() > 0) return;
         ModeleFiche m = new ModeleFiche();

@@ -101,6 +101,7 @@ public class HrxBootstrap {
             try { natureObjectifDAO.initialiserSiVide(); } catch (Exception e) { LOG.log(Level.WARNING, "HRX : rubriques d'objectifs non initialisees", e); }
             reparerNaturesOrphelines();
             try { modeleFicheDAO.initialiserSiVide(); } catch (Exception e) { LOG.log(Level.WARNING, "HRX : modele de fiche standard non initialise", e); }
+            try { modeleFicheDAO.initialiserFicheDg(); } catch (Exception e) { LOG.log(Level.WARNING, "HRX : modele de fiche MAF 158 non initialise", e); }
             ensureRootProfil();
             if (isPremierDemarrage()) {
                 int admin = ensureModule("Administration", "pi pi-cog");

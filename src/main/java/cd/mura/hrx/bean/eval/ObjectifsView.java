@@ -49,6 +49,7 @@ public class ObjectifsView implements Serializable {
     /** Fiche d'évaluation de l'exercice qui fige les objectifs (null = aucune). */
     private cd.mura.hrx.entity.eval.Evaluation evaluationBloquante;
     @EJB private NatureObjectifDAO natureObjectifDAO;
+    @EJB private cd.mura.hrx.dao.eval.ModeleFicheDAO modeleFicheDAO;
     @EJB private cd.mura.hrx.service.NotificationService notifications;
     @Inject private cd.mura.hrx.service.FicheObjectifsExportService exportService;
     @Inject private cd.mura.hrx.service.recrutement.ClaudeCvService claude;
@@ -69,6 +70,8 @@ public class ObjectifsView implements Serializable {
     /** Objectif en édition dans le dialogue. */
     private Objectif edit = new Objectif();
     private String motifRefus;
+    /** Motif pour lequel le collaborateur relève de la fiche Direction générale (MAF 158), null sinon ; "" = pas encore calculé. */
+    private String motifDg = "";
 
     // chargement
     private boolean parametreInvalide;
@@ -291,6 +294,41 @@ public class ObjectifsView implements Serializable {
         if (isRecrueExercice()) return salarie.getDateEmbauche().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         return exercice == null ? null : LocalDate.of(exercice, 1, 1);
     }
+    // Grille MAF 158 (collaborateurs rattachés à la Direction générale)
+    public String getMotifDg() {
+        if ("".equals(motifDg)) motifDg = salarie == null ? null : modeleFicheDAO.motifFicheDg(salarie);
+        return motifDg;
+    }
+    public boolean isGrilleDgAppliquee() {
+        java.util.Set<String> libs = new java.util.HashSet<>(); for (Objectif o : objectifs) libs.add(s(o.getLibelle()).trim());
+        return cd.mura.hrx.entity.eval.GrilleDirectionGenerale.CRITERES.stream().filter(c -> libs.contains(c.libelle())).count() >= 3;
+    }
+    public boolean isPeutPreRemplirDg() { return isPeutFixer() && getMotifDg() != null && !isGrilleDgAppliquee(); }
+
+    /** Ajoute les critères MAF 158 comme objectifs fixés par le N+1, avec leurs pondérations (total 100 %), à retirer ou ajuster ensuite. */
+    public void preRemplirDg() {
+        if (!isPeutPreRemplirDg()) return;
+        FicheObjectifs f = ficheOuCreer();
+        java.util.Map<String, NatureObjectif> parCode = new java.util.HashMap<>();
+        for (NatureObjectif n : natures) parCode.put(n.getCode(), n);
+        if (natures.isEmpty()) { error("Aucune rubrique", "Aucune rubrique d'objectifs n'est définie pour l'exercice " + exercice + "."); return; }
+        int ordre = objectifs.size(), t0 = getTrimestreDebut(), n = 0;
+        for (cd.mura.hrx.entity.eval.GrilleDirectionGenerale.Critere c : cd.mura.hrx.entity.eval.GrilleDirectionGenerale.CRITERES) {
+            Objectif o = new Objectif();
+            o.setFiche(objectifDAO.refFiche(f.getId()));
+            o.setNature(parCode.getOrDefault(c.natureCode(), natures.get(0)));
+            o.setActivite(c.activite()); o.setLibelle(c.libelle()); o.setIndicateur(c.indicateur()); o.setCible("100 %");
+            o.setT1(t0 <= 1); o.setT2(t0 <= 2); o.setT3(t0 <= 3); o.setT4(true);
+            o.setPoids(c.poids()); o.setOrdre(++ordre);
+            o.setOrigine(Objectif.ORIGINE_N1); o.setStatut(Objectif.VALIDE);
+            o.setCreePar(loginBean.getUsers().getId()); o.setValidePar(loginBean.getUsers().getId()); o.setDateValidation(new Date());
+            objectifDAO.save(o); n++;
+        }
+        auditService.created("Objectifs", "FicheObjectifs", f.getId(), "Grille Direction générale (MAF 158) appliquée", salarie.getNomComplet() + " : " + n + " critères");
+        charger();
+        info("Grille MAF 158 appliquée", n + " critères ajoutés avec leurs pondérations. Retirez ceux qui ne s'appliquent pas (« si manager », « si ordonnateur »…) et répartissez leur poids pour garder un total de 100 %.");
+    }
+
     public int getTrimestreDebut() { LocalDate d = getDateEffet(); return d == null ? 1 : (d.getMonthValue() - 1) / 3 + 1; }
     /** La fiche de l'exercice est en retard si l'on a dépassé la fenêtre de fixation (fin janvier, ou 1 mois après l'embauche). */
     public boolean isFixationEnRetard() {

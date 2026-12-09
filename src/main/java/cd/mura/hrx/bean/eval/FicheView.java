@@ -149,6 +149,7 @@ public class FicheView implements Serializable {
 
     public boolean isStatut(String s) { return e != null && s.equals(e.getStatut()); }
     /** Le salarié renseigne son auto-évaluation tant qu'elle n'est pas soumise (ou après retour). */
+    public boolean etape(String code) { return etapeSalarie(code); }
     private boolean etapeSalarie(String etape) { return e == null || userDAO.findAccountById(e.getSalarie().getId()).etape(etape); }
     public String getLibelleTransmission() {
         return directeurAttendu != null ? "Transmettre au directeur" : etapeSalarie(Users.ETAPE_DCHT) ? "Transmettre à la DCHT" : "Finaliser l'évaluation";

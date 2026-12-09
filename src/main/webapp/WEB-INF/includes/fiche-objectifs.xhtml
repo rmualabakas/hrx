@@ -104,6 +104,22 @@
                         </div>
                     </ui:fragment>
 
+                    <ui:fragment rendered="#{objectifsView.peutPreRemplirDg}">
+                        <div class="hx-alert hx-alert--info" role="status">
+                            <i class="pi pi-building" aria-hidden="true"></i>
+                            <div><strong>Fiche Direction générale (MAF 158)</strong>
+                                <span>#{objectifsView.salarie.nomComplet} relève de la fiche des Directeurs : #{objectifsView.motifDg}. Pré-remplissez ses objectifs avec les critères spécifiques Top management (pondérations incluses), puis retirez ceux qui ne s'appliquent pas.</span>
+                                <p:commandButton value="Pré-remplir avec la grille MAF 158" icon="pi pi-list-check" styleClass="hx-btn-sm" style="margin-top:8px;align-self:flex-start"
+                                                 action="#{objectifsView.preRemplirDg}" update="@form" process="@this">
+                                    <p:confirm header="Grille Direction générale" message="Ajouter les 22 critères MAF 158 comme objectifs fixés, avec leurs pondérations ?" icon="pi pi-question-circle"/>
+                                </p:commandButton></div>
+                        </div>
+                        <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="460">
+                            <p:commandButton value="Annuler" type="button" styleClass="ui-confirmdialog-no hx-btn-secondary" icon="pi pi-times"/>
+                            <p:commandButton value="Confirmer" type="button" styleClass="ui-confirmdialog-yes" icon="pi pi-check"/>
+                        </p:confirmDialog>
+                    </ui:fragment>
+
                     <!-- Objectifs par groupe / rubrique (paramétrés par la DCHT) -->
                     <ui:fragment rendered="#{empty objectifsView.groupes}">
                         <div class="hx-card"><div class="hx-empty"><i class="pi pi-list"></i><strong>Aucune rubrique d'objectifs pour l'exercice #{objectifsView.exercice}</strong>La DCHT définit les rubriques de la fiche (Tronc commun, Management…) dans Évaluations → Rubriques d'objectifs.</div></div>

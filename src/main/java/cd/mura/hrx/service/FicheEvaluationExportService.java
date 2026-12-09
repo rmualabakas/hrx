@@ -114,7 +114,7 @@ public class FicheEvaluationExportService implements Serializable {
             head.addCell(lc);
             Cell cart = new Cell().setBorder(new SolidBorder(rgb(GREYBLUE), 1f)).setBorderRadius(new BorderRadius(8)).setBackgroundColor(rgb(CARTOUCHE)).setPadding(8).setTextAlignment(TextAlignment.CENTER).setVerticalAlignment(VerticalAlignment.MIDDLE);
             cart.add(new Paragraph("FICHE D'EVALUATION INDIVIDUELLE").setFont(bold).setFontSize(13).setMargin(0));
-            cart.add(new Paragraph("«  Collaborateurs BGFIBank RDC SA  »").setFont(boldItal).setFontSize(9.5f).setMargin(0));
+            cart.add(new Paragraph(dg(e) ? "«  Directeurs BGFIBank RDC SA  »" : "«  Collaborateurs BGFIBank RDC SA  »").setFont(boldItal).setFontSize(9.5f).setMargin(0));
             cart.add(new Paragraph("Evaluation " + mp(e) + " " + e.getCampagne().getExercice()).setFont(boldItal).setFontSize(8.5f).setMargin(0));
             head.addCell(cart);
             doc.add(head);
@@ -339,8 +339,8 @@ public class FicheEvaluationExportService implements Serializable {
             if (lg != null) lc.getParagraphs().get(0).createRun().addPicture(new java.io.ByteArrayInputStream(lg), XWPFDocument.PICTURE_TYPE_PNG, "logo.png", Units.toEMU(120), Units.toEMU(40)); else run(lc.getParagraphs().get(0), "BGFIBank", true, 16, NAVY);
             run(lc.addParagraph(), "Direction", false, 7.5, NAVY); run(lc.addParagraph(), "du Capital Humain et de la Transformation", false, 7.5, NAVY);
             XWPFTableCell cart = head.getRow(0).getCell(1); cart.setColor(CARTOUCHE); borders(cart, 8, GREYBLUE); cart.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
-            XWPFParagraph c1 = cart.getParagraphs().get(0); c1.setAlignment(ParagraphAlignment.CENTER); c1.setSpacingBefore(120); run(c1, "FICHE D'EVALUATION INDIVIDUELLE", true, 13, NAVY);
-            XWPFParagraph c2 = cart.addParagraph(); c2.setAlignment(ParagraphAlignment.CENTER); XWPFRun r2 = run(c2, "«  Collaborateurs BGFIBank RDC SA  »", true, 9.5, NAVY); r2.setItalic(true);
+            XWPFParagraph c1 = cart.getParagraphs().get(0); c1.setAlignment(ParagraphAlignment.CENTER); c1.setSpacingBefore(120); run(c1, dg(e) ? "FICHE D'APPRECIATION INDIVIDUELLE" : "FICHE D'EVALUATION INDIVIDUELLE", true, 13, NAVY);
+            XWPFParagraph c2 = cart.addParagraph(); c2.setAlignment(ParagraphAlignment.CENTER); XWPFRun r2 = run(c2, dg(e) ? "«  Directeurs BGFIBank RDC SA  »" : "«  Collaborateurs BGFIBank RDC SA  »", true, 9.5, NAVY); r2.setItalic(true);
             XWPFParagraph c3 = cart.addParagraph(); c3.setAlignment(ParagraphAlignment.CENTER); c3.setSpacingAfter(120); XWPFRun r3 = run(c3, "Evaluation " + mp(e) + " " + e.getCampagne().getExercice(), true, 8.5, NAVY); r3.setItalic(true);
             spacer(doc, 120);
 
@@ -351,6 +351,7 @@ public class FicheEvaluationExportService implements Serializable {
             mergeRange(id.getRow(3), 0, 1); encadreW(id.getRow(3).getCell(0), rs[6][0], rs[6][1]);
             spacer(doc, 80);
 
+            if (dg(e)) { grilleDgW(doc, e); } else {
             // I
             titreW(doc, "I- APPRECIATION DE LA PERFORMANCE REALISEE " + mpLong(e) + " " + e.getCampagne().getExercice() + " (SUIVANT LES OBJECTIFS FIXES)");
             int[] w1 = {3600, 2060, 820, 820, 3006};
@@ -392,6 +393,7 @@ public class FicheEvaluationExportService implements Serializable {
                 for (; n <= 3; n++) { XWPFTableRow r = tv.createRow(); r.setHeight(340); run(r.getCell(0).getParagraphs().get(0), n + "-", false, 7.5, NAVY); }
             }
             spacer(doc, 200);
+            }
 
             if (e.isAvecCompetences()) {
                 competencesW(doc, e, "II", "EVALUATION DES COMPETENCES", new String[]{"A", "EA", "NA", "NM"});
@@ -475,6 +477,62 @@ public class FicheEvaluationExportService implements Serializable {
             doc.write(out);
             return out.toByteArray();
         } catch (Exception ex) { throw new IllegalStateException("Export Word impossible : " + ex.getMessage(), ex); }
+    }
+
+    private static boolean dg(Evaluation e) { return e.getModele() != null && e.getModele().isFormatDg(); }
+
+    /** Tableau MAF 158 : critères spécifiques Top management, par famille, avec auto-évaluation, évaluation N+1 et pondération. */
+    private static void grilleDgW(XWPFDocument doc, Evaluation e) {
+        titreW(doc, "CRITERES SPECIFIQUES TOP MANAGEMENT - " + mpLong(e) + " " + e.getCampagne().getExercice());
+        int[] w = {3000, 2500, 700, 720, 720, 760, 1906};
+        XWPFTable t = doc.createTable(1, 7); thinBorders(t, FRAME); widths(t, w);
+        String[] h = {"CRITERES", "INDICATEURS", "Attendu", "Auto-évaluation", "Evaluation N+1", "Pondération", "COMMENTAIRES"};
+        XWPFTableRow h0 = t.getRow(0); h0.setRepeatHeader(true);
+        for (int k = 0; k < 7; k++) { h0.getCell(k).setColor(BAND); vcenter(h0.getCell(k)); centerRun(h0.getCell(k), h[k], true, 7.5, NAVY); }
+        java.util.Map<String, List<ObjectifEvaluation>> parFamille = new java.util.LinkedHashMap<>();
+        for (cd.mura.hrx.entity.eval.GrilleDirectionGenerale.Famille f : cd.mura.hrx.entity.eval.GrilleDirectionGenerale.FAMILLES) parFamille.put(f.natureCode(), new ArrayList<>());
+        List<ObjectifEvaluation> autres = new ArrayList<>();
+        for (ObjectifEvaluation o : e.getObjectifs()) {
+            String code = o.getObjectif().getNature() == null ? null : o.getObjectif().getNature().getCode();
+            if (code != null && parFamille.containsKey(code)) parFamille.get(code).add(o); else autres.add(o);
+        }
+        for (cd.mura.hrx.entity.eval.GrilleDirectionGenerale.Famille f : cd.mura.hrx.entity.eval.GrilleDirectionGenerale.FAMILLES) {
+            List<ObjectifEvaluation> l = parFamille.get(f.natureCode()); if (l.isEmpty()) continue;
+            int pf = l.stream().mapToInt(o -> o.getObjectif().getPoids()).sum();
+            familleDgW(t, f.numero() + ". " + f.titre(), pf);
+            String act = null;
+            for (ObjectifEvaluation o : l) {
+                String a = s(o.getObjectif().getActivite()).trim();
+                if (!a.isEmpty() && !a.equals(act)) { XWPFTableRow ar = t.createRow(); mergeRange(ar, 0, 6); run(ar.getCell(0).getParagraphs().get(0), a, true, 7.5, NAVY); }
+                act = a;
+                ligneDgW(t, o);
+            }
+        }
+        if (!autres.isEmpty()) { familleDgW(t, "AUTRES OBJECTIFS", autres.stream().mapToInt(o -> o.getObjectif().getPoids()).sum()); for (ObjectifEvaluation o : autres) ligneDgW(t, o); }
+        XWPFTableRow tr = t.createRow(); mergeRange(tr, 0, 4);
+        for (XWPFTableCell c : tr.getTableCells()) c.setColor(GREYBLUE);
+        run(tr.getCell(0).getParagraphs().get(0), "TOTAL", true, 8, NAVY);
+        int pt = e.getObjectifs().stream().mapToInt(o -> o.getObjectif().getPoids()).sum();
+        centerRun(tr.getCell(1), pt + " %", true, 8, NAVY);
+        if (e.getScoreObjectifs() != null) run(tr.getCell(2).getParagraphs().get(0), "Taux de réalisation : " + e.getScoreObjectifs() + " %", true, 7.5, NAVY);
+        spacer(doc, 200);
+    }
+    private static void familleDgW(XWPFTable t, String titre, int poids) {
+        XWPFTableRow r = t.createRow(); mergeRange(r, 0, 4);
+        for (XWPFTableCell c : r.getTableCells()) c.setColor(GREY);
+        run(r.getCell(0).getParagraphs().get(0), titre, true, 8, NAVY);
+        centerRun(r.getCell(1), poids + " %", true, 8, NAVY);
+    }
+    private static void ligneDgW(XWPFTable t, ObjectifEvaluation o) {
+        XWPFTableRow r = t.createRow();
+        XWPFParagraph p0 = r.getCell(0).getParagraphs().get(0); p0.setIndentationLeft(120); run(p0, s(o.getObjectif().getLibelle()), false, 7.5, NAVY);
+        run(r.getCell(1).getParagraphs().get(0), s(o.getObjectif().getIndicateur()), false, 7, NAVY);
+        for (int k = 0; k < 7; k++) vcenter(r.getCell(k));
+        centerRun(r.getCell(2), o.getAttendu() + "%", false, 7.5, NAVY);
+        centerRun(r.getCell(3), o.isNonApplicableSalarie() ? "NA" : pct(o.getRealisationSalarie()), false, 7.5, NAVY);
+        centerRun(r.getCell(4), pct(o.getRealisationN1()), true, 7.5, NAVY);
+        centerRun(r.getCell(5), o.getObjectif().getPoids() + " %", false, 7.5, NAVY);
+        if (!s(o.getCommentaireRetenu()).isBlank()) run(r.getCell(6).getParagraphs().get(0), o.getCommentaireRetenu(), false, 6.5, NAVY);
     }
 
     private static void enteteW(XWPFTable t, String[] h) {

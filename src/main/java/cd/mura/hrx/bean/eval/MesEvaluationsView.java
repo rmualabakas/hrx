@@ -26,6 +26,14 @@ public class MesEvaluationsView implements Serializable {
 
     @Inject private LoginBean loginBean;
     @EJB private EvaluationDAO evaluationDAO;
+    @EJB private cd.mura.hrx.dao.config.UserDAO userDAO;
+    private cd.mura.hrx.entity.config.Users moiCircuit;
+
+    /** Étape présente dans mon circuit d'évaluation (relu en base une fois par vue) : les étapes affichées s'y adaptent. */
+    public boolean etape(String code) {
+        if (moiCircuit == null && loginBean.getUsers() != null) moiCircuit = userDAO.findAccountById(loginBean.getUsers().getId());
+        return moiCircuit == null || moiCircuit.etape(code);
+    }
     @EJB private cd.mura.hrx.service.PeriodeEssaiService periodeEssai;
     @EJB private cd.mura.hrx.service.EvalChaudService evalChaud;
 

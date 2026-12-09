@@ -45,6 +45,12 @@ public class ModeleFiche implements Serializable {
     @Column(nullable = false)
     private int statut = 1;
 
+    /** Mise en page de la fiche : null = standard (MAF 159), MAF158 = fiche d'appréciation des Directeurs (Direction générale). */
+    @Column(length = 20)
+    private String format;
+
+    public boolean isFormatDg() { return GrilleDirectionGenerale.FORMAT.equals(format); }
+
     @OneToMany(mappedBy = "modele", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("ordre asc, id asc")
     private List<Critere> criteres = new ArrayList<>();
