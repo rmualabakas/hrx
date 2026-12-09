@@ -56,6 +56,7 @@ public class AlertesService {
     @EJB private PeriodeEssaiService periodeEssai;
     @EJB private NotificationService notifications;
     @EJB private CalendrierService calendrier;
+    @EJB private EvaluationService evaluationService;
 
     /** Action attendue d'un acteur à une date. */
     public record Attendu(String type, int refId, int salarieId, int destinataireId, String libelle, String lien, LocalDate echeance) {
@@ -196,7 +197,8 @@ public class AlertesService {
                         l.add(new Attendu(T_EVAL_N1, e.getId(), e.getSalarie().getId(), e.getEvaluateur().getId(), "Évaluer " + qui + " (" + camp + ")", lien, fin));
                 }
                 case Evaluation.EVALUEE -> {
-                    Users dir = e.getDateAvisDirecteur() == null ? directeurDe(e.getSalarie()) : null;
+                    int dirId = e.getDateAvisDirecteur() == null ? evaluationService.directeurAttendu(e) : 0;
+                    Users dir = dirId <= 0 ? null : userDAO.findAccountById(dirId);
                     if (dir != null)
                         l.add(new Attendu(T_AVIS_DIRECTEUR, e.getId(), e.getSalarie().getId(), dir.getId(), "Donner votre avis sur l'évaluation de " + qui + " (" + camp + ")", lien, fin));
                 }

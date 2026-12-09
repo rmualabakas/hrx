@@ -221,6 +221,16 @@
                                     <f:selectItems value="#{organigrammeView.directions}" var="d" itemValue="#{d.id}" itemLabel="#{d.nom}"/>
                                 </p:selectOneMenu>
                             </div>
+                            <div class="hx-field__grid">
+                                <div class="hx-field">
+                                    <p:outputLabel for="rFonction" value="Fonction"/>
+                                    <p:inputText id="rFonction" value="#{organigrammeView.editFonction}" maxlength="150"/>
+                                </div>
+                                <div class="hx-field">
+                                    <p:outputLabel for="rPrise" value="Date de prise de fonction"/>
+                                    <p:datePicker id="rPrise" value="#{organigrammeView.editPriseFonction}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2035" placeholder="jj/mm/aaaa"/>
+                                </div>
+                            </div>
                             <div class="hx-field">
                                 <p:selectBooleanCheckbox value="#{organigrammeView.editDirecteur}" itemLabel="Dirige cette direction (il donne l'avis du directeur sur les fiches)"/>
                             </div>

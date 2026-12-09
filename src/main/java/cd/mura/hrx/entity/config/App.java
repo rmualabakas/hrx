@@ -154,6 +154,12 @@ public class App {
     @Column(name = "notification_minute")
     private String notificationMinute;
 
+    /** Fonctions (mots-clés séparés par des virgules) évaluées avec la fiche standard même sous un membre de la Direction générale. */
+    @Column(name = "dg_fonctions_standard", length = 500)
+    private String dgFonctionsStandard;
+
+    public static final String DG_FONCTIONS_STANDARD_DEFAUT = "Secrétaire, Assistant";
+
     /** {@code null} (ligne existante) = actif. */
     public boolean isNotificationsActivees() {
         return !Boolean.FALSE.equals(notificationsActives);

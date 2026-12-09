@@ -53,6 +53,7 @@ public class CampagneAdminView implements Serializable {
     /** Catégories couvertes par chaque fiche dans le formulaire (id du modèle → codes catégorie) ; une fiche peut en couvrir plusieurs. */
     /** Fiche des directeurs dans le formulaire. */
     private Integer editModeleEncadrantsId;
+    private Integer editModeleDgId;
 
     @PostConstruct
     public void init() { charger(); }
@@ -99,6 +100,7 @@ public class CampagneAdminView implements Serializable {
         editModeleId = modeles.isEmpty() ? null : modeles.get(0).getId();
         edit.setEffectifAttendu((int) evaluablesActifs);
         editModeleEncadrantsId = editModeleId;
+        editModeleDgId = null;
     }
     /** Une campagne reste modifiable tant qu'elle n'est pas archivée. */
     public boolean modifiable(Campagne c) { return c != null && !Campagne.ARCHIVEE.equals(c.getStatut()); }
@@ -110,12 +112,15 @@ public class CampagneAdminView implements Serializable {
         if (edit == null) { error("Campagne introuvable", ""); edit = new Campagne(); return; }
         editModeleId = edit.getModeleParDefaut() == null ? null : edit.getModeleParDefaut().getId();
         editModeleEncadrantsId = edit.getModeleEncadrants() == null ? null : edit.getModeleEncadrants().getId();
+        editModeleDgId = edit.getModeleDg() == null ? null : edit.getModeleDg().getId();
     }
 
     /** Résumé des fiches retenues, pour la carte de la campagne. */
     public List<String[]> fichesDe(Campagne c) {
         String autres = c.getModeleParDefaut() == null ? "Selon la catégorie" : c.getModeleParDefaut().getLibelle();
         String enc = c.getModeleEncadrants() == null ? autres : c.getModeleEncadrants().getLibelle();
+        if (c.getModeleDg() != null)
+            return List.of(new String[]{"Rattachés à la DG", c.getModeleDg().getLibelle()}, new String[]{"Directeurs", enc}, new String[]{"Autres collaborateurs", autres});
         return List.of(new String[]{"Directeurs", enc}, new String[]{"Autres collaborateurs", autres});
     }
 
@@ -127,6 +132,7 @@ public class CampagneAdminView implements Serializable {
         if (edit.getId() > 0 && edit.getEffectifAttendu() < stat(edit, 0)) { error("Nombre attendu trop bas", stat(edit, 0) + " fiches sont déjà ouvertes sur cette campagne. Le nombre attendu ne peut pas être inférieur."); return; }
         edit.setModeleParDefaut(editModeleId == null ? null : modeleFicheDAO.find(editModeleId));
         edit.setModeleEncadrants(editModeleEncadrantsId == null ? null : modeleFicheDAO.find(editModeleEncadrantsId));
+        edit.setModeleDg(editModeleDgId == null ? null : modeleFicheDAO.find(editModeleDgId));
         boolean creation = edit.getId() == 0;
         if (!creation) {
             Campagne enBase = campagneDAO.find(edit.getId());

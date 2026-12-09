@@ -52,13 +52,75 @@ public class ModeleFicheDAO implements Serializable {
      */
     public ModeleFiche pourCampagne(Campagne c, Users u) {
         ModeleFiche m = null;
-        if (c != null) {
+        if (c != null && c.getModeleDg() != null && u != null && motifFicheDg(u) != null) m = find(c.getModeleDg().getId());
+        if (m == null && c != null) {
             if (c.getModeleEncadrants() != null && u != null && estDirecteur(u.getId())) m = find(c.getModeleEncadrants().getId());
             if (m == null && c.getModeleParDefaut() != null) m = find(c.getModeleParDefaut().getId());
         }
         if (m == null && u != null) m = findPourCategorie(u.getCategorie());
         if (m == null) { List<ModeleFiche> actifs = findActifs(); if (!actifs.isEmpty()) m = actifs.get(0); }
         return m;
+    }
+
+    /**
+     * Raison pour laquelle ce collaborateur relève de la fiche « Direction générale », ou null s'il relève de la fiche standard :
+     * fiche imposée sur son compte, sinon N+1 direct membre de la DG, sauf si sa fonction figure parmi les exceptions (secrétaires…).
+     */
+    public String motifFicheDg(Users u) {
+        Users x = u == null ? null : em.find(Users.class, u.getId());
+        if (x == null) return null;
+        if (Users.FICHE_STANDARD.equals(x.getFicheEvaluation())) return null;
+        if (Users.FICHE_DG.equals(x.getFicheEvaluation())) return "fiche Direction générale imposée sur son compte";
+        Users n1 = x.getSuperieurHierarchique();
+        if (n1 == null || !n1.isMembreDg()) return null;
+        if (exceptionDg(x.getFonction()) != null) return null;
+        return "son N+1 (" + n1.getNomComplet() + ") est membre de la Direction générale";
+    }
+
+    public List<Users> membresDg() {
+        return em.createQuery("select u from Users u where u.membreDg = true and u.statut = 1 order by u.nom, u.prenom", Users.class).getResultList();
+    }
+    public List<Users> rattachesA(int n1Id) {
+        return em.createQuery("select u from Users u where u.superieurHierarchique.id = :m and u.statut = 1 order by u.nom, u.prenom", Users.class).setParameter("m", n1Id).getResultList();
+    }
+    /** @return true si la valeur a changé */
+    public boolean definirMembreDg(int userId, boolean membre) {
+        Users u = em.find(Users.class, userId);
+        if (u == null || u.isMembreDg() == membre) return false;
+        u.setMembreDg(membre); u.setDateMaj(new java.util.Date());
+        em.flush();
+        return true;
+    }
+
+    /** Explication du choix de fiche, pour la fiche utilisateur. */
+    public String explicationFiche(Users u) {
+        Users x = u == null || u.getId() == 0 ? null : em.find(Users.class, u.getId());
+        if (x == null) return null;
+        String dg = motifFicheDg(x);
+        if (dg != null) return "Fiche Direction générale : " + dg + ".";
+        if (Users.FICHE_STANDARD.equals(x.getFicheEvaluation())) return "Fiche standard imposée sur son compte.";
+        Users n1 = x.getSuperieurHierarchique();
+        String exc = exceptionDg(x.getFonction());
+        if (n1 != null && n1.isMembreDg() && exc != null) return "Fiche standard : son N+1 est membre de la DG, mais sa fonction contient « " + exc + " » (exception définie dans Paramètres > Évaluations).";
+        return "Fiche standard (selon la campagne : fiche des directeurs s'il dirige une direction).";
+    }
+
+    /** Mot-clé d'exception trouvé dans la fonction (comparaison sans accents ni casse), sinon null. */
+    public String exceptionDg(String fonction) {
+        if (fonction == null || fonction.isBlank()) return null;
+        String f = sansAccents(fonction);
+        for (String k : fonctionsStandardDg()) if (!k.isBlank() && f.contains(sansAccents(k))) return k.trim();
+        return null;
+    }
+
+    public List<String> fonctionsStandardDg() {
+        List<String> l = em.createQuery("select a.dgFonctionsStandard from App a order by a.id", String.class).setMaxResults(1).getResultList();
+        String v = l.isEmpty() || l.get(0) == null ? cd.mura.hrx.entity.config.App.DG_FONCTIONS_STANDARD_DEFAUT : l.get(0);
+        return java.util.Arrays.stream(v.split("[,;\\n]")).map(String::trim).filter(x -> !x.isEmpty()).toList();
+    }
+
+    private static String sansAccents(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).trim();
     }
 
     public ModeleFiche save(ModeleFiche m) {
@@ -73,7 +135,7 @@ public class ModeleFicheDAO implements Serializable {
 
     /** Nombre de campagnes qui utilisent ce modèle (par défaut ou pour une catégorie). */
     public long nbCampagnes(int modeleId) {
-        return em.createQuery("select count(c) from Campagne c where c.modeleParDefaut.id = :m or c.modeleEncadrants.id = :m", Long.class).setParameter("m", modeleId).getSingleResult();
+        return em.createQuery("select count(c) from Campagne c where c.modeleParDefaut.id = :m or c.modeleEncadrants.id = :m or c.modeleDg.id = :m", Long.class).setParameter("m", modeleId).getSingleResult();
     }
 
     public boolean codeExiste(String code, int saufId) {

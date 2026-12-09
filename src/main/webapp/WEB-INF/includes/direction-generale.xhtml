@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Membres de la Direction générale : Paramètres > Évaluations et page Campagnes (DCHT). -->
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:p="http://primefaces.org/ui">
+                        <h:panelGroup id="dgZone" layout="block" styleClass="hx-dg">
+                            <div class="hx-dg__membres">
+                                <ui:repeat value="#{directionGeneraleView.membres}" var="m">
+                                    <span class="hx-dg__chip"><i class="pi pi-building"></i> <strong>#{m.nomComplet}</strong><small>#{m.fonction}</small>
+                                        <p:commandLink title="Retirer de la Direction générale" process="@this" update="dgZone :globalGrowl" actionListener="#{directionGeneraleView.retirer(m)}"
+                                                       rendered="#{directionGeneraleView.peutModifier}"><i class="pi pi-times"></i></p:commandLink></span>
+                                </ui:repeat>
+                                <ui:fragment rendered="#{empty directionGeneraleView.membres}"><span class="hx-muted">Aucun membre défini : aucune fiche Direction générale ne sera appliquée automatiquement.</span></ui:fragment>
+                            </div>
+                            <ui:fragment rendered="#{directionGeneraleView.peutModifier}">
+                                <div class="hx-dg__ajout">
+                                    <p:autoComplete id="dgChoix" value="#{directionGeneraleView.aAjouter}" completeMethod="#{directionGeneraleView.completer}" converter="userConverter"
+                                                    var="u" itemValue="#{u}" itemLabel="#{u.nomComplet}" forceSelection="true" minQueryLength="2" queryDelay="250" maxResults="15"
+                                                    placeholder="Ajouter un membre : nom, identifiant ou fonction" emptyMessage="Aucun compte actif ne correspond" scrollHeight="260">
+                                        <p:column><b>#{u.nomComplet}</b><br/><small class="hx-muted">#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small></p:column>
+                                    </p:autoComplete>
+                                    <p:commandButton value="Ajouter" icon="pi pi-plus" styleClass="hx-btn-secondary" process="@this dgChoix" update="dgZone :globalGrowl" actionListener="#{directionGeneraleView.ajouter}"/>
+                                </div>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{not empty directionGeneraleView.rattaches}">
+                                <p class="hx-field__help"><b>#{directionGeneraleView.nbFicheDg()}</b> collaborateur(s) sur #{directionGeneraleView.rattaches.size()} rattaché(s) à la DG recevront la fiche Direction générale (selon les comptes enregistrés) :</p>
+                                <table class="hx-dg__table">
+                                    <thead><tr><th>Collaborateur</th><th>Fonction</th><th>N+1</th><th>Fiche</th></tr></thead>
+                                    <tbody>
+                                        <ui:repeat value="#{directionGeneraleView.rattaches}" var="r">
+                                            <tr><td>#{r.collaborateur().nomComplet}</td><td>#{r.collaborateur().fonction}</td><td>#{r.membre().nomComplet}</td>
+                                                <td><span class="hx-badge #{r.ficheDg() ? 'hx-badge--info' : 'hx-badge--draft'}" title="#{r.motif()}">#{r.ficheDg() ? 'Direction générale' : 'Standard'}</span></td></tr>
+                                        </ui:repeat>
+                                    </tbody>
+                                </table>
+                            </ui:fragment>
+                        </h:panelGroup>
+</ui:composition>

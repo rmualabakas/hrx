@@ -16,10 +16,10 @@
                         </ui:fragment>
                         <ui:fragment rendered="#{ficheView.saisieN1}">
                             <p:commandButton value="Enregistrer le brouillon" icon="pi pi-save" styleClass="hx-btn-secondary" process="@form" update="@form :globalGrowl" actionListener="#{ficheView.enregistrer}"/>
-                            <p:commandButton value="Transmettre au directeur" icon="pi pi-send" process="@form" update="@form :globalGrowl" actionListener="#{ficheView.evaluer}">
-                                <p:confirm header="Transmettre l'évaluation" message="La note /20 sera calculée et la fiche transmise au N+2 (visa), au directeur (avis) puis à la DCHT (validation). Vous pourrez la rouvrir tant qu'elle n'est pas validée." icon="pi pi-send"/>
+                            <p:commandButton value="#{ficheView.libelleTransmission}" icon="pi pi-send" process="@form" update="@form :globalGrowl" actionListener="#{ficheView.evaluer}">
+                                <p:confirm header="Transmettre l'évaluation" message="#{ficheView.messageTransmission}" icon="pi pi-send"/>
                             </p:commandButton>
-                            <p:commandButton value="Retourner au salarié" icon="pi pi-undo" styleClass="hx-btn-secondary" process="@this" update=":dlgRetour" oncomplete="PF('dlgRetour').show()"/>
+                            <p:commandButton value="Retourner au salarié" icon="pi pi-undo" styleClass="hx-btn-secondary" process="@this" update=":dlgRetour" oncomplete="PF('dlgRetour').show()" rendered="#{ficheView.avecAutoEvaluation}"/>
                         </ui:fragment>
                         <ui:fragment rendered="#{ficheView.revisionDirecteur}">
                             <p:commandButton value="Enregistrer mes corrections" icon="pi pi-save" styleClass="hx-btn-secondary" process="@form" update="@form :globalGrowl" actionListener="#{ficheView.enregistrerRevision}"/>
@@ -37,5 +37,6 @@
                             <p:commandButton value="Retourner au N+1" icon="pi pi-undo" styleClass="hx-btn-secondary" process="@this" update=":dlgRetour" oncomplete="PF('dlgRetour').show()"/>
                         </ui:fragment>
                         <ui:fragment rendered="#{ficheView.attenteDirecteurDcht}"><p class="hx-muted"><i class="pi pi-hourglass"></i> En attente de l'avis du directeur (#{ficheView.directeurAttendu.nomComplet}) : la validation DCHT sera possible ensuite.</p></ui:fragment>
+                        <ui:fragment rendered="#{not ficheView.circuitComplet}"><p class="hx-field__help"><i class="pi pi-sitemap"></i> Circuit de ce collaborateur : #{ficheView.circuitLabel}.</p></ui:fragment>
                         <ui:fragment rendered="#{ficheView.lectureSeule and not ficheView.attenteDirecteurDcht}"><p class="hx-muted"><i class="pi pi-lock"></i> Lecture seule à cette étape.</p></ui:fragment>
 </ui:composition>

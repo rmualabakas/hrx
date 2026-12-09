@@ -222,6 +222,16 @@
                                 <small class="hx-field__help">Reporting : part des collaborateurs évaluables dont le taux de réalisation des objectifs atteint ce seuil.</small>
                             </div>
                         </div>
+
+                        <h4 class="hx-form__section">Direction générale</h4>
+                        <p class="hx-field__help" style="margin-top:0">Les collaborateurs directs d'un membre de la Direction générale sont évalués avec la fiche « Rattachés à la Direction générale » choisie dans la campagne.
+                            Exceptions : les fonctions ci-dessous gardent la fiche standard, et la fiche peut être imposée compte par compte (Administration &gt; Utilisateurs).</p>
+                        <ui:include src="/WEB-INF/includes/direction-generale.xhtml"/>
+                        <div class="hx-field">
+                            <p:outputLabel for="dgExc" value="Fonctions qui gardent la fiche standard"/>
+                            <p:inputText id="dgExc" value="#{appBean.app1.dgFonctionsStandard}" maxlength="500" placeholder="#{appBean.dgFonctionsStandardDefaut}"/>
+                            <small class="hx-field__help">Mots séparés par des virgules, sans tenir compte des accents ni des majuscules : « Secrétaire » couvre « Secrétaire de direction du DGA ». Vide = #{appBean.dgFonctionsStandardDefaut}. Pris en compte à l'enregistrement des paramètres.</small>
+                        </div>
                     </div>
                 </p:tab>
                 <p:tab title="Agent automatisé" titleStyleClass="hx-tabs__title">

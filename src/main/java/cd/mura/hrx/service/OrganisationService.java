@@ -61,6 +61,22 @@ public class OrganisationService {
      * @param transferer   vrai pour confier ses fiches ouvertes au nouveau N+1
      * @throws IllegalArgumentException si le changement créerait une boucle hiérarchique
      */
+    /** Met à jour la fonction et la date de prise de fonction ; renvoie la liste des changements (vide si rien n'a changé). */
+    public List<String> majPoste(int salarieId, String fonction, Date priseFonction) {
+        Users u = em.find(Users.class, salarieId);
+        List<String> chg = new java.util.ArrayList<>();
+        if (u == null) return chg;
+        String f = fonction == null ? "" : fonction.trim();
+        if (f.length() > 150) f = f.substring(0, 150);
+        String avant = u.getFonction() == null ? "" : u.getFonction().trim();
+        if (!f.equals(avant)) { chg.add("fonction : " + (avant.isEmpty() ? "—" : avant) + " → " + (f.isEmpty() ? "—" : f)); u.setFonction(f.isEmpty() ? null : f); }
+        java.text.SimpleDateFormat jj = new java.text.SimpleDateFormat("dd/MM/yyyy");
+        String pa = u.getDatePriseFonction() == null ? "" : jj.format(u.getDatePriseFonction()), pn = priseFonction == null ? "" : jj.format(priseFonction);
+        if (!pa.equals(pn)) { chg.add("prise de fonction : " + (pa.isEmpty() ? "—" : pa) + " → " + (pn.isEmpty() ? "—" : pn)); u.setDatePriseFonction(priseFonction); }
+        if (!chg.isEmpty()) { u.setDateMaj(new Date()); em.flush(); }
+        return chg;
+    }
+
     public Resultat appliquer(int salarieId, Integer n1Id, Integer directionId, boolean directeur, boolean transferer) {
         Users u = em.find(Users.class, salarieId);
         if (u == null) throw new IllegalArgumentException("Collaborateur introuvable.");
@@ -92,9 +108,11 @@ public class OrganisationService {
         }
 
         int evals = 0, fiches = 0;
-        if (n1Change && transferer && nouveauN1 != null) {
+        if (n1Change && transferer && nouveauN1 != null && u.etape(Users.ETAPE_N1)) {
             evals = em.createQuery("update Evaluation e set e.evaluateur = :n1 where e.salarie.id = :id and e.statut in :st")
                     .setParameter("n1", nouveauN1).setParameter("id", salarieId).setParameter("st", EVAL_OUVERTES).executeUpdate();
+        }
+        if (n1Change && transferer && nouveauN1 != null) {
             fiches = em.createQuery("update FicheObjectifs f set f.n1 = :n1 where f.salarie.id = :id and f.exercice >= :an and f.statut <> :signee")
                     .setParameter("n1", nouveauN1).setParameter("id", salarieId).setParameter("an", Year.now().getValue())
                     .setParameter("signee", FicheObjectifs.SIGNEE).executeUpdate();

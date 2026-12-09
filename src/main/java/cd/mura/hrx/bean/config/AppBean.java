@@ -158,6 +158,8 @@ public class AppBean implements Serializable {
         }
     }
 
+    public String getDgFonctionsStandardDefaut() { return cd.mura.hrx.entity.config.App.DG_FONCTIONS_STANDARD_DEFAUT; }
+
     /** Enregistre (création ou mise à jour selon l'existence de la ligne). */
     public void enregistrer() {
         if (app1 != null && app1.getId() > 0) update(); else save();

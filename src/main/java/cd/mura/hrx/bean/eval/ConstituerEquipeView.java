@@ -54,6 +54,14 @@ public class ConstituerEquipeView implements Serializable {
     private Integer n1CibleId;
     private List<Users> responsablesPossibles = new ArrayList<>();
 
+    /** Membre de mon équipe en cours de modification directe. */
+    private Users membre;
+    private String membreFonction;
+    private String membreSexe;
+    private Date membrePriseFonction;
+    private Integer membreN1Id;
+    private List<Users> membrePlacements = new ArrayList<>();
+
     /** Demande ouverte dans le dialogue de réponse. */
     private DemandeEquipe demande;
     private String motifRefus;
@@ -151,6 +159,48 @@ public class ConstituerEquipeView implements Serializable {
             charger();
         } catch (cd.mura.hrx.service.EquipeException e) {
             Dialogue.erreur("Demande impossible", e.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------ modification d'un membre
+
+    public void ouvrirMembre(Users u) {
+        membre = u == null ? null : userDAO.findAccountById(u.getId());
+        if (membre == null) return;
+        membreFonction = membre.getFonction();
+        membreSexe = membre.getSexe();
+        membrePriseFonction = membre.getDatePriseFonction();
+        membreN1Id = membre.getSuperieurHierarchique() == null ? moi.getId() : membre.getSuperieurHierarchique().getId();
+        Set<Integer> exclus = new HashSet<>();
+        for (Users x : equipeService.perimetre(membre.getId())) exclus.add(x.getId());
+        membrePlacements = new ArrayList<>();
+        for (Users r : equipeService.perimetre(moi.getId())) if (!exclus.contains(r.getId())) membrePlacements.add(r);
+    }
+
+    public void enregistrerMembre() {
+        if (membre == null) return;
+        try {
+            List<String> chg = equipeService.modifierMembre(moi, membre.getId(), membreFonction, membreSexe, membrePriseFonction, membreN1Id);
+            PrimeFaces.current().ajax().addCallbackParam("ok", true);
+            if (chg.isEmpty()) Dialogue.succes("Aucun changement", "Les informations de " + membre.getNomComplet() + " sont inchangées.");
+            else Dialogue.succes("Modifications enregistrées", membre.getNomComplet() + " : " + String.join(" ; ", chg) + ". Les personnes concernées sont prévenues par e-mail.");
+            membre = null;
+            charger();
+        } catch (cd.mura.hrx.service.EquipeException e) {
+            Dialogue.erreur("Modification impossible", e.getMessage());
+        }
+    }
+
+    public void retirerMembre() {
+        if (membre == null) return;
+        try {
+            equipeService.retirerMembre(moi, membre.getId());
+            PrimeFaces.current().ajax().addCallbackParam("ok", true);
+            Dialogue.succes("Retiré(e) de votre équipe", membre.getNomComplet() + " n'a plus de N+1 dans HRX et en est prévenu(e) : il (elle) pourra indiquer son nouveau N+1. Son équipe le (la) suit.");
+            membre = null;
+            charger();
+        } catch (cd.mura.hrx.service.EquipeException e) {
+            Dialogue.erreur("Retrait impossible", e.getMessage());
         }
     }
 

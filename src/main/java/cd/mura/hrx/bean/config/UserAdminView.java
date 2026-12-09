@@ -42,6 +42,8 @@ public class UserAdminView implements Serializable {
     @EJB private ProfilDAO profilDAO;
     @EJB private DirectionDAO directionDAO;
     @EJB private LdapAccountStatusService ldapAccountStatusService;
+    @EJB private cd.mura.hrx.dao.eval.ModeleFicheDAO modeleFicheDAO;
+    @EJB private cd.mura.hrx.service.EvaluationService evaluationService;
 
     private List<Users> users = new ArrayList<>();
     private List<Profil> profils = new ArrayList<>();
@@ -161,6 +163,10 @@ public class UserAdminView implements Serializable {
         edit.setDirection(editDirectionId == null ? null : directionDAO.find(editDirectionId));
         edit.setSuperieurHierarchique(editSuperieurId == null ? null : userDAO.getReferenceById(editSuperieurId));
         edit.setEvaluable(editEvaluable ? 1 : 0);
+        if (!edit.etape(Users.ETAPE_N1) && !edit.etape(Users.ETAPE_DIRECTEUR)) {
+            error("Circuit d'évaluation incomplet", "Cochez au moins le N+1 ou le directeur : quelqu'un doit évaluer ce collaborateur."); return;
+        }
+        if (!Users.FICHE_STANDARD.equals(edit.getFicheEvaluation()) && !Users.FICHE_DG.equals(edit.getFicheEvaluation())) edit.setFicheEvaluation(null);
         if (!Users.CDI.equals(edit.getTypeContrat()) && !Users.CDD.equals(edit.getTypeContrat())) edit.setTypeContrat(null);
         if (edit.isCdd()) {
             if (edit.getDateFinContrat() == null) { error("Échéance du CDD requise", "Indiquez la date de fin du CDD : elle déclenche l'évaluation de fin de contrat."); return; }
@@ -191,7 +197,10 @@ public class UserAdminView implements Serializable {
         }
         if (ok) {
             auditService.log(creation ? "CREATE" : "UPDATE", "Administration", "Users", edit.getId(),
-                    (creation ? "Création" : "Modification") + " du compte", edit.getLogin() + " - profil " + edit.getProfil().getNom(), true);
+                    (creation ? "Création" : "Modification") + " du compte", edit.getLogin() + " - profil " + edit.getProfil().getNom()
+                            + " - circuit : " + edit.getCircuitLabel() + (edit.isMembreDg() ? " - membre de la DG" : "")
+                            + (edit.getFicheEvaluation() == null ? "" : " - fiche imposée : " + edit.getFicheEvaluation()), true);
+            if (!creation) try { evaluationService.appliquerCircuit(edit.getId()); } catch (Exception ex) { /* sans effet sur l'enregistrement du compte */ }
             if (creation) {
                 cd.mura.hrx.utils.Dialogue.succes("Compte créé", edit.getPrenom() + " " + edit.getNom() + " - mot de passe initial : " + mdpInitial + " (à changer à la première connexion ; sans effet pour un compte réseau).");
             } else {
@@ -202,6 +211,11 @@ public class UserAdminView implements Serializable {
         } else {
             error("Enregistrement impossible", "Vérifiez les informations saisies.");
         }
+    }
+
+    /** Fiche d'évaluation qui s'appliquera à ce collaborateur, et pourquoi (selon l'état enregistré). */
+    public String getExplicationFiche() {
+        try { return edit == null || edit.getId() == 0 ? null : modeleFicheDAO.explicationFiche(edit); } catch (Exception e) { return null; }
     }
 
     public void basculerStatut(Users u) {

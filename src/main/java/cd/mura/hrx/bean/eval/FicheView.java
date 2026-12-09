@@ -101,7 +101,8 @@ public class FicheView implements Serializable {
         Users sal = userDAO.findAccountById(s.getId());
         Direction dir = sal == null || sal.getDirection() == null ? null : directionDAO.find(sal.getDirection().getId());
         directionSalarie = dir == null || dir.getId() == 0 ? null : dir.getNom();
-        directeurAttendu = dir == null || dir.getDirigePar() <= 0 ? null : userDAO.findAccountById(dir.getDirigePar());
+        int dirAttendu = service.directeurAttendu(e);   // tient compte du circuit propre au collaborateur
+        directeurAttendu = dirAttendu <= 0 ? null : userDAO.findAccountById(dirAttendu);
         directeur = directeurAttendu != null && directeurAttendu.getId() == me.getId();
         n2Attendu = chefN1;
         java.util.logging.Logger.getLogger(FicheView.class.getName()).info("HRX fiche " + e.getId() + " - rôles de " + me.getLogin() + " : moi=" + (s.getId() == me.getId())
@@ -148,6 +149,19 @@ public class FicheView implements Serializable {
 
     public boolean isStatut(String s) { return e != null && s.equals(e.getStatut()); }
     /** Le salarié renseigne son auto-évaluation tant qu'elle n'est pas soumise (ou après retour). */
+    private boolean etapeSalarie(String etape) { return e == null || userDAO.findAccountById(e.getSalarie().getId()).etape(etape); }
+    public String getLibelleTransmission() {
+        return directeurAttendu != null ? "Transmettre au directeur" : etapeSalarie(Users.ETAPE_DCHT) ? "Transmettre à la DCHT" : "Finaliser l'évaluation";
+    }
+    public String getMessageTransmission() {
+        if (directeurAttendu != null) return "La note /20 sera calculée et la fiche transmise au N+2 (visa), au directeur (avis)" + (etapeSalarie(Users.ETAPE_DCHT) ? " puis à la DCHT (validation)" : ", dont l'avis la rendra définitive") + ". Vous pourrez la rouvrir tant qu'elle n'est pas validée.";
+        if (etapeSalarie(Users.ETAPE_DCHT)) return "La note /20 sera calculée et la fiche transmise directement à la DCHT pour validation (le circuit de ce collaborateur ne passe pas par le directeur). Vous pourrez la rouvrir tant qu'elle n'est pas validée.";
+        return "La note /20 sera calculée et la fiche deviendra définitive : le circuit de ce collaborateur s'arrête à votre évaluation.";
+    }
+    /** Le circuit du collaborateur comporte une auto-évaluation (sinon pas de retour vers lui). */
+    public boolean isAvecAutoEvaluation() { return e != null && userDAO.findAccountById(e.getSalarie().getId()).etape(Users.ETAPE_AUTO); }
+    public String getCircuitLabel() { return e == null ? "" : userDAO.findAccountById(e.getSalarie().getId()).getCircuitLabel(); }
+    public boolean isCircuitComplet() { return e == null || userDAO.findAccountById(e.getSalarie().getId()).isCircuitComplet(); }
     public boolean isSaisieSalarie() { return moi && (isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE)); }
     /** Le salarié peut commenter (« commentaires et propositions du salarié ») jusqu'à validation. */
     public boolean isCommentaireSalarie() { return moi && !isStatut(Evaluation.VALIDEE); }
@@ -255,11 +269,18 @@ public class FicheView implements Serializable {
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation du N+1 transmise", e.getSalarie().getNomComplet() + " - note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")");
         try {
             Users chefN1 = e.getEvaluateur() == null ? null : userDAO.findAccountById(e.getEvaluateur().getId()).getSuperieurHierarchique();
-            Users dir = e.getSalarie().getDirection() == null || e.getSalarie().getDirection().getDirigePar() <= 0 ? null : userDAO.findAccountById(e.getSalarie().getDirection().getDirigePar());
+            int dirId = service.directeurAttendu(e);
+            Users dir = dirId <= 0 ? null : userDAO.findAccountById(dirId);
             if (dir != null && chefN1 != null && dir.getId() == chefN1.getId()) chefN1 = null;
             notifications.evaluationTransmise(e, chefN1, dir);
         } catch (Exception ex) { /* notification best-effort */ }
-        cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". Le collaborateur, le N+2, le directeur et la DCHT sont notifiés par e-mail.");
+        if (e.isFinalisee()) {
+            try { notifications.ficheValidee(e); } catch (Exception ex) { }
+            cd.mura.hrx.utils.Dialogue.succes("Évaluation finalisée", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". Le circuit de ce collaborateur s'arrête ici : la fiche est définitive.");
+            return;
+        }
+        cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". "
+                + (directeurAttendu == null ? "Le collaborateur et la DCHT sont notifiés par e-mail." : "Le collaborateur, le N+2, le directeur et la DCHT sont notifiés par e-mail."));
     }
 
     public void retournerAuSalarie() {
@@ -293,7 +314,8 @@ public class FicheView implements Serializable {
         if (!corrections.isEmpty())
             auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation révisée par le directeur (" + corrections.size() + " correction" + (corrections.size() > 1 ? "s" : "") + ")",
                     e.getSalarie().getNomComplet() + " - nouvelle note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")\n" + String.join("\n", corrections));
-        cd.mura.hrx.utils.Dialogue.succes("Avis enregistré", corrections.isEmpty() ? "" : corrections.size() + " correction(s) apportée(s) à l'évaluation du N+1 ; note recalculée : " + e.getNoteGlobale() + "/20.");
+        if (e.isFinalisee()) try { notifications.ficheValidee(e); } catch (Exception ex) { }
+        cd.mura.hrx.utils.Dialogue.succes(e.isFinalisee() ? "Avis enregistré, fiche finalisée" : "Avis enregistré", corrections.isEmpty() ? "" : corrections.size() + " correction(s) apportée(s) à l'évaluation du N+1 ; note recalculée : " + e.getNoteGlobale() + "/20.");
     }
 
     /** Brouillon du directeur : enregistre ses corrections sans rendre l'avis. */

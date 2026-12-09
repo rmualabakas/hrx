@@ -96,6 +96,8 @@
                                 <ui:repeat value="#{constituerEquipeView.directs}" var="u">
                                     <div class="hx-ce__branch">
                                         <div class="hx-ce__node hx-ce__node--sm">
+                                            <p:commandLink styleClass="hx-ce__edit" title="Modifier #{u.nomComplet}" process="@this" actionListener="#{constituerEquipeView.ouvrirMembre(u)}"
+                                                           update=":dlgMembre" oncomplete="PF('dlgMembre').show()"><i class="pi pi-pencil"></i></p:commandLink>
                                             <span class="hx-avatar hx-avatar--sm #{empty photo.url(u) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(u)}"><img src="#{photo.url(u)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(u)}">#{constituerEquipeView.initiales(u)}</ui:fragment></span>
                                             <strong>#{u.nomComplet}</strong>
                                             <small>#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small>
@@ -106,6 +108,8 @@
                                                     <li class="hx-ce__subitem">
                                                         <span class="hx-avatar hx-avatar--xs #{empty photo.url(s) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(s)}"><img src="#{photo.url(s)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(s)}">#{constituerEquipeView.initiales(s)}</ui:fragment></span>
                                                         <span><strong>#{s.nomComplet}</strong><small>#{empty s.fonction ? 'Fonction non renseignée' : s.fonction}</small></span>
+                                                        <p:commandLink styleClass="hx-ce__edit hx-ce__edit--xs" title="Modifier #{s.nomComplet}" process="@this" actionListener="#{constituerEquipeView.ouvrirMembre(s)}"
+                                                                       update=":dlgMembre" oncomplete="PF('dlgMembre').show()"><i class="pi pi-pencil"></i></p:commandLink>
                                                     </li>
                                                 </ui:repeat>
                                                 <ui:fragment rendered="#{constituerEquipeView.sousEquipeMasques(u) gt 0}">
@@ -239,6 +243,52 @@
         </p:dialog>
 
         <!-- Réponse à une demande -->
+        <p:dialog id="dlgMembre" widgetVar="dlgMembre" header="Modifier #{constituerEquipeView.membre.nomComplet}"
+                  modal="true" responsive="true" width="540" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade">
+            <h:form id="frmMembre">
+                <ui:fragment rendered="#{not empty constituerEquipeView.membre}">
+                <p class="hx-field__help" style="margin:0 0 12px"><i class="pi pi-info-circle"></i>
+                    Les changements s'appliquent tout de suite. #{constituerEquipeView.membre.prenom} et, si son N+1 change, l'ancien et le nouveau N+1 sont prévenus par e-mail.</p>
+                <div class="hx-form-col">
+                    <div class="hx-field">
+                        <p:outputLabel for="cmFonction" value="Intitulé de sa fonction"/>
+                        <p:inputText id="cmFonction" value="#{constituerEquipeView.membreFonction}" maxlength="150"/>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cmSexe" value="Sexe"/>
+                        <p:selectOneButton id="cmSexe" value="#{constituerEquipeView.membreSexe}" unselectable="true">
+                            <f:selectItem itemLabel="Homme" itemValue="M"/>
+                            <f:selectItem itemLabel="Femme" itemValue="F"/>
+                        </p:selectOneButton>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cmPrise" value="Date de prise de fonction"/>
+                        <p:datePicker id="cmPrise" value="#{constituerEquipeView.membrePriseFonction}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date"
+                                      yearNavigator="true" yearRange="1980:2035" placeholder="jj/mm/aaaa"/>
+                        <small class="hx-field__help">Date d'entrée dans son poste actuel (après une mutation ou une promotion). Date d'embauche : #{empty constituerEquipeView.membre.dateEmbauche ? 'non renseignée' : ''}<h:outputText value="#{constituerEquipeView.membre.dateEmbauche}" rendered="#{not empty constituerEquipeView.membre.dateEmbauche}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText>.</small>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cmN1" value="Son N+1"/>
+                        <p:selectOneMenu id="cmN1" value="#{constituerEquipeView.membreN1Id}" filter="true" filterMatchMode="contains">
+                            <f:selectItems value="#{constituerEquipeView.membrePlacements}" var="r" itemValue="#{r.id}"
+                                           itemLabel="#{r.id eq constituerEquipeView.moi.id ? 'Moi-même (N+1 direct)' : r.nomComplet.concat(empty r.fonction ? '' : ' · '.concat(r.fonction))}"/>
+                        </p:selectOneMenu>
+                        <small class="hx-field__help"><i class="pi pi-info-circle"></i> Vous-même ou un membre de votre équipe (hors #{constituerEquipeView.membre.prenom} et ses propres collaborateurs). Ses fiches encore ouvertes suivent son nouveau N+1.</small>
+                    </div>
+                </div>
+                <div class="hx-dialog__foot">
+                    <p:commandButton value="Retirer de mon équipe" icon="pi pi-user-minus" styleClass="hx-btn-secondary hx-ce__retirer" process="@this" update=":ceZone :globalGrowl"
+                                     actionListener="#{constituerEquipeView.retirerMembre}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgMembre').hide()" style="margin-right:auto">
+                        <p:confirm header="Retirer de mon équipe" message="#{constituerEquipeView.membre.nomComplet} n'aura plus de N+1 dans HRX (son équipe le suit). Il (elle) en sera prévenu(e) et pourra indiquer son nouveau N+1. Continuer ?" icon="pi pi-exclamation-triangle"/>
+                    </p:commandButton>
+                    <p:commandButton value="Annuler" styleClass="hx-btn-secondary" type="button" onclick="PF('dlgMembre').hide()"/>
+                    <p:commandButton value="Enregistrer" icon="pi pi-check" process="@form" update=":ceZone :globalGrowl"
+                                     actionListener="#{constituerEquipeView.enregistrerMembre}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgMembre').hide()"/>
+                </div>
+                </ui:fragment>
+            </h:form>
+        </p:dialog>
+
         <p:dialog id="dlgReponse" widgetVar="dlgReponse" header="Demande de rattachement" modal="true" responsive="true" width="580" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade">
             <h:form id="frmReponse">
                 <ui:fragment rendered="#{not empty constituerEquipeView.demande}">

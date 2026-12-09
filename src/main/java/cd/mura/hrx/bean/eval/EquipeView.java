@@ -117,9 +117,7 @@ public class EquipeView implements Serializable {
         for (Users u : membres) {
             Evaluation f = fiches.get(u.getId());
             if (f == null || !Evaluation.EVALUEE.equals(f.getStatut()) || isDirect(u)) continue;
-            Users sal = userDAO.findAccountById(u.getId());
-            cd.mura.hrx.entity.config.Direction d = sal == null || sal.getDirection() == null ? null : directionDAO.find(sal.getDirection().getId());
-            int dir = d == null ? 0 : d.getDirigePar();
+            int dir = evaluationService.directeurAttendu(f);   // selon le circuit propre au collaborateur
             if (dir == moi.getId()) { if (f.getDateAvisDirecteur() == null) actionsHierarchiques.put(u.getId(), "Donner mon avis"); }
             else if (niveau(u) == 2 && f.getDateVisaN2() == null) actionsHierarchiques.put(u.getId(), "Apposer mon visa");
         }

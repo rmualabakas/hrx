@@ -298,6 +298,25 @@ public class NotificationService {
                             fiche("Rattachement", lien), "Voir mon équipe", lienEquipe(), "Information"));
     }
 
+    /** Le responsable a modifié directement le profil ou le rattachement d'un membre de son équipe. */
+    public void membreEquipeModifie(Users collab, Users auteur, List<String> changements, Users nouveauN1, Users ancienN1) {
+        String liste = "<ul style='margin:0 0 14px;padding-left:20px;font-size:14px'>" + changements.stream().map(c -> "<li>" + esc(c) + "</li>").reduce("", String::concat) + "</ul>";
+        envoyer(collab, "Votre fiche a été mise à jour par " + auteur.getNomComplet(),
+                gabarit("Mise à jour de votre rattachement", "Bonjour " + prenom(collab) + ", <b>" + nom(auteur) + "</b> a mis à jour les informations suivantes vous concernant. "
+                                + "Si c'est une erreur, contactez-le ou la DCHT.", liste, "Voir mon équipe", lienEquipe(), "Information"));
+        boolean n1Change = (nouveauN1 == null ? 0 : nouveauN1.getId()) != (ancienN1 == null ? 0 : ancienN1.getId());
+        if (n1Change && nouveauN1 != null && nouveauN1.getId() != auteur.getId())
+            envoyer(nouveauN1, collab.getNomComplet() + " rejoint votre équipe",
+                    gabarit("Un collaborateur rejoint votre équipe", "Bonjour " + prenom(nouveauN1) + ", <b>" + nom(auteur) + "</b> a placé <b>" + nom(collab)
+                                    + "</b> sous votre responsabilité : vous êtes son N+1. Vous fixerez ses objectifs et l'évaluerez.",
+                            fiche("Poste", poste(collab)), "Voir mon équipe", lienEquipe(), "Nouveau collaborateur"));
+        if (n1Change && ancienN1 != null && ancienN1.getId() != auteur.getId())
+            envoyer(ancienN1, collab.getNomComplet() + " a changé de N+1",
+                    gabarit("Un collaborateur quitte votre équipe", "Bonjour " + prenom(ancienN1) + ", <b>" + nom(auteur) + "</b> a "
+                                    + (nouveauN1 == null ? "retiré <b>" + nom(collab) + "</b> de l'équipe." : "rattaché <b>" + nom(collab) + "</b> à <b>" + nom(nouveauN1) + "</b>. Ses fiches encore ouvertes suivent son nouveau N+1."),
+                            fiche("Collaborateur", nom(collab)), "Voir mon équipe", lienEquipe(), "Information"));
+    }
+
     /** Le collaborateur a signé une fiche qu'il a complétée ou modifiée : le N+1 passe en revue, valide et signe. */
     public void ficheObjectifsSoumise(FicheObjectifs f, long nbModifs) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();

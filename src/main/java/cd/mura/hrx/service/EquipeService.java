@@ -169,6 +169,91 @@ public class EquipeService {
         return d;
     }
 
+    // ------------------------------------------------------------------ modification directe
+
+    /**
+     * Le responsable modifie directement un membre de son équipe (direct ou indirect) : fonction, sexe et N+1 au sein de son équipe.
+     * Pas de demande d'acceptation : c'est une réorganisation sous sa propre responsabilité. Le collaborateur et les N+1 concernés sont prévenus.
+     * @param n1Id nouveau N+1 (moi ou un membre de mon équipe) ; null = moi
+     * @return résumé des changements (vide si rien n'a changé)
+     */
+    public List<String> modifierMembre(Users acteurSession, int collabId, String fonction, String sexe, Date priseFonction, Integer n1Id) {
+        Users acteur = em.find(Users.class, acteurSession.getId());
+        Users collab = em.find(Users.class, collabId);
+        if (acteur == null || collab == null || collab.getStatut() != 1) throw new EquipeException("Ce collaborateur est introuvable ou son compte est désactivé.");
+        Set<Integer> equipe = organisation.descendants(acteur.getId());
+        if (!equipe.contains(collab.getId())) throw new EquipeException(collab.getNomComplet() + " ne fait pas partie de votre équipe.");
+        int cibleId = n1Id == null ? acteur.getId() : n1Id;
+        Users cible = em.find(Users.class, cibleId);
+        if (cible == null || cible.getStatut() != 1 || (cibleId != acteur.getId() && !equipe.contains(cibleId)))
+            throw new EquipeException("Le nouveau N+1 doit être vous-même ou un membre de votre équipe.");
+        if (cibleId == collab.getId() || organisation.descendants(collab.getId()).contains(cibleId))
+            throw new EquipeException(cible.getNomComplet() + " fait partie de l'équipe de " + collab.getNomComplet() + " : ce rattachement créerait une boucle.");
+
+        Users ancienN1 = collab.getSuperieurHierarchique();
+        boolean n1Change = ancienN1 == null || ancienN1.getId() != cibleId;
+        if (n1Change && !em.createQuery("select d from DemandeEquipe d where d.statut = :s and d.collaborateur.id = :c", DemandeEquipe.class)
+                .setParameter("s", DemandeEquipe.EN_ATTENTE).setParameter("c", collab.getId()).getResultList().isEmpty())
+            throw new EquipeException(collab.getNomComplet() + " a une demande de rattachement en attente. Elle doit d'abord être acceptée, refusée ou annulée.");
+
+        List<String> chg = new ArrayList<>();
+        String f = fonction == null ? "" : fonction.trim();
+        if (f.length() > 150) f = f.substring(0, 150);
+        String fAvant = collab.getFonction() == null ? "" : collab.getFonction().trim();
+        if (!f.equals(fAvant)) { chg.add("Fonction : " + (fAvant.isEmpty() ? "—" : fAvant) + " → " + (f.isEmpty() ? "—" : f)); collab.setFonction(f.isEmpty() ? null : f); }
+        if ((Users.MASCULIN.equals(sexe) || Users.FEMININ.equals(sexe)) && !sexe.equals(collab.getSexe())) {
+            chg.add("Sexe : " + (Users.FEMININ.equals(sexe) ? "Femme" : "Homme")); collab.setSexe(sexe);
+        }
+        java.text.SimpleDateFormat jj = new java.text.SimpleDateFormat("dd/MM/yyyy");
+        String pfAvant = collab.getDatePriseFonction() == null ? "" : jj.format(collab.getDatePriseFonction());
+        String pfApres = priseFonction == null ? "" : jj.format(priseFonction);
+        if (!pfAvant.equals(pfApres)) {
+            if (priseFonction != null && priseFonction.after(new Date(System.currentTimeMillis() + 366L * 86400000L)))
+                throw new EquipeException("La date de prise de fonction ne peut pas être fixée à plus d'un an.");
+            chg.add("Date de prise de fonction : " + (pfAvant.isEmpty() ? "—" : pfAvant) + " → " + (pfApres.isEmpty() ? "—" : pfApres));
+            collab.setDatePriseFonction(priseFonction);
+        }
+        if (!chg.isEmpty()) collab.setDateMaj(new Date());
+        Users ancien = ancienN1 == null ? null : em.find(Users.class, ancienN1.getId());
+        if (n1Change) {
+            appliquerN1(collab, cibleId);
+            chg.add("N+1 : " + (ancien == null ? "aucun" : ancien.getNomComplet()) + " → " + cible.getNomComplet());
+        }
+        if (chg.isEmpty()) return chg;
+        em.flush();
+        audit.updated("Équipe", "Users", collab.getId(), "Membre de l'équipe modifié par " + acteur.getNomComplet(), collab.getNomComplet() + "\n" + String.join("\n", chg));
+        try { notifications.membreEquipeModifie(collab, acteur, chg, n1Change ? cible : ancien, ancien); } catch (Exception e) { LOG.log(Level.WARNING, "Notification de modification d'équipe non envoyée", e); }
+        if (n1Change) integrerSiEligible(collab.getId());
+        return chg;
+    }
+
+    /** Le responsable retire un membre de son équipe : le collaborateur n'a plus de N+1 (il pourra en indiquer un). Son équipe le suit. */
+    public void retirerMembre(Users acteurSession, int collabId) {
+        Users acteur = em.find(Users.class, acteurSession.getId());
+        Users collab = em.find(Users.class, collabId);
+        if (acteur == null || collab == null) throw new EquipeException("Ce collaborateur est introuvable.");
+        if (!organisation.descendants(acteur.getId()).contains(collab.getId())) throw new EquipeException(collab.getNomComplet() + " ne fait pas partie de votre équipe.");
+        Users ancien = collab.getSuperieurHierarchique() == null ? null : em.find(Users.class, collab.getSuperieurHierarchique().getId());
+        appliquerN1(collab, null);
+        em.flush();
+        audit.updated("Équipe", "Users", collab.getId(), "Retiré(e) de l'équipe par " + acteur.getNomComplet(), collab.getNomComplet() + " : N+1 " + (ancien == null ? "aucun" : ancien.getNomComplet()) + " → aucun");
+        try { notifications.membreEquipeModifie(collab, acteur, List.of("Vous n'avez plus de N+1 dans HRX (précédemment : " + (ancien == null ? "aucun" : ancien.getNomComplet()) + "). Indiquez votre N+1 depuis « Mon équipe et mon N+1 »."), null, ancien); }
+        catch (Exception e) { LOG.log(Level.WARNING, "Notification de retrait d'équipe non envoyée", e); }
+    }
+
+    private void appliquerN1(Users collab, Integer n1Id) {
+        Direction dir = collab.getDirection();
+        boolean directeur = dir != null && dir.getDirigePar() == collab.getId();
+        try {
+            organisation.appliquer(collab.getId(), n1Id, dir == null ? null : dir.getId(), directeur, true);
+        } catch (jakarta.ejb.EJBException ex) {
+            Throwable c = ex;
+            while (c.getCause() != null && c != c.getCause()) c = c.getCause();
+            if (c instanceof IllegalArgumentException || c instanceof IllegalStateException) throw new EquipeException(c.getMessage());
+            throw ex;
+        }
+    }
+
     /** Accepte la demande : le N+1 est appliqué, les fiches ouvertes suivent, puis intégration automatique à la campagne si éligible. */
     public Acceptation accepter(int demandeId, Users acteur) {
         DemandeEquipe d = em.find(DemandeEquipe.class, demandeId);

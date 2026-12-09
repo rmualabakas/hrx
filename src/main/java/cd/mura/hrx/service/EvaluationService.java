@@ -44,6 +44,13 @@ public class EvaluationService {
         e.setCampagne(em.getReference(Campagne.class, campagne.getId()));
         e.setSalarie(em.getReference(Users.class, salarie.getId()));
         if (evaluateur != null) e.setEvaluateur(em.getReference(Users.class, evaluateur.getId()));
+        // circuit propre au collaborateur : sans auto-évaluation, la fiche part directement chez l'évaluateur ;
+        // sans étape N+1, c'est le directeur de sa direction qui évalue (le N+1 initie la fiche pour lui).
+        if (!s.etape(Users.ETAPE_AUTO)) e.setStatut(Evaluation.SOUMISE);
+        if (!s.etape(Users.ETAPE_N1) && s.getDirection() != null) {
+            int dir = s.getDirection().getDirigePar();
+            if (dir > 0 && dir != s.getId()) e.setEvaluateur(em.getReference(Users.class, dir));
+        }
         if (modele != null) e.setModele(em.getReference(ModeleFiche.class, modele.getId()));
         if (ficheObjectifs != null) e.setFicheObjectifs(em.getReference(FicheObjectifs.class, ficheObjectifs.getId()));
         e.setDateMaj(new Date());
@@ -118,6 +125,7 @@ public class EvaluationService {
         if (e.getNiveauAtteinte() == null && e.getScoreObjectifs() != null) e.setNiveauAtteinte(Evaluation.niveauAtteintePour(e.getScoreObjectifs()));
         e.setStatut(Evaluation.EVALUEE); e.setDateEvaluation(new Date()); e.setDateTransmissionDirecteur(new Date());
         if (e.getDateEntretien() == null) e.setDateEntretien(java.time.LocalDate.now());   // date d'évaluation par défaut : jour de la transmission
+        if (directeurAttendu(e) <= 0) finaliserSansDcht(e);
         return mergeEvaluation(e);
     }
 
@@ -157,17 +165,18 @@ public class EvaluationService {
     public Evaluation avisDirecteur(Evaluation e, Users directeur, String avis) {
         requireState(e, Evaluation.EVALUEE);
         if (e.getDateAvisDirecteur() != null) throw new IllegalStateException("L'avis du directeur est déjà enregistré");
-        int dir = directeurDe(e);
+        int dir = directeurAttendu(e);
         if (dir > 0 && (directeur == null || directeur.getId() != dir))
             throw new SecurityException("Seul le directeur de la direction du collaborateur peut donner cet avis");
         e.setDirecteur(em.getReference(Users.class, directeur.getId())); e.setAvisDirecteur(avis); e.setDateAvisDirecteur(new Date());
+        finaliserSansDcht(e);
         return mergeEvaluation(e);
     }
 
     public Evaluation valider(Evaluation e, String commentaireDcht) {
         requireState(e, Evaluation.EVALUEE);
         Evaluation enBase = em.find(Evaluation.class, e.getId());
-        if (directeurDe(e) > 0 && (enBase == null || enBase.getDateAvisDirecteur() == null))
+        if (directeurAttendu(e) > 0 && (enBase == null || enBase.getDateAvisDirecteur() == null))
             throw new IllegalStateException("La fiche ne peut être validée qu'après l'avis du directeur");
         e.setStatut(Evaluation.VALIDEE); e.setDateValidation(new Date()); e.setCommentaireDcht(commentaireDcht);
         return mergeEvaluation(e);
@@ -227,14 +236,34 @@ public class EvaluationService {
 
     /** Un directeur est attendu et n'a pas encore donné son avis : la DCHT ne peut pas valider. */
     public boolean avisDirecteurEnAttente(Evaluation e) {
-        if (e == null || directeurDe(e) <= 0) return false;
+        if (e == null || directeurAttendu(e) <= 0) return false;
         Evaluation x = em.find(Evaluation.class, e.getId());
         return x == null || x.getDateAvisDirecteur() == null;
     }
 
-    /** Id du directeur de la direction du salarié (relu en base), 0 si aucun. */
-    private int directeurDe(Evaluation e) {
+    /**
+     * Id du directeur dont l'avis est attendu (relu en base), 0 si aucun : pas de directeur, étape « Directeur » décochée dans le circuit
+     * du collaborateur, ou directeur qui a lui-même évalué (étape « N+1 » décochée).
+     */
+    public int directeurAttendu(Evaluation e) {
         Users s = e == null || e.getSalarie() == null ? null : em.find(Users.class, e.getSalarie().getId());
-        return s == null || s.getDirection() == null ? 0 : s.getDirection().getDirigePar();
+        if (s == null || s.getDirection() == null || !s.etape(Users.ETAPE_DIRECTEUR)) return 0;
+        int d = s.getDirection().getDirigePar();
+        if (d > 0 && !s.etape(Users.ETAPE_N1) && e.getEvaluateur() != null && e.getEvaluateur().getId() == d) return 0;
+        return d;
+    }
+
+    /** Sans étape DCHT dans le circuit du collaborateur, la dernière étape rend la fiche définitive. */
+    private void finaliserSansDcht(Evaluation e) {
+        Users s = em.find(Users.class, e.getSalarie().getId());
+        if (s != null && !s.etape(Users.ETAPE_DCHT)) { e.setStatut(Evaluation.VALIDEE); e.setDateValidation(new Date()); }
+    }
+
+    /** Le circuit d'un collaborateur a changé : sans auto-évaluation, ses fiches encore à l'étape « auto-évaluation » passent à l'évaluateur. */
+    public int appliquerCircuit(int salarieId) {
+        Users s = em.find(Users.class, salarieId);
+        if (s == null || s.etape(Users.ETAPE_AUTO)) return 0;
+        return em.createQuery("update Evaluation e set e.statut = :soumise where e.salarie.id = :id and e.statut in :st")
+                .setParameter("soumise", Evaluation.SOUMISE).setParameter("id", salarieId).setParameter("st", List.of(Evaluation.INITIEE, Evaluation.RETOURNEE)).executeUpdate();
     }
 }

@@ -77,6 +77,8 @@ public class OrganigrammeView implements Serializable {
     private Integer editDirectionId;
     private boolean editDirecteur;
     private boolean editTransferer = true;
+    private String editFonction;
+    private java.util.Date editPriseFonction;
     private OrganisationService.Impact impact;
     private Set<Integer> exclus = new HashSet<>();
 
@@ -275,6 +277,8 @@ public class OrganigrammeView implements Serializable {
         editDirectionId = u.getDirection() == null ? null : u.getDirection().getId();
         editDirecteur = estDirecteur(u);
         editTransferer = true;
+        editFonction = u.getFonction();
+        editPriseFonction = u.getDatePriseFonction();
         exclus = new HashSet<>(organisation.descendants(id));
         exclus.add(id);
         impact = organisation.impact(id);
@@ -286,7 +290,12 @@ public class OrganigrammeView implements Serializable {
         Users u = parId.get(editId);
         try {
             OrganisationService.Resultat r = organisation.appliquer(editId, editN1Id, editDirectionId, editDirecteur, editTransferer);
-            if (!r.n1Change() && !r.directionChangee() && !r.directeurChange()) { info("Aucun changement", "L'organisation de " + u.getNomComplet() + " est inchangée."); }
+            List<String> poste = organisation.majPoste(editId, editFonction, editPriseFonction);
+            if (!poste.isEmpty()) {
+                auditService.updated("Organigramme", "Users", editId, "Poste mis à jour : " + u.getNomComplet(), String.join("\n", poste));
+                info("Poste mis à jour", String.join(" ; ", poste));
+            }
+            if (!r.n1Change() && !r.directionChangee() && !r.directeurChange()) { if (poste.isEmpty()) info("Aucun changement", "L'organisation de " + u.getNomComplet() + " est inchangée."); }
             else {
                 StringBuilder d = new StringBuilder(r.avant()).append(" → ").append(r.apres());
                 if (r.evaluationsTransferees() + r.fichesTransferees() > 0)

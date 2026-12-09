@@ -139,6 +139,10 @@ public class Users implements Serializable {
     @Column(name = "date_embauche", columnDefinition = "DATE")
     private Date dateEmbauche;
 
+    /** Date de prise de fonction dans le poste actuel (distincte de l'embauche en cas de mutation ou de promotion). */
+    @Column(name = "date_prise_fonction", columnDefinition = "DATE")
+    private Date datePriseFonction;
+
     // Contrat de travail (fiche MAF 070 : fin de période d'essai, fin de CDD)
 
     public static final String CDI = "CDI", CDD = "CDD";
@@ -182,6 +186,38 @@ public class Users implements Serializable {
     /** 1 = collaborateur évaluable dans les campagnes ; 0 = exclu (stagiaire, départ…). */
     @Column(name = "evaluable", length = 1)
     private int evaluable = 1;
+
+    // ------------------------------------------------------------------ circuit et fiche d'évaluation
+
+    public static final String ETAPE_AUTO = "AUTO", ETAPE_N1 = "N1", ETAPE_DIRECTEUR = "DIRECTEUR", ETAPE_DCHT = "DCHT";
+    public static final java.util.List<String> ETAPES = java.util.List.of(ETAPE_AUTO, ETAPE_N1, ETAPE_DIRECTEUR, ETAPE_DCHT);
+    public static final String FICHE_STANDARD = "STANDARD", FICHE_DG = "DG";
+
+    /** Étapes du circuit d'évaluation de ce collaborateur (AUTO, N1, DIRECTEUR, DCHT, séparées par des virgules) ; null = circuit complet. */
+    @Column(name = "circuit_evaluation", length = 40)
+    private String circuitEvaluation;
+
+    /** Membre de la Direction générale : ses collaborateurs directs sont évalués avec la fiche « Direction générale » de la campagne. */
+    @Column(name = "membre_dg", nullable = false)
+    private boolean membreDg;
+
+    /** Fiche d'évaluation imposée : null = automatique, STANDARD (même sous un membre de la DG) ou DG. */
+    @Column(name = "fiche_evaluation", length = 10)
+    private String ficheEvaluation;
+
+    public boolean etape(String e) {
+        return circuitEvaluation == null || circuitEvaluation.isBlank() || java.util.Arrays.asList(circuitEvaluation.split(",")).contains(e);
+    }
+    public java.util.List<String> getEtapesCircuit() { return ETAPES.stream().filter(this::etape).toList(); }
+    public void setEtapesCircuit(java.util.List<String> l) {
+        java.util.List<String> e = ETAPES.stream().filter(x -> l != null && l.contains(x)).toList();
+        circuitEvaluation = e.size() == ETAPES.size() ? null : String.join(",", e);
+    }
+    public boolean isCircuitComplet() { return getEtapesCircuit().size() == ETAPES.size(); }
+    public static String etapeLabel(String e) {
+        return switch (e) { case ETAPE_AUTO -> "Auto-évaluation"; case ETAPE_N1 -> "N+1"; case ETAPE_DIRECTEUR -> "Directeur"; case ETAPE_DCHT -> "DCHT"; default -> e; };
+    }
+    public String getCircuitLabel() { return String.join(" → ", getEtapesCircuit().stream().map(Users::etapeLabel).toList()); }
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "profil_id")

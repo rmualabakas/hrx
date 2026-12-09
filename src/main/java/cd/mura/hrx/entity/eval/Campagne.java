@@ -67,6 +67,11 @@ public class Campagne implements Serializable {
     @JoinColumn(name = "modele_encadrants_id")
     private ModeleFiche modeleEncadrants;
 
+    /** Fiche des collaborateurs rattachés directement à un membre de la Direction générale (hors exceptions) ; à défaut, les règles ci-dessus. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "modele_dg_id")
+    private ModeleFiche modeleDg;
+
     @Column(name = "cree_par") private int creePar;
     @Column(name = "date_creation") @Temporal(TemporalType.TIMESTAMP) private Date dateCreation = new Date();
     @Column(name = "date_maj") @Temporal(TemporalType.TIMESTAMP) private Date dateMaj;

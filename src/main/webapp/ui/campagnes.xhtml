@@ -104,6 +104,13 @@
                 </div>
             </h:panelGroup>
 
+            <section class="hx-card" style="margin-top: var(--hx-s5); padding: var(--hx-s4) var(--hx-s5);">
+                <h3 style="margin-top:0"><i class="pi pi-building"></i> Direction générale</h3>
+                <p class="hx-field__help" style="margin-top:0">Les collaborateurs directs des membres de la Direction générale (DG, DGA…) reçoivent la fiche « Rattachés à la Direction générale » de la campagne,
+                    sauf les fonctions en exception (Paramètres &gt; Évaluations) et les comptes dont la fiche est imposée.</p>
+                <ui:include src="/WEB-INF/includes/direction-generale.xhtml"/>
+            </section>
+
             <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="460">
                 <p:commandButton value="Annuler" type="button" styleClass="ui-confirmdialog-no hx-btn-secondary" icon="pi pi-times"/>
                 <p:commandButton value="Confirmer" type="button" styleClass="ui-confirmdialog-yes" icon="pi pi-check"/>
@@ -146,6 +153,13 @@
                             <div class="hx-field">
                                 <p:outputLabel for="cMod" styleClass="hx-fiches-cat__lbl"><i class="pi pi-users"></i> Autres collaborateurs</p:outputLabel>
                                 <p:selectOneMenu id="cMod" value="#{campagneAdminView.editModeleId}" styleClass="hx-select" converter="jakarta.faces.Integer"><f:selectItem itemLabel="Modèle global de la catégorie" itemValue="#{null}" noSelectionOption="true"/><f:selectItems value="#{campagneAdminView.modeles}" var="m" itemLabel="#{m.libelle}" itemValue="#{m.id}"/></p:selectOneMenu>
+                            </div>
+                        </div>
+                        <div class="hx-field__grid">
+                            <div class="hx-field">
+                                <p:outputLabel for="cModDg" styleClass="hx-fiches-cat__lbl"><i class="pi pi-building"></i> Rattachés à la Direction générale</p:outputLabel>
+                                <p:selectOneMenu id="cModDg" value="#{campagneAdminView.editModeleDgId}" styleClass="hx-select" converter="jakarta.faces.Integer"><f:selectItem itemLabel="Pas de fiche particulière" itemValue="#{null}" noSelectionOption="true"/><f:selectItems value="#{campagneAdminView.modeles}" var="m" itemLabel="#{m.libelle}" itemValue="#{m.id}"/></p:selectOneMenu>
+                                <small class="hx-field__help">Collaborateurs dont le N+1 direct est membre de la Direction générale (Paramètres &gt; Évaluations), sauf fonctions en exception (secrétaires…) ou fiche imposée sur leur compte. Cette fiche prime sur les deux autres.</small>
                             </div>
                         </div>
                     </fieldset>

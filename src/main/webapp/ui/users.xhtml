@@ -97,6 +97,8 @@
                     </p:column>
                     <p:column headerText="Statut" style="width: 150px;">
                         <span class="hx-badge #{u.statut eq 1 ? 'hx-badge--done' : 'hx-badge--draft'}">#{u.statut eq 1 ? 'Actif' : 'Inactif'}</span>
+                        <ui:fragment rendered="#{u.membreDg}"><span class="hx-badge hx-badge--info" title="Membre de la Direction générale">DG</span></ui:fragment>
+                        <ui:fragment rendered="#{not u.circuitComplet}"><span class="hx-badge hx-badge--pending" title="Circuit d'évaluation : #{u.circuitLabel}">circuit adapté</span></ui:fragment>
                         <ui:fragment rendered="#{u.evaluable ne 1}"><span class="hx-badge hx-badge--pending" title="Exclu des campagnes">non évaluable</span></ui:fragment>
                     </p:column>
                     <p:column headerText="" style="width: 150px; text-align: right;">
@@ -247,6 +249,39 @@
                         </div>
                     </h:panelGroup>
                     <p class="hx-field__help"><i class="pi pi-info-circle"></i> La fin de la période d'essai et l'échéance du CDD déclenchent l'évaluation individuelle (fiche MAF 070) auprès du N+1.</p>
+
+                    <h4 class="hx-form__section">Évaluation</h4>
+                    <div class="hx-field__grid hx-field__grid--3">
+                        <div class="hx-field">
+                            <p:outputLabel for="uPrise" value="Date de prise de fonction"/>
+                            <p:datePicker id="uPrise" value="#{userAdminView.edit.datePriseFonction}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2035" placeholder="poste actuel"/>
+                        </div>
+                        <div class="hx-field">
+                            <p:outputLabel for="uFiche" value="Fiche d'évaluation"/>
+                            <p:selectOneMenu id="uFiche" value="#{userAdminView.edit.ficheEvaluation}" styleClass="hx-select">
+                                <f:selectItem itemLabel="Automatique" itemValue="#{null}" noSelectionOption="true"/>
+                                <f:selectItem itemLabel="Toujours la fiche standard" itemValue="STANDARD"/>
+                                <f:selectItem itemLabel="Toujours la fiche Direction générale" itemValue="DG"/>
+                            </p:selectOneMenu>
+                        </div>
+                        <div class="hx-field hx-field--inline" style="align-self: end; padding-bottom: 8px;">
+                            <p:selectBooleanCheckbox id="uDg" value="#{userAdminView.edit.membreDg}"/>
+                            <p:outputLabel for="uDg" value="Membre de la Direction générale"/>
+                        </div>
+                    </div>
+                    <ui:fragment rendered="#{not empty userAdminView.explicationFiche}">
+                        <p class="hx-field__help"><i class="pi pi-info-circle"></i> #{userAdminView.explicationFiche}</p>
+                    </ui:fragment>
+                    <div class="hx-field">
+                        <p:outputLabel for="uCircuit" value="Circuit de son évaluation"/>
+                        <p:selectManyCheckbox id="uCircuit" value="#{userAdminView.edit.etapesCircuit}" layout="responsive" columns="4" styleClass="hx-check hx-circuit">
+                            <f:selectItem itemLabel="1. Auto-évaluation" itemValue="AUTO"/>
+                            <f:selectItem itemLabel="2. N+1" itemValue="N1"/>
+                            <f:selectItem itemLabel="3. Directeur" itemValue="DIRECTEUR"/>
+                            <f:selectItem itemLabel="4. DCHT" itemValue="DCHT"/>
+                        </p:selectManyCheckbox>
+                        <small class="hx-field__help">Sans N+1, c'est le directeur de sa direction qui l'évalue. Sans directeur, l'évaluation du N+1 va directement à la DCHT. Sans DCHT, la dernière étape rend la fiche définitive. Il faut au moins le N+1 ou le directeur.</small>
+                    </div>
 
                     <h4 class="hx-form__section">Accès</h4>
                     <div class="hx-field__grid">

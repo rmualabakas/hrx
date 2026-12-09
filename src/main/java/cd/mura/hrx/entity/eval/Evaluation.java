@@ -158,7 +158,7 @@ public class Evaluation implements Serializable {
     }
     public String getStatutLabel() {
         return switch (statut) {
-            case SOUMISE -> "Auto-évaluation soumise";
+            case SOUMISE -> dateSoumission == null ? "À évaluer (sans auto-évaluation)" : "Auto-évaluation soumise";
             case EVALUEE -> "Évaluée par le N+1";
             case RETOURNEE -> "Retournée pour correction";
             case VALIDEE -> "Validée";
