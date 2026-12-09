@@ -67,7 +67,7 @@
                                 <span class="hx-alertes__lvl">#{a.niveauLabel}#{a.nbRelances gt 0 ? ' · relance n°' += a.nbRelances : ''}</span>
                                 <div class="hx-alertes__txt">
                                     <strong>#{a.libelle}</strong>
-                                    <small>Échéance <h:outputText value="#{a.echeance}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText>#{a.joursRetard gt 0 ? ' · dépassée de ' += a.joursRetard += ' j' : ''}
+                                    <small><ui:fragment rendered="#{a.objectifs and a.joursRetard gt 0}">#{a.messageRetard}</ui:fragment><ui:fragment rendered="#{not (a.objectifs and a.joursRetard gt 0)}">Échéance <h:outputText value="#{a.echeance}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText>#{a.joursRetard gt 0 ? ' · dépassée de ' += a.joursRetard += ' j' : ''}</ui:fragment>
                                         <ui:fragment rendered="#{a.critique}"> · <b>une fiche de non-conformité sera établie à votre encontre</b></ui:fragment>
                                         <ui:fragment rendered="#{a.niveau eq 'URGENT'}"> · critique à la prochaine relance</ui:fragment></small>
                                 </div>

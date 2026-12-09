@@ -153,7 +153,7 @@ public class ObjectifsView implements Serializable {
         if (e == null) return "";
         String d = e.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRENCH));
         long j = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), e);
-        return j < 0 ? "échéance dépassée depuis le " + d : j == 0 ? "échéance aujourd'hui (" + d + ")" : j == 1 ? "échéance demain (" + d + ")" : "à faire avant le " + d;
+        return j < 0 ? "délai dépassé, à traiter dès que possible" : j == 0 ? "échéance aujourd'hui (" + d + ")" : j == 1 ? "échéance demain (" + d + ")" : "à faire avant le " + d;
     }
     /** Objectifs modifiés par le collaborateur, en attente de la revue du N+1. */
     public long getNbModifies() { return objectifs.stream().filter(o -> o.isPropose() && o.isModifie()).count(); }

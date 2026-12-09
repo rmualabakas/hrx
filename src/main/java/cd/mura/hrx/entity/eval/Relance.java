@@ -61,5 +61,11 @@ public class Relance implements Serializable {
     }
     public String getNiveauLabel() { return niveauLabel(niveau); }
     public boolean isCritique() { return CRITIQUE.equals(niveau); }
+    /** Relance liée aux objectifs : la date d'échéance peut venir d'une date d'embauche absente (début d'année par défaut), on n'affiche donc pas de nombre de jours de retard. */
+    public boolean isObjectifs() { return "OBJECTIFS".equals(type) || "SIGNATURE_OBJ".equals(type) || "REVISION_N1".equals(type); }
+    /** Message de dépassement sans nombre de jours, pour les relances d'objectifs. */
+    public String getMessageRetard() {
+        return "OBJECTIFS".equals(type) ? "Délai de fixation dépassé : à régulariser dès que possible" : "Délai de réponse dépassé : à traiter dès que possible";
+    }
     public long getJoursRetard() { return echeance == null ? 0 : Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(echeance, LocalDate.now())); }
 }

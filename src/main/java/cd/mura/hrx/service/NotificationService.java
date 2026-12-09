@@ -431,6 +431,7 @@ public class NotificationService {
     private static String echeanceTexte(Relance r) {
         if (r.getEcheance() == null) return "—";
         long j = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), r.getEcheance());
+        if (j < 0 && r.isObjectifs()) return "<span style='color:#b91c1c;font-weight:700'>" + esc(r.getMessageRetard()) + "</span>";
         String date = r.getEcheance().format(D);
         if (j > 0) return date + " <span style='color:#6b7280'>(dans " + j + " j)</span>";
         if (j == 0) return date + " <span style='color:#b8872b;font-weight:700'>(aujourd'hui)</span>";
@@ -495,7 +496,7 @@ public class NotificationService {
         for (java.util.Map.Entry<Users, List<Relance>> e : m.entrySet()) {
             StringBuilder actions = new StringBuilder();
             int maxRel = 0;
-            for (Relance r : e.getValue()) { actions.append("• ").append(esc(r.getLibelle())).append(" <span style='color:#b91c1c'>(+").append(r.getJoursRetard()).append(" j)</span><br>"); maxRel = Math.max(maxRel, r.getNbRelances()); }
+            for (Relance r : e.getValue()) { actions.append("• ").append(esc(r.getLibelle())).append(" <span style='color:#b91c1c'>").append(r.isObjectifs() ? "(délai dépassé)" : "(+" + r.getJoursRetard() + " j)").append("</span><br>"); maxRel = Math.max(maxRel, r.getNbRelances()); }
             t.append("<tr>").append(TD).append("<b>").append(nom(e.getKey())).append("</b></td>").append(TD).append(actions).append("</td>").append(TDN).append(maxRel).append("</td></tr>");
         }
         t.append("</table>");
