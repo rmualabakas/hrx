@@ -143,6 +143,9 @@ public class Users implements Serializable {
     @Column(name = "date_prise_fonction", columnDefinition = "DATE")
     private Date datePriseFonction;
 
+    /** Date de prise de fonction retenue : celle saisie, sinon la date d'embauche (valeur par défaut). */
+    public Date getPriseFonctionEffective() { return datePriseFonction != null ? datePriseFonction : dateEmbauche; }
+
     // Contrat de travail (fiche MAF 070 : fin de période d'essai, fin de CDD)
 
     public static final String CDI = "CDI", CDD = "CDD";

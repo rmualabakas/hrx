@@ -169,7 +169,7 @@ public class ConstituerEquipeView implements Serializable {
         if (membre == null) return;
         membreFonction = membre.getFonction();
         membreSexe = membre.getSexe();
-        membrePriseFonction = membre.getDatePriseFonction();
+        membrePriseFonction = membre.getPriseFonctionEffective();
         membreN1Id = membre.getSuperieurHierarchique() == null ? moi.getId() : membre.getSuperieurHierarchique().getId();
         Set<Integer> exclus = new HashSet<>();
         for (Users x : equipeService.perimetre(membre.getId())) exclus.add(x.getId());

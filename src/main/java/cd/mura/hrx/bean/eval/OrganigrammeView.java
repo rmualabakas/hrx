@@ -278,7 +278,7 @@ public class OrganigrammeView implements Serializable {
         editDirecteur = estDirecteur(u);
         editTransferer = true;
         editFonction = u.getFonction();
-        editPriseFonction = u.getDatePriseFonction();
+        editPriseFonction = u.getPriseFonctionEffective();
         exclus = new HashSet<>(organisation.descendants(id));
         exclus.add(id);
         impact = organisation.impact(id);

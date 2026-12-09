@@ -205,7 +205,7 @@ public class EquipeService {
             chg.add("Sexe : " + (Users.FEMININ.equals(sexe) ? "Femme" : "Homme")); collab.setSexe(sexe);
         }
         java.text.SimpleDateFormat jj = new java.text.SimpleDateFormat("dd/MM/yyyy");
-        String pfAvant = collab.getDatePriseFonction() == null ? "" : jj.format(collab.getDatePriseFonction());
+        String pfAvant = collab.getPriseFonctionEffective() == null ? "" : jj.format(collab.getPriseFonctionEffective());
         String pfApres = priseFonction == null ? "" : jj.format(priseFonction);
         if (!pfAvant.equals(pfApres)) {
             if (priseFonction != null && priseFonction.after(new Date(System.currentTimeMillis() + 366L * 86400000L)))

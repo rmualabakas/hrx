@@ -123,6 +123,7 @@ public class UserAdminView implements Serializable {
 
     public void nouveau() {
         edit = new Users();
+        priseParDefaut = true;
         editProfilId = profils.stream().filter(p -> Boolean.TRUE.equals(p.getProfilParDefaut())).map(Profil::getId).findFirst().orElse(null);
         editDirectionId = null; editSuperieurId = null; editEvaluable = true;
     }
@@ -134,11 +135,21 @@ public class UserAdminView implements Serializable {
         editDirectionId = edit.getDirection() == null ? null : edit.getDirection().getId();
         editSuperieurId = edit.getSuperieurHierarchique() == null ? null : edit.getSuperieurHierarchique().getId();
         editEvaluable = edit.getEvaluable() == 1;
+        priseParDefaut = edit.getDatePriseFonction() == null;
+        if (priseParDefaut) edit.setDatePriseFonction(edit.getDateEmbauche());   // par défaut : la date d'embauche
     }
+
+    /** La prise de fonction suit la date d'embauche tant qu'elle n'a pas été saisie à part. */
+    private boolean priseParDefaut = true;
+    public void embaucheModifiee() {
+        if (priseParDefaut || edit.getDatePriseFonction() == null) { edit.setDatePriseFonction(edit.getDateEmbauche()); priseParDefaut = true; }
+    }
+    public void priseModifiee() { priseParDefaut = false; }
 
     public void enregistrer() {
         authorization.requirePrivilege("USR_EDIT");
         boolean creation = edit.getId() == 0;
+        if (edit.getDatePriseFonction() == null) edit.setDatePriseFonction(edit.getDateEmbauche());
         edit.setNom(s(edit.getNom()).trim().toUpperCase(Locale.ROOT));
         edit.setPrenom(s(edit.getPrenom()).trim());
         edit.setPostnom(s(edit.getPostnom()).trim().isEmpty() ? null : s(edit.getPostnom()).trim());

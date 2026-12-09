@@ -195,7 +195,10 @@
                         </div>
                         <div class="hx-field">
                             <p:outputLabel for="uEmbauche" value="Date d'embauche"/>
-                            <p:datePicker id="uEmbauche" value="#{userAdminView.edit.dateEmbauche}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2030"/>
+                            <p:datePicker id="uEmbauche" value="#{userAdminView.edit.dateEmbauche}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2030">
+                                <p:ajax event="dateSelect" listener="#{userAdminView.embaucheModifiee}" process="@this" update="uPrise"/>
+                                <p:ajax event="change" listener="#{userAdminView.embaucheModifiee}" process="@this" update="uPrise"/>
+                            </p:datePicker>
                         </div>
                     </div>
 
@@ -254,7 +257,10 @@
                     <div class="hx-field__grid hx-field__grid--3">
                         <div class="hx-field">
                             <p:outputLabel for="uPrise" value="Date de prise de fonction"/>
-                            <p:datePicker id="uPrise" value="#{userAdminView.edit.datePriseFonction}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2035" placeholder="poste actuel"/>
+                            <p:datePicker id="uPrise" value="#{userAdminView.edit.datePriseFonction}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2035" placeholder="date d'embauche par défaut">
+                                <p:ajax event="dateSelect" listener="#{userAdminView.priseModifiee}" process="@this"/>
+                                <p:ajax event="change" listener="#{userAdminView.priseModifiee}" process="@this"/>
+                            </p:datePicker>
                         </div>
                         <div class="hx-field">
                             <p:outputLabel for="uFiche" value="Fiche d'évaluation"/>

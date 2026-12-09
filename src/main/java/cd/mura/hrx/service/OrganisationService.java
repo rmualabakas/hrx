@@ -71,7 +71,7 @@ public class OrganisationService {
         String avant = u.getFonction() == null ? "" : u.getFonction().trim();
         if (!f.equals(avant)) { chg.add("fonction : " + (avant.isEmpty() ? "—" : avant) + " → " + (f.isEmpty() ? "—" : f)); u.setFonction(f.isEmpty() ? null : f); }
         java.text.SimpleDateFormat jj = new java.text.SimpleDateFormat("dd/MM/yyyy");
-        String pa = u.getDatePriseFonction() == null ? "" : jj.format(u.getDatePriseFonction()), pn = priseFonction == null ? "" : jj.format(priseFonction);
+        String pa = u.getPriseFonctionEffective() == null ? "" : jj.format(u.getPriseFonctionEffective()), pn = priseFonction == null ? "" : jj.format(priseFonction);
         if (!pa.equals(pn)) { chg.add("prise de fonction : " + (pa.isEmpty() ? "—" : pa) + " → " + (pn.isEmpty() ? "—" : pn)); u.setDatePriseFonction(priseFonction); }
         if (!chg.isEmpty()) { u.setDateMaj(new Date()); em.flush(); }
         return chg;
