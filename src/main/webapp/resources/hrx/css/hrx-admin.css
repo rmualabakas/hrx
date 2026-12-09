@@ -2431,3 +2431,7 @@ body .ui-button.hx-ce__retirer { color: var(--hx-danger); border-color: var(--hx
 .hx-dg__table td { padding: 6px 8px; border-bottom: 1px solid var(--hx-border); }
 .hx-circuit { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 6px 0; }
 .hx-circuit .hx-field--inline { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Bouton « Pré-remplir avec la grille MAF 158 » dans l'encadré de la fiche d'objectifs */
+.hx-alert .hx-dg-prefill { margin-top: 10px; align-self: flex-start; display: inline-flex; }
+.hx-alert .hx-dg-prefill .ui-button-text, .hx-alert .hx-dg-prefill .ui-icon { color: #fff; }

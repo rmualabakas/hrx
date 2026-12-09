@@ -109,7 +109,7 @@
                             <i class="pi pi-building" aria-hidden="true"></i>
                             <div><strong>Fiche Direction générale (MAF 158)</strong>
                                 <span>#{objectifsView.salarie.nomComplet} relève de la fiche des Directeurs : #{objectifsView.motifDg}. Pré-remplissez ses objectifs avec les critères spécifiques Top management (pondérations incluses), puis retirez ceux qui ne s'appliquent pas.</span>
-                                <p:commandButton value="Pré-remplir avec la grille MAF 158" icon="pi pi-list-check" styleClass="hx-btn-sm" style="margin-top:8px;align-self:flex-start"
+                                <p:commandButton value="Pré-remplir avec la grille MAF 158" icon="pi pi-list-check" styleClass="hx-btn-sm hx-dg-prefill"
                                                  action="#{objectifsView.preRemplirDg}" update="@form" process="@this">
                                     <p:confirm header="Grille Direction générale" message="Ajouter les 22 critères MAF 158 comme objectifs fixés, avec leurs pondérations ?" icon="pi pi-question-circle"/>
                                 </p:commandButton></div>
