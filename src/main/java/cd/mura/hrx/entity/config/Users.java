@@ -234,6 +234,17 @@ public class Users implements Serializable {
     public static String etapeLabel(String e) {
         return switch (e) { case ETAPE_AUTO -> "Auto-évaluation"; case ETAPE_N1 -> "N+1"; case ETAPE_DIRECTEUR -> "Directeur"; case ETAPE_DCHT -> "DCHT"; default -> e; };
     }
+    /** Déroulé réel de l'évaluation selon les étapes cochées (null si le circuit est impossible : ni N+1 ni directeur). */
+    public String getParcoursLabel() {
+        if (!etape(ETAPE_N1) && !etape(ETAPE_DIRECTEUR)) return null;
+        java.util.List<String> l = new java.util.ArrayList<>();
+        if (etape(ETAPE_AUTO)) l.add("auto-évaluation");
+        l.add(etape(ETAPE_N1) ? "évaluation par le N+1" : "évaluation par le directeur");
+        if (etape(ETAPE_N1) && etape(ETAPE_DIRECTEUR)) l.add("avis du directeur");
+        l.add(etape(ETAPE_DCHT) ? "validation DCHT" : "fiche définitive sans la DCHT");
+        String s = String.join(" → ", l);
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
     public String getCircuitLabel() { return String.join(" → ", getEtapesCircuit().stream().map(Users::etapeLabel).toList()); }
 
     @ManyToOne(fetch = FetchType.LAZY)

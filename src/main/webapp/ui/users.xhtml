@@ -280,13 +280,45 @@
                     </ui:fragment>
                     <div class="hx-field">
                         <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
-                        <div class="hx-circuit">
-                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc1" value="#{userAdminView.edit.etapeAuto}"/><p:outputLabel for="uCirc1" value="1. Auto-évaluation"/></span>
-                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc2" value="#{userAdminView.edit.etapeN1}"/><p:outputLabel for="uCirc2" value="2. N+1"/></span>
-                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc3" value="#{userAdminView.edit.etapeDirecteur}"/><p:outputLabel for="uCirc3" value="3. Directeur"/></span>
-                            <span class="hx-field--inline"><p:selectBooleanCheckbox id="uCirc4" value="#{userAdminView.edit.etapeDcht}"/><p:outputLabel for="uCirc4" value="4. DCHT"/></span>
+                        <div class="hx-cflow">
+                            <div class="hx-cstep" onclick="if (!event.target.closest('.ui-chkbox')) PF('wuCirc1').toggle()">
+                                <p:selectBooleanCheckbox id="uCirc1" widgetVar="wuCirc1" value="#{userAdminView.edit.etapeAuto}" styleClass="hx-cstep__chk">
+                                    <p:ajax process="@this" update="uCircRes"/>
+                                </p:selectBooleanCheckbox>
+                                <span class="hx-cstep__ico"><i class="pi pi-user-edit"></i><b>1</b></span>
+                                <span class="hx-cstep__txt"><strong>Auto-évaluation</strong><small>Le collaborateur remplit sa fiche</small></span>
+                                <span class="hx-cstep__off">étape sautée</span>
+                            </div>
+                            <div class="hx-cstep" onclick="if (!event.target.closest('.ui-chkbox')) PF('wuCirc2').toggle()">
+                                <p:selectBooleanCheckbox id="uCirc2" widgetVar="wuCirc2" value="#{userAdminView.edit.etapeN1}" styleClass="hx-cstep__chk">
+                                    <p:ajax process="@this" update="uCircRes"/>
+                                </p:selectBooleanCheckbox>
+                                <span class="hx-cstep__ico"><i class="pi pi-star"></i><b>2</b></span>
+                                <span class="hx-cstep__txt"><strong>N+1</strong><small>Son supérieur direct l'évalue</small></span>
+                                <span class="hx-cstep__off">étape sautée</span>
+                            </div>
+                            <div class="hx-cstep" onclick="if (!event.target.closest('.ui-chkbox')) PF('wuCirc3').toggle()">
+                                <p:selectBooleanCheckbox id="uCirc3" widgetVar="wuCirc3" value="#{userAdminView.edit.etapeDirecteur}" styleClass="hx-cstep__chk">
+                                    <p:ajax process="@this" update="uCircRes"/>
+                                </p:selectBooleanCheckbox>
+                                <span class="hx-cstep__ico"><i class="pi pi-briefcase"></i><b>3</b></span>
+                                <span class="hx-cstep__txt"><strong>Directeur</strong><small>Avis, ou évaluation s'il n'y a pas de N+1</small></span>
+                                <span class="hx-cstep__off">étape sautée</span>
+                            </div>
+                            <div class="hx-cstep" onclick="if (!event.target.closest('.ui-chkbox')) PF('wuCirc4').toggle()">
+                                <p:selectBooleanCheckbox id="uCirc4" widgetVar="wuCirc4" value="#{userAdminView.edit.etapeDcht}" styleClass="hx-cstep__chk">
+                                    <p:ajax process="@this" update="uCircRes"/>
+                                </p:selectBooleanCheckbox>
+                                <span class="hx-cstep__ico"><i class="pi pi-verified"></i><b>4</b></span>
+                                <span class="hx-cstep__txt"><strong>DCHT</strong><small>Validation finale de la fiche</small></span>
+                                <span class="hx-cstep__off">étape sautée</span>
+                            </div>
                         </div>
-                        <small class="hx-field__help">Sans N+1, c'est le directeur de sa direction qui l'évalue. Sans directeur, l'évaluation du N+1 va directement à la DCHT. Sans DCHT, la dernière étape rend la fiche définitive. Il faut au moins le N+1 ou le directeur.</small>
+                        <h:panelGroup id="uCircRes" layout="block" styleClass="hx-cflow__res #{empty userAdminView.edit.parcoursLabel ? 'is-err' : ''}">
+                            <i class="pi #{empty userAdminView.edit.parcoursLabel ? 'pi-exclamation-triangle' : 'pi-directions'}"></i>
+                            <span>#{empty userAdminView.edit.parcoursLabel ? 'Circuit impossible : cochez au moins le N+1 ou le directeur.' : 'Parcours : '.concat(userAdminView.edit.parcoursLabel)}</span>
+                        </h:panelGroup>
+                        <small class="hx-field__help">Sans N+1, c'est le directeur de sa direction qui l'évalue. Sans directeur, l'évaluation du N+1 va directement à la DCHT. Sans DCHT, la dernière étape rend la fiche définitive.</small>
                     </div>
 
                     <h4 class="hx-form__section">Accès</h4>
