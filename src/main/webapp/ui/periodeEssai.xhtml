@@ -148,11 +148,17 @@
                     <div class="hx-card">
                         <div class="hx-card__body">
                             <dl class="hx-campaign__facts hx-essai__facts">
-                                <div><dt>Nom et prénom du salarié</dt><dd><b>#{periodeEssaiView.courant.salarie.nomComplet}</b><ui:fragment rendered="#{not empty periodeEssaiView.courant.salarie.matricule}"> · #{periodeEssaiView.courant.salarie.matricule}</ui:fragment></dd></div>
+                                <div><dt>#{periodeEssaiView.courant.finStage ? 'Nom et prénom du stagiaire' : 'Nom et prénom du salarié'}</dt><dd><b>#{periodeEssaiView.courant.salarie.nomComplet}</b><ui:fragment rendered="#{not empty periodeEssaiView.courant.salarie.matricule}"> · #{periodeEssaiView.courant.salarie.matricule}</ui:fragment></dd></div>
+                                <ui:fragment rendered="#{periodeEssaiView.courant.finStage}">
+                                    <div><dt>Date de l'évaluation</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateEntretien}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></dd></div>
+                                    <div><dt>Durée du stage</dt><dd>#{empty periodeEssaiView.courant.dureeStageTexte ? '—' : periodeEssaiView.courant.dureeStageTexte}</dd></div>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{not periodeEssaiView.courant.finStage}">
                                 <div><dt>Date d'embauche</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateEmbauche}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></dd></div>
+                                </ui:fragment>
                                 <div><dt>Poste occupé</dt><dd>#{empty periodeEssaiView.courant.salarie.fonction ? '—' : periodeEssaiView.courant.salarie.fonction}</dd></div>
                                 <div><dt>Direction / département / service / agence</dt><dd>#{empty periodeEssaiView.courant.salarie.direction ? '—' : periodeEssaiView.courant.salarie.direction.nom}</dd></div>
-                                <div><dt>Supérieur hiérarchique</dt><dd>#{empty periodeEssaiView.courant.evaluateur ? '—' : periodeEssaiView.courant.evaluateur.nomComplet}</dd></div>
+                                <div><dt>#{periodeEssaiView.courant.finStage ? 'Encadreur de stage' : 'Supérieur hiérarchique'}</dt><dd>#{empty periodeEssaiView.courant.evaluateur ? '—' : periodeEssaiView.courant.evaluateur.nomComplet}</dd></div>
                                 <div><dt>Campagne</dt><dd>
                                     <ui:fragment rendered="#{not periodeEssaiView.peutEditer}">#{empty periodeEssaiView.courant.campagne ? 'Hors campagne' : periodeEssaiView.courant.campagne.libelle}</ui:fragment>
                                     <p:selectOneMenu value="#{periodeEssaiView.campagneId}" styleClass="hx-select" converter="jakarta.faces.Integer" rendered="#{periodeEssaiView.peutEditer}">
@@ -161,8 +167,13 @@
                                     </p:selectOneMenu></dd></div>
                             </dl>
                             <div class="hx-essai-contrat">
-                                <span class="hx-essai-contrat__lbl">Type de contrat</span>
-                                <ui:fragment rendered="#{periodeEssaiView.courant.finStage}"><span class="hx-essai-case is-on"><i class="pi pi-check-square"></i> Stage - fin de période de stage</span></ui:fragment>
+                                <span class="hx-essai-contrat__lbl">#{periodeEssaiView.courant.finStage ? 'Type de stage' : 'Type de contrat'}</span>
+                                <ui:fragment rendered="#{periodeEssaiView.courant.finStage}">
+                                    <p:selectOneRadio value="#{periodeEssaiView.courant.typeStage}" disabled="#{not periodeEssaiView.peutEditer}" styleClass="hx-essai-typestage">
+                                        <f:selectItem itemLabel="Académique" itemValue="ACADEMIQUE"/>
+                                        <f:selectItem itemLabel="Professionnel" itemValue="PROFESSIONNEL"/>
+                                    </p:selectOneRadio>
+                                </ui:fragment>
                                 <ui:fragment rendered="#{not periodeEssaiView.courant.finStage}">
                                 <span class="hx-essai-case #{periodeEssaiView.courant.typeEvaluation eq 'FIN_ESSAI_CDD' ? 'is-on' : ''}"><i class="pi #{periodeEssaiView.courant.typeEvaluation eq 'FIN_ESSAI_CDD' ? 'pi-check-square' : 'pi-stop'}"></i> CDD fin période d'essai</span>
                                 <span class="hx-essai-case #{periodeEssaiView.courant.typeEvaluation eq 'FIN_CDD' ? 'is-on' : ''}"><i class="pi #{periodeEssaiView.courant.typeEvaluation eq 'FIN_CDD' ? 'pi-check-square' : 'pi-stop'}"></i> CDD fin de contrat</span>
@@ -170,9 +181,10 @@
                                 </ui:fragment>
                             </div>
                             <dl class="hx-campaign__facts hx-essai__facts" style="margin-top:var(--hx-s4)">
-                                <div><dt>Date de début présent contrat</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateDebutContrat}" rendered="#{not empty periodeEssaiView.courant.dateDebutContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateDebutContrat}">—</ui:fragment></dd></div>
-                                <div><dt>Date de fin présent contrat</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinContrat}" rendered="#{not empty periodeEssaiView.courant.dateFinContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateFinContrat}">#{periodeEssaiView.courant.finCdd ? '—' : 'Durée indéterminée'}</ui:fragment></dd></div>
-                                <div><dt>Fin de période d'essai</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinEssai}" rendered="#{not empty periodeEssaiView.courant.dateFinEssai}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateFinEssai}">—</ui:fragment></dd></div>
+                                <div><dt>#{periodeEssaiView.courant.finStage ? 'Date de début du contrat de stage' : 'Date de début présent contrat'}</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateDebutContrat}" rendered="#{not empty periodeEssaiView.courant.dateDebutContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateDebutContrat}">—</ui:fragment></dd></div>
+                                <div><dt>#{periodeEssaiView.courant.finStage ? 'Date de fin du contrat de stage' : 'Date de fin présent contrat'}</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinContrat}" rendered="#{not empty periodeEssaiView.courant.dateFinContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateFinContrat}">#{periodeEssaiView.courant.finCdd ? '—' : 'Durée indéterminée'}</ui:fragment></dd></div>
+                                <ui:fragment rendered="#{not periodeEssaiView.courant.finStage}"><div><dt>Fin de période d'essai</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinEssai}" rendered="#{not empty periodeEssaiView.courant.dateFinEssai}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateFinEssai}">—</ui:fragment></dd></div>
+                                </ui:fragment>
                             </dl>
                         </div>
                     </div>
@@ -219,7 +231,7 @@
 
                     <!-- II. Intégration -->
                     <div class="hx-card" style="margin-top:var(--hx-s5)">
-                        <div class="hx-card__head"><div><h3>#{periodeEssaiView.courant.finStage ? 'II. Appréciation du stagiaire' : 'II. Intégration du salarié dans l\'environnement professionnel'}</h3><small>#{periodeEssaiView.courant.notationTb ? 'TB = très bien · B = bien · P = passable · I = insuffisant · PC = pas concerné' : 'A = acquis · EA = en cours d\'acquisition · NA = non acquis · NM = non mesuré'}</small></div><small>#{periodeEssaiView.courant.nbNotesCompetences} / #{periodeEssaiView.courant.criteresCompetences.size()} noté#{periodeEssaiView.courant.nbNotesCompetences gt 1 ? 's' : ''}</small></div>
+                        <div class="hx-card__head"><div><h3>#{periodeEssaiView.courant.finStage ? 'II. Intégration du stagiaire dans l\'environnement professionnel' : 'II. Intégration du salarié dans l\'environnement professionnel'}</h3><small>#{periodeEssaiView.courant.notationTb ? 'TB = très bien · B = bien · P = passable · I = insuffisant · PC = pas concerné' : 'A = acquis · EA = en cours d\'acquisition · NA = non acquis · NM = non mesuré'}</small></div><small>#{periodeEssaiView.courant.nbNotesCompetences} / #{periodeEssaiView.courant.criteresCompetences.size()} noté#{periodeEssaiView.courant.nbNotesCompetences gt 1 ? 's' : ''}</small></div>
                         <div class="hx-card__body hx-card__body--flush">
                             <ui:fragment rendered="#{periodeEssaiView.revisionDirecteur}"><p class="hx-mdl__note hx-lock" style="margin:12px 20px 0"><i class="pi pi-pencil"></i><span><b>Vous pouvez aussi corriger la notation et les axes d'amélioration</b> retenus par le N+1. Chaque correction est enregistrée dans le journal.</span></p></ui:fragment>
                             <div class="hx-rpt__scroll">
@@ -230,7 +242,7 @@
                                         <ui:fragment rendered="#{periodeEssaiView.courant.debutFamille(k)}"><tr class="hx-essai-grp"><td colspan="3">#{periodeEssaiView.familleLabel(k.famille)}</td></tr></ui:fragment>
                                         <ui:fragment rendered="#{periodeEssaiView.courant.debutGroupe(k)}"><tr class="hx-essai-sgrp"><td colspan="3">#{k.description}</td></tr></ui:fragment>
                                         <tr>
-                                            <td class="#{empty k.description ? '' : 'hx-essai-ind'}">#{k.libelle}<ui:fragment rendered="#{not periodeEssaiView.courant.maf070 and not empty k.description}"><br/><small class="hx-muted">#{k.description}</small></ui:fragment></td>
+                                            <td class="#{empty k.description ? '' : 'hx-essai-ind'}">#{k.libelle}<ui:fragment rendered="#{not periodeEssaiView.courant.notationTb and not empty k.description}"><br/><small class="hx-muted">#{k.description}</small></ui:fragment></td>
                                             <td style="white-space:nowrap">
                                                 <p:selectOneButton value="#{k.niveau}" styleClass="hx-segment hx-segment--lvl" unselectable="true" rendered="#{periodeEssaiView.saisieRealise}">
                                                     <f:selectItems value="#{periodeEssaiView.niveaux}" var="n" itemLabel="#{n}" itemValue="#{n}" itemDescription="#{periodeEssaiView.niveauLabel(n)}"/>
@@ -268,12 +280,12 @@
                             </div>
                             <div class="hx-sign">
                                 <div class="hx-sign__col">
-                                    <small>Signature du collaborateur</small>
+                                    <small>#{periodeEssaiView.courant.finStage ? 'Signature du stagiaire' : 'Signature du collaborateur'}</small>
                                     <ui:fragment rendered="#{not empty periodeEssaiView.courant.dateSignatureSalarie}"><strong><i class="pi pi-check-circle"></i> #{periodeEssaiView.courant.salarie.nomComplet}</strong><span><h:outputText value="#{periodeEssaiView.courant.dateSignatureSalarie}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></span></ui:fragment>
                                     <ui:fragment rendered="#{empty periodeEssaiView.courant.dateSignatureSalarie}"><span class="hx-muted">#{periodeEssaiView.courant.enCours ? 'Après transmission par le N+1' : 'En attente'}</span></ui:fragment>
                                 </div>
                                 <div class="hx-sign__col">
-                                    <small>Signature du supérieur hiérarchique direct</small>
+                                    <small>#{periodeEssaiView.courant.finStage ? 'Signature de l\'encadreur de stage' : 'Signature du supérieur hiérarchique direct'}</small>
                                     <ui:fragment rendered="#{not empty periodeEssaiView.courant.dateTransmission}"><strong><i class="pi pi-check-circle"></i> #{empty periodeEssaiView.courant.evaluateur ? 'N+1' : periodeEssaiView.courant.evaluateur.nomComplet}</strong><span><h:outputText value="#{periodeEssaiView.courant.dateTransmission}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></span></ui:fragment>
                                     <ui:fragment rendered="#{empty periodeEssaiView.courant.dateTransmission}"><span class="hx-muted">À la transmission</span></ui:fragment>
                                 </div>
@@ -288,17 +300,17 @@
 
                     <!-- III. Suite à donner -->
                     <div class="hx-card" style="margin-top:var(--hx-s5)">
-                        <div class="hx-card__head"><div><h3>#{periodeEssaiView.courant.finStage ? 'III. Suite à donner au stage' : 'III. Suite à donner au contrat de travail'}</h3><small>#{periodeEssaiView.courant.finStage ? 'Stage' : periodeEssaiView.courant.finCdd ? 'Contrat à durée déterminée' : 'Période d\'essai (CDD ou CDI)'}</small></div></div>
+                        <div class="hx-card__head"><div><h3>#{periodeEssaiView.courant.finStage ? 'III. Suite à donner au contrat de stage' : 'III. Suite à donner au contrat de travail'}</h3><small>#{periodeEssaiView.courant.finStage ? 'Fin de stage' : periodeEssaiView.courant.finCdd ? 'Contrat à durée déterminée' : 'Période d\'essai (CDD ou CDI)'}</small></div></div>
                         <div class="hx-card__body hx-form">
                             <dl class="hx-campaign__facts hx-essai__facts">
-                                <div><dt>Date de début du contrat</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateDebutContrat}" rendered="#{not empty periodeEssaiView.courant.dateDebutContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateDebutContrat}">—</ui:fragment></dd></div>
+                                <div><dt>#{periodeEssaiView.courant.finStage ? 'Date de début du contrat de stage' : 'Date de début du contrat'}</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateDebutContrat}" rendered="#{not empty periodeEssaiView.courant.dateDebutContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateDebutContrat}">—</ui:fragment></dd></div>
                                 <ui:fragment rendered="#{periodeEssaiView.courant.finCdd}">
                                     <div><dt>Échéance du présent contrat</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></dd></div>
                                     <div><dt>Date limite légale du contrat</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateLimiteContrat}" rendered="#{not empty periodeEssaiView.courant.dateLimiteContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText><ui:fragment rendered="#{empty periodeEssaiView.courant.dateLimiteContrat}">Non renseignée</ui:fragment></dd></div>
                                     <div><dt>Nombre de prorogations effectuées</dt><dd>#{empty periodeEssaiView.courant.nbProrogations ? 0 : periodeEssaiView.courant.nbProrogations}</dd></div>
                                 </ui:fragment>
                                 <ui:fragment rendered="#{periodeEssaiView.courant.finStage}">
-                                    <div><dt>Fin du stage en cours</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></dd></div>
+                                    <div><dt>Date de fin du contrat de stage</dt><dd><h:outputText value="#{periodeEssaiView.courant.dateFinContrat}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></dd></div>
                                     <div><dt>Reconductions effectuées</dt><dd>#{empty periodeEssaiView.courant.nbProrogations ? 0 : periodeEssaiView.courant.nbProrogations}</dd></div>
                                 </ui:fragment>
                                 <ui:fragment rendered="#{not periodeEssaiView.courant.finCdd and not periodeEssaiView.courant.finStage}">
@@ -337,12 +349,12 @@
                                 <p:inputTextarea styleClass="hx-essai-ta" id="eMotif" value="#{periodeEssaiView.courant.motifDecision}" rows="2" autoResize="true" maxlength="2000" readonly="#{not periodeEssaiView.peutEditer}"/></div>
                             <div class="hx-sign hx-sign--2">
                                 <div class="hx-sign__col">
-                                    <small>Date et signature du supérieur hiérarchique</small>
+                                    <small>#{periodeEssaiView.courant.finStage ? 'Date et signature de l\'encadreur de stage' : 'Date et signature du supérieur hiérarchique'}</small>
                                     <ui:fragment rendered="#{not empty periodeEssaiView.courant.dateTransmission}"><strong><i class="pi pi-check-circle"></i> #{empty periodeEssaiView.courant.evaluateur ? 'N+1' : periodeEssaiView.courant.evaluateur.nomComplet}</strong><span><h:outputText value="#{periodeEssaiView.courant.dateTransmission}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></span></ui:fragment>
                                     <ui:fragment rendered="#{empty periodeEssaiView.courant.dateTransmission}"><span class="hx-muted">À la transmission</span></ui:fragment>
                                 </div>
                                 <div class="hx-sign__col">
-                                    <small>Date et signature du directeur</small>
+                                    <small>#{periodeEssaiView.courant.finStage ? 'Date et signature du responsable de l\'entité' : 'Date et signature du directeur'}</small>
                                     <ui:fragment rendered="#{not empty periodeEssaiView.courant.dateAvisDirecteur}"><strong><i class="pi pi-check-circle"></i> #{empty periodeEssaiView.courant.directeur ? 'Directeur' : periodeEssaiView.courant.directeur.nomComplet}</strong><span><h:outputText value="#{periodeEssaiView.courant.dateAvisDirecteur}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></span></ui:fragment>
                                     <ui:fragment rendered="#{empty periodeEssaiView.courant.dateAvisDirecteur}"><span class="hx-muted">À l'avis du directeur</span></ui:fragment>
                                 </div>

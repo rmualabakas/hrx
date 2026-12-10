@@ -95,6 +95,8 @@ public class EvaluationEssai implements Serializable {
     @Column(name = "motif_decision", columnDefinition = "TEXT") private String motifDecision;
     /** Échéance proposée en cas de renouvellement du CDD. */
     @Column(name = "nouvelle_echeance") private LocalDate nouvelleEcheance;
+    /** Type de stage (ACADEMIQUE ou PROFESSIONNEL), repris de la fiche du stagiaire, modifiable par l'encadreur. */
+    @Column(name = "type_stage", length = 15) private String typeStage;
     /** Début de la prochaine période en cas de reconduction du stage. */
     @Column(name = "debut_prochaine_periode") private LocalDate debutProchainePeriode;
     /** Signature du collaborateur (prise de connaissance de l'évaluation). */
@@ -140,8 +142,8 @@ public class EvaluationEssai implements Serializable {
             case CONFIRMER_CDD -> "Confirmation en CDD";
             case CONFIRMER_CDI -> "Confirmation en CDI";
             case RENOUVELER -> "Renouvellement du CDD";
-            case RECONDUIRE_STAGE -> "Reconduire le stage";
-            case TERMINER_STAGE -> "Mettre fin au stage";
+            case RECONDUIRE_STAGE -> "Reconduction de stage";
+            case TERMINER_STAGE -> "Fin de stage";
             case FIN_CONTRAT -> "Fin de contrat";
             case CONFIRMER -> "Confirmer dans le poste";
             case PROLONGER -> "Prolonger la période d'essai";
@@ -160,6 +162,14 @@ public class EvaluationEssai implements Serializable {
     public String getTypeLabel() { return typeLabel(typeEvaluation); }
     public boolean isFinCdd() { return FIN_CDD.equals(typeEvaluation); }
     public boolean isFinStage() { return FIN_STAGE.equals(typeEvaluation); }
+    /** Durée du stage en cours (du début à la fin du contrat de stage), par exemple « 3 mois » ou « 3 mois et 10 jours ». */
+    public String getDureeStageTexte() {
+        if (dateDebutContrat == null || dateFinContrat == null || dateFinContrat.isBefore(dateDebutContrat)) return "";
+        java.time.Period p = java.time.Period.between(dateDebutContrat, dateFinContrat.plusDays(1));
+        long mois = p.toTotalMonths(); int jours = p.getDays();
+        String m = mois > 0 ? mois + " mois" : "", j = jours > 0 ? jours + " jour" + (jours > 1 ? "s" : "") : "";
+        return m.isEmpty() ? j : j.isEmpty() ? m : m + " et " + j;
+    }
     public boolean isMaf070() { return GRILLE_MAF070.equals(grille); }
     /** Notation TB, B, P, I, PC (fiche MAF 070 et fiche de fin de stage). */
     public boolean isNotationTb() { return isMaf070() || GRILLE_STAGE.equals(grille); }
@@ -167,7 +177,7 @@ public class EvaluationEssai implements Serializable {
     public LocalDate getEcheance() { return isFinCdd() || isFinStage() ? dateFinContrat : dateFinEssai; }
     /** Décisions proposées selon le type de contrat (section III de la fiche). */
     public List<String> getDecisionsPossibles() {
-        if (isFinStage()) return List.of(RECONDUIRE_STAGE, TERMINER_STAGE);
+        if (isFinStage()) return List.of(TERMINER_STAGE, RECONDUIRE_STAGE);
         if (isFinCdd()) return List.of(RENOUVELER, FIN_CONTRAT);
         if (FIN_ESSAI_CDD.equals(typeEvaluation)) return List.of(CONFIRMER_CDD, CONFIRMER_CDI, FIN_CONTRAT);
         return List.of(CONFIRMER_CDI, FIN_CONTRAT);

@@ -179,6 +179,11 @@ public class Users implements Serializable {
     private Date dateFinEssai;
 
     public boolean isCdd() { return CDD.equals(typeContrat); }
+    public static final String STAGE_ACADEMIQUE = "ACADEMIQUE", STAGE_PROFESSIONNEL = "PROFESSIONNEL";
+    /** Type de stage : ACADEMIQUE ou PROFESSIONNEL (en-tête de la fiche de fin de stage). */
+    @Column(name = "type_stage", length = 15)
+    private String typeStage;
+
     /** Stagiaire : évalué en fin de stage sur sa propre fiche, hors campagnes annuelles. */
     public boolean isStagiaire() { return STAGE.equals(typeContrat); }
     public String getTypeContratLabel() { return CDD.equals(typeContrat) ? "CDD" : CDI.equals(typeContrat) ? "CDI" : STAGE.equals(typeContrat) ? "Stage" : ""; }

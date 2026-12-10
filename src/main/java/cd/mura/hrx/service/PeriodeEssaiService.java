@@ -383,7 +383,7 @@ public class PeriodeEssaiService {
         e.setTypeEvaluation(type);
         e.setDureeMois(mois);
         figerContrat(e, s, mois);
-        if (ech.isFinStage()) e.setDateFinContrat(ech.date());   // fin du stage (fixée ou calculée)
+        if (ech.isFinStage()) { e.setDateFinContrat(ech.date()); e.setTypeStage(s.getTypeStage()); }   // fin du stage (fixée ou calculée)
         e.setCreePar(auteur == null ? 0 : auteur.getId());
         e.setDateMaj(new Date());
         if (ech.isFinStage()) appliquerGrilleStage(e); else appliquerGrille(e);
@@ -413,20 +413,39 @@ public class PeriodeEssaiService {
     }
 
     /**
-     * Grille provisoire de la fiche d'évaluation de fin de stage, en attendant le modèle de la DCHT :
-     * {famille, sous-groupe, critère}, notés TB, B, P, I ou PC.
+     * Grille II de la fiche MAF 070 DCH 02 « Fiche d'évaluation individuelle (stagiaire) » :
+     * {famille, sous-groupe, critère}, notés TB, B, P, I ou PC, avec axes d'amélioration.
      */
     public static final String[][] GRILLE_STAGE = {
-            {"SAVOIR", null, "Connaissances mobilisées pendant le stage"},
-            {"SAVOIR", null, "Compréhension des procédures et du métier"},
-            {"SAVOIR-FAIRE", null, "Qualité du travail rendu"},
-            {"SAVOIR-FAIRE", null, "Respect des délais et des consignes"},
-            {"SAVOIR-FAIRE", null, "Capacité d'apprentissage"},
-            {"SAVOIR-FAIRE", null, "Esprit d'initiative"},
-            {"SAVOIR-ÊTRE", null, "Assiduité et ponctualité"},
-            {"SAVOIR-ÊTRE", null, "Intégration dans l'équipe"},
-            {"SAVOIR-ÊTRE", null, "Communication et présentation"},
-            {"SAVOIR-ÊTRE", null, "Discrétion et respect des règles de la banque"},
+            {"SAVOIR", null, "Acquis de la formation liée à l'activité"},
+            {"SAVOIR", null, "Connaissance des procédures liées à l'activité"},
+            {"SAVOIR", null, "Connaissance du processus lié à l'activité"},
+            {"SAVOIR", "Connaissance des logiciels bureautiques / banque", "Word"},
+            {"SAVOIR", "Connaissance des logiciels bureautiques / banque", "Excel"},
+            {"SAVOIR", "Connaissance des logiciels bureautiques / banque", "PowerPoint"},
+            {"SAVOIR_FAIRE", null, "Organisation du travail"},
+            {"SAVOIR_FAIRE", null, "Application des procédures"},
+            {"SAVOIR_FAIRE", null, "Fiabilité des tâches exécutées"},
+            {"SAVOIR_FAIRE", null, "Fiabilité des contrôles réalisés (autocontrôle)"},
+            {"SAVOIR_FAIRE", "Reporting", "Fiabilité des informations"},
+            {"SAVOIR_FAIRE", "Reporting", "Respect des délais"},
+            {"SAVOIR_ETRE", null, "Autonomie"},
+            {"SAVOIR_ETRE", null, "Initiative"},
+            {"SAVOIR_ETRE", null, "Rigueur"},
+            {"SAVOIR_ETRE", null, "Disponibilité"},
+            {"SAVOIR_ETRE", null, "Courtoisie"},
+            {"SAVOIR_ETRE", null, "Ponctualité"},
+            {"SAVOIR_ETRE", null, "Travail d'équipe"},
+            {"SAVOIR_ETRE", null, "Assiduité"},
+            {"SAVOIR_ETRE", null, "Présentation (habillement, coiffure)"},
+            {"VALEURS_GROUPE", null, "Travail"},
+            {"VALEURS_GROUPE", null, "Intégrité"},
+            {"VALEURS_GROUPE", null, "Tolérance"},
+            {"VALEURS_GROUPE", null, "Responsabilité"},
+            {"VALEURS_GROUPE", null, "Esprit d'équipe"},
+            {"VALEURS_GROUPE", null, "Discipline"},
+            {"DISCIPLINE", null, "Respect du Code de Déontologie"},
+            {"DISCIPLINE", null, "Respect du Règlement Intérieur"},
     };
 
     /** Critères de la fiche d'évaluation de fin de stage. */

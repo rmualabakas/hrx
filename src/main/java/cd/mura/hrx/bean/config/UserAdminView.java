@@ -199,6 +199,7 @@ public class UserAdminView implements Serializable {
             if (edit.getDateFinContrat() != null && !edit.getDateFinContrat().after(debut)) { error("Dates du stage incohérentes", "La fin du stage doit être postérieure à son début."); return; }
             edit.setDateLimiteContrat(null);
             if (edit.getNbProrogations() < 0) edit.setNbProrogations(0);
+            if (!Users.STAGE_ACADEMIQUE.equals(edit.getTypeStage()) && !Users.STAGE_PROFESSIONNEL.equals(edit.getTypeStage())) edit.setTypeStage(null);
             edit.setSansPeriodeEssai(true);
             edit.setEvaluable(0);   // hors campagnes annuelles : évaluation de fin de stage
         } else if (edit.isCdd()) {

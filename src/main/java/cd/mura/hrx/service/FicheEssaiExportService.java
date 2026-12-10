@@ -46,6 +46,19 @@ public class FicheEssaiExportService implements Serializable {
 
     private static final String NAVY = "17365D", HEAD = "D9D9D9", BAND = "DBE5F1", FRAME = "808080", BLACK = "000000";
     private static final String PIED = "MAF 070 DRH 02 / FICHE D'EVALUATION INDIVIDUELLE (PERSONNEL EN CDD OU PERIODE D'ESSAI) / AVRIL.18";
+    private static final String PIED_STAGE = "MAF 070 DCH 02 / FICHE D'EVALUATION INDIVIDUELLE (STAGIAIRE) / JANVIER.2020";
+    private static String pied(EvaluationEssai e) { return e.isFinStage() ? PIED_STAGE : PIED; }
+    /** En-tête « libellé : valeur », 3 lignes de 2 cases (la 4e ligne porte le type de contrat ou de stage). */
+    private static String[][] entete(EvaluationEssai e) {
+        Users u = e.getSalarie();
+        String nom = s(u.getNom()).toUpperCase() + " " + s(u.getPrenom()) + (s(u.getPostnom()).isBlank() ? "" : " " + u.getPostnom());
+        String dir = u.getDirection() == null ? "" : u.getDirection().getNom();
+        if (e.isFinStage()) return new String[][]{{"Noms et Prénom du Stagiaire : ", nom}, {"Date de l'évaluation : ", d(e.getDateEntretien())},
+                {"Poste occupé : ", s(u.getFonction())}, {"Durée du stage : ", e.getDureeStageTexte()},
+                {"Direction/Département/service/Agence : ", dir}, {"Encadreur de Stage : ", nom(e.getEvaluateur())}};
+        return new String[][]{{"Nom et Prénom du salarié : ", nom}, {"Date d'embauche : ", d(e.getDateEmbauche())}, {"Poste occupé : ", s(u.getFonction())}, {"", ""},
+                {"Direction/Département/service/Agence : ", dir}, {"Supérieur hiérarchique : ", nom(e.getEvaluateur())}};
+    }
     private static final String DIRECTION = "Département des Ressources Humaines";
     private static final DateTimeFormatter D = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String[] NIVEAUX = {"TB", "B", "P", "I", "PC"};
@@ -61,7 +74,7 @@ public class FicheEssaiExportService implements Serializable {
     /** Cases « Type de contrat » de l'en-tête. */
     private static String[][] cases(EvaluationEssai e) {
         String t = e.getTypeEvaluation() == null ? EvaluationEssai.FIN_ESSAI_CDI : e.getTypeEvaluation();
-        if (e.isFinStage()) return new String[][]{{"X", "Stage - Fin de période de stage"}};
+        if (e.isFinStage()) return new String[][]{{Users.STAGE_ACADEMIQUE.equals(e.getTypeStage()) ? "X" : "", "Académique"}, {Users.STAGE_PROFESSIONNEL.equals(e.getTypeStage()) ? "X" : "", "Professionnel"}};
         return new String[][]{{t.equals(EvaluationEssai.FIN_ESSAI_CDD) ? "X" : "", "CDD Fin Période d'essai"},
                 {t.equals(EvaluationEssai.FIN_CDD) ? "X" : "", "CDD Fin de contrat"},
                 {t.equals(EvaluationEssai.FIN_ESSAI_CDI) ? "X" : "", "CDI Fin Période d'essai"}};
@@ -77,9 +90,8 @@ public class FicheEssaiExportService implements Serializable {
     }
     /** Lignes « libellé : valeur » de la section III. */
     private static String[][] contrat(EvaluationEssai e) {
-        if (e.isFinStage()) return new String[][]{{"Début du stage en cours : ", d(e.getDateDebutContrat())}, {"Fin du stage en cours : ", d(e.getDateFinContrat())},
-                {"Reconductions effectuées : ", e.getNbProrogations() == null ? "0" : String.valueOf(e.getNbProrogations())},
-                {"Début de la prochaine période : ", d(e.getDebutProchainePeriode())}, {"Fin de la prochaine période : ", d(e.getNouvelleEcheance())}};
+        if (e.isFinStage()) return new String[][]{{"Date de début du contrat de stage : ", d(e.getDateDebutContrat())}, {"Date de fin de contrat de stage : ", d(e.getDateFinContrat())},
+                {"Début de la prochaine période de stage : ", d(e.getDebutProchainePeriode())}, {"Fin de la prochaine période de stage : ", d(e.getNouvelleEcheance())}};
         if (e.isFinCdd()) return new String[][]{{"Date de début du contrat : ", d(e.getDateDebutContrat())}, {"Echéance du présent contrat : ", d(e.getDateFinContrat())},
                 {"Date limite légale du contrat : ", d(e.getDateLimiteContrat())}, {"Nombre de prorogations effectuées : ", e.getNbProrogations() == null ? "0" : String.valueOf(e.getNbProrogations())}};
         return new String[][]{{"Date de début du contrat : ", d(e.getDateDebutContrat())}, {"Date de fin de période d'essai : ", d(e.getDateFinEssai())}};
@@ -115,7 +127,7 @@ public class FicheEssaiExportService implements Serializable {
             Color navy = rgb(NAVY), head = rgb(HEAD), band = rgb(BAND), frame = rgb(FRAME), black = rgb(BLACK);
             doc.setFont(reg).setFontSize(8).setFontColor(navy);
             byte[] lg = logo();
-            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new FicheObjectifsExportService.PageDecor(lg == null ? null : ImageDataFactory.create(lg), bold, reg, frame, PIED, DIRECTION));
+            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new FicheObjectifsExportService.PageDecor(lg == null ? null : ImageDataFactory.create(lg), bold, reg, frame, pied(e), DIRECTION));
             SolidBorder b = new SolidBorder(frame, 0.75f);
 
             // Titre
@@ -123,24 +135,22 @@ public class FicheEssaiExportService implements Serializable {
             tt.addCell(nb());
             Cell titre = new Cell().setBorder(new SolidBorder(black, 1.2f)).setBorderRadius(new com.itextpdf.layout.properties.BorderRadius(6)).setPadding(5).setTextAlignment(TextAlignment.CENTER);
             titre.add(new Paragraph("FICHE D'EVALUATION INDIVIDUELLE").setFont(bold).setFontSize(10.5f).setMargin(0));
-            titre.add(new Paragraph(e.isFinStage() ? "(Stagiaire - fin de période de stage)" : "(Personnel en CDD ou en Période d'essai)").setFont(bold).setFontSize(9).setMargin(0));
+            titre.add(new Paragraph(e.isFinStage() ? "(Stagiaire)" : "(Personnel en CDD ou en Période d'essai)").setFont(bold).setFontSize(9).setMargin(0));
             tt.addCell(titre);
             doc.add(tt);
 
             // En-tête
             Users u = e.getSalarie();
             Table id = new Table(UnitValue.createPercentArray(new float[]{55, 45})).useAllAvailableWidth();
-            String[][] kv = {{"Nom et Prénom du salarié : ", s(u.getNom()).toUpperCase() + " " + s(u.getPrenom()) + (s(u.getPostnom()).isBlank() ? "" : " " + u.getPostnom())},
-                    {"Date d'embauche : ", d(e.getDateEmbauche())}, {"Poste occupé : ", s(u.getFonction())}, {"", ""},
-                    {"Direction/Département/service/Agence : ", u.getDirection() == null ? "" : u.getDirection().getNom()}, {"Supérieur hiérarchique : ", nom(e.getEvaluateur())}};
+            String[][] kv = entete(e);
             for (String[] p : kv) id.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text(p[0]).setFont(bold)).add(new Text(p[1]))));
             Cell tc = new Cell(1, 2).setBorder(b).setPadding(3);
-            Paragraph tp = new Paragraph().setMargin(0).add(new Text("Type de contrat :   ").setFont(bold));
+            Paragraph tp = new Paragraph().setMargin(0).add(new Text(e.isFinStage() ? "Type de Stage :   " : "Type de contrat :   ").setFont(bold));
             for (String[] c : cases(e)) tp.add(new Text("[" + (c[0].isEmpty() ? "  " : "X") + "] ").setFont(bold)).add(new Text(c[1] + "        "));
             tc.add(tp);
             id.addCell(tc);
-            id.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text("Date de début présent contrat : ").setFont(bold)).add(new Text(d(e.getDateDebutContrat())))));
-            id.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text("Date de fin présent contrat : ").setFont(bold)).add(new Text(e.getDateFinContrat() == null ? (e.isFinCdd() ? "" : "durée indéterminée") : d(e.getDateFinContrat())))));
+            id.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text(e.isFinStage() ? "Date de début de contrat de stage : " : "Date de début présent contrat : ").setFont(bold)).add(new Text(d(e.getDateDebutContrat())))));
+            id.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text(e.isFinStage() ? "Date de fin de contrat de stage : " : "Date de fin présent contrat : ").setFont(bold)).add(new Text(e.getDateFinContrat() == null ? (e.isFinCdd() ? "" : "durée indéterminée") : d(e.getDateFinContrat())))));
             doc.add(id);
 
             // I. Rappel des objectifs
@@ -172,7 +182,7 @@ public class FicheEssaiExportService implements Serializable {
             doc.add(t);
 
             // II. Intégration
-            doc.add(titreSection("II- INTEGRATION DU SALARIE DANS L'ENVIRONNEMENT PROFESSIONNEL", bold));
+            doc.add(titreSection(e.isFinStage() ? "II- INTEGRATION DU STAGIAIRE DANS L'ENVIRONNEMENT PROFESSIONNEL" : "II- INTEGRATION DU SALARIE DANS L'ENVIRONNEMENT PROFESSIONNEL", bold));
             String[] nv = niveaux(e);
             doc.add(new Paragraph(e.isNotationTb() ? "TB= Très Bien,  B= Bien, P= Passable, I = Insuffisant, PC= Pas Concerné" : "A= Acquis, EA= En cours d'acquisition, NA= Non acquis, NM= Non mesuré").setFont(ital).setFontSize(6.5f).setMargin(0).setMarginBottom(2));
             float[] wg = new float[2 + nv.length]; wg[0] = 42; for (int i = 0; i < nv.length; i++) wg[1 + i] = 5; wg[wg.length - 1] = 58 - 5 * nv.length;
@@ -183,8 +193,8 @@ public class FicheEssaiExportService implements Serializable {
             for (String n : nv) g.addHeaderCell(hcell(b, head, 1, 1).add(new Paragraph(n).setFont(bold).setFontSize(7).setMargin(0)));
             for (EvaluationEssaiCritere k : e.getCriteresCompetences()) {
                 if (e.debutFamille(k)) g.addCell(new Cell(1, wg.length).setBorder(b).setBackgroundColor(band).setPadding(3).add(new Paragraph(k.getFamilleLabel().toUpperCase()).setFont(bold).setMargin(0)));
-                if (e.isMaf070() && e.debutGroupe(k)) g.addCell(new Cell(1, wg.length).setBorder(b).setPaddingLeft(12).setPadding(2).add(new Paragraph(k.getDescription()).setFont(bold).setFontSize(7.5f).setMargin(0)));
-                g.addCell(new Cell().setBorder(b).setPadding(2).setPaddingLeft(e.isMaf070() && !s(k.getDescription()).isBlank() ? 22 : 6).add(new Paragraph(s(k.getLibelle())).setFontSize(7.5f).setMargin(0)));
+                if (e.isNotationTb() && e.debutGroupe(k)) g.addCell(new Cell(1, wg.length).setBorder(b).setPaddingLeft(12).setPadding(2).add(new Paragraph(k.getDescription()).setFont(bold).setFontSize(7.5f).setMargin(0)));
+                g.addCell(new Cell().setBorder(b).setPadding(2).setPaddingLeft(e.isNotationTb() && !s(k.getDescription()).isBlank() ? 22 : 6).add(new Paragraph(s(k.getLibelle())).setFontSize(7.5f).setMargin(0)));
                 for (String n : nv) g.addCell(new Cell().setBorder(b).setTextAlignment(TextAlignment.CENTER).setVerticalAlignment(VerticalAlignment.MIDDLE).add(new Paragraph(n.equals(k.getNiveau()) ? "X" : "").setFont(bold).setMargin(0)));
                 g.addCell(new Cell().setBorder(b).setPadding(2).add(new Paragraph(s(k.getCommentaire())).setFontSize(7).setMargin(0)));
             }
@@ -197,12 +207,12 @@ public class FicheEssaiExportService implements Serializable {
             if (!s(e.getCommentaireSalarie()).isBlank()) apc.add(new Paragraph().setMarginTop(6).setMarginBottom(0).add(new Text("Commentaire du collaborateur : ").setFont(bold)).add(new Text(e.getCommentaireSalarie())));
             ap.addCell(apc);
             doc.add(ap);
-            doc.add(signatures(b, bold, ital, "Signature du Collaborateur", signSalarie(e), "Signature du Supérieur hiérarchique direct", signN1(e)));
+            doc.add(signatures(b, bold, ital, e.isFinStage() ? "Signature du Stagiaire" : "Signature du Collaborateur", signSalarie(e), e.isFinStage() ? "Signature de l'Encadreur de Stage" : "Signature du Supérieur hiérarchique direct", signN1(e)));
 
             // III. Suite à donner
             Table su = new Table(UnitValue.createPercentArray(new float[]{50, 50})).useAllAvailableWidth().setMarginTop(12).setKeepTogether(true);
-            su.addCell(new Cell(1, 2).setBorder(Border.NO_BORDER).setPadding(0).add(titreSection(e.isFinStage() ? "III- SUITE A DONNER AU STAGE" : "III- SUITE A DONNER AU CONTRAT DE TRAVAIL", bold)));
-            su.addCell(new Cell(1, 2).setBorder(b).setBackgroundColor(head).setPadding(3).setTextAlignment(TextAlignment.CENTER).add(new Paragraph(e.isFinStage() ? "STAGE" : e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)").setFont(bold).setMargin(0)));
+            su.addCell(new Cell(1, 2).setBorder(Border.NO_BORDER).setPadding(0).add(titreSection(e.isFinStage() ? "III- SUITE A DONNER AU CONTRAT DE STAGE" : "III- SUITE A DONNER AU CONTRAT DE TRAVAIL", bold)));
+            su.addCell(new Cell(1, 2).setBorder(b).setBackgroundColor(head).setPadding(3).setTextAlignment(TextAlignment.CENTER).add(new Paragraph(e.isFinStage() ? "FIN DE STAGE" : e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)").setFont(bold).setMargin(0)));
             for (String[] p : contrat(e)) su.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text(p[0]).setFont(bold)).add(new Text(p[1]))));
             Paragraph dp = new Paragraph().setMargin(0).add(new Text("Décision :   ").setFont(bold));
             for (String[] c : decisions(e)) dp.add(new Text("[" + (c[0].isEmpty() ? "  " : "X") + "] ").setFont(bold)).add(new Text(c[1] + "        "));
@@ -211,7 +221,7 @@ public class FicheEssaiExportService implements Serializable {
             su.addCell(dc);
             su.addCell(new Cell(1, 2).setBorder(b).setPadding(3).setMinHeight(30).add(new Paragraph().setMargin(0).add(new Text("Motif : ").setFont(bold)).add(new Text(s(e.getMotifDecision())))));
             doc.add(su);
-            doc.add(signatures(b, bold, ital, "Date et Signature du Supérieur Hiérarchique", signN1(e), "Date et Signature du Directeur", signDirecteur(e)));
+            doc.add(signatures(b, bold, ital, e.isFinStage() ? "Date et Signature de l'Encadreur de Stage" : "Date et Signature du Supérieur Hiérarchique", signN1(e), e.isFinStage() ? "Date et Signature du Responsable de l'Entité" : "Date et Signature du Directeur", signDirecteur(e)));
 
             List<String[]> ci = circuit(e);
             if (!ci.isEmpty()) {
@@ -255,7 +265,7 @@ public class FicheEssaiExportService implements Serializable {
             run(header.createParagraph(), DIRECTION, false, 6.5, BLACK);
             XWPFFooter footer = doc.createFooter(HeaderFooterType.DEFAULT);
             XWPFParagraph fp = footer.createParagraph(); fp.setAlignment(ParagraphAlignment.CENTER);
-            run(fp, PIED + "      ", true, 6.5, BLACK);
+            run(fp, pied(e) + "      ", true, 6.5, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE ");
             CTR fr = fld.addNewR(); CTRPr frp = fr.addNewRPr(); frp.addNewColor().setVal("0070C0"); frp.addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
 
@@ -263,21 +273,19 @@ public class FicheEssaiExportService implements Serializable {
             XWPFTable tt = doc.createTable(1, 2); noBorders(tt); widths(tt, 3700, 6606);
             XWPFTableCell tc = tt.getRow(0).getCell(1); borders(tc, 12, BLACK);
             XWPFParagraph t1 = tc.getParagraphs().get(0); t1.setAlignment(ParagraphAlignment.CENTER); t1.setSpacingBefore(80); run(t1, "FICHE D'EVALUATION INDIVIDUELLE", true, 10.5, NAVY);
-            XWPFParagraph t2 = tc.addParagraph(); t2.setAlignment(ParagraphAlignment.CENTER); t2.setSpacingAfter(80); run(t2, e.isFinStage() ? "(Stagiaire - fin de période de stage)" : "(Personnel en CDD ou en Période d'essai)", true, 9, NAVY);
+            XWPFParagraph t2 = tc.addParagraph(); t2.setAlignment(ParagraphAlignment.CENTER); t2.setSpacingAfter(80); run(t2, e.isFinStage() ? "(Stagiaire)" : "(Personnel en CDD ou en Période d'essai)", true, 9, NAVY);
             spacer(doc, 120);
 
             // En-tête
             Users u = e.getSalarie();
             XWPFTable id = doc.createTable(5, 2); thinBorders(id, FRAME); widths(id, 5600, 4706);
-            String[][] kv = {{"Nom et Prénom du salarié : ", s(u.getNom()).toUpperCase() + " " + s(u.getPrenom()) + (s(u.getPostnom()).isBlank() ? "" : " " + u.getPostnom())},
-                    {"Date d'embauche : ", d(e.getDateEmbauche())}, {"Poste occupé : ", s(u.getFonction())}, {"", ""},
-                    {"Direction/Département/service/Agence : ", u.getDirection() == null ? "" : u.getDirection().getNom()}, {"Supérieur hiérarchique : ", nom(e.getEvaluateur())}};
+            String[][] kv = entete(e);
             for (int i = 0; i < 6; i++) { XWPFParagraph p = id.getRow(i / 2).getCell(i % 2).getParagraphs().get(0); run(p, kv[i][0], true, 8, NAVY); run(p, kv[i][1], false, 8, NAVY); }
             mergeRange(id.getRow(3), 0, 1);
-            XWPFParagraph tp = id.getRow(3).getCell(0).getParagraphs().get(0); run(tp, "Type de contrat :   ", true, 8, NAVY);
+            XWPFParagraph tp = id.getRow(3).getCell(0).getParagraphs().get(0); run(tp, e.isFinStage() ? "Type de Stage :   " : "Type de contrat :   ", true, 8, NAVY);
             for (String[] c : cases(e)) { run(tp, c[0].isEmpty() ? "☐ " : "☒ ", true, 9, NAVY); run(tp, c[1] + "        ", false, 8, NAVY); }
-            XWPFParagraph dd1 = id.getRow(4).getCell(0).getParagraphs().get(0); run(dd1, "Date de début présent contrat : ", true, 8, NAVY); run(dd1, d(e.getDateDebutContrat()), false, 8, NAVY);
-            XWPFParagraph dd2 = id.getRow(4).getCell(1).getParagraphs().get(0); run(dd2, "Date de fin présent contrat : ", true, 8, NAVY);
+            XWPFParagraph dd1 = id.getRow(4).getCell(0).getParagraphs().get(0); run(dd1, e.isFinStage() ? "Date de début de contrat de stage : " : "Date de début présent contrat : ", true, 8, NAVY); run(dd1, d(e.getDateDebutContrat()), false, 8, NAVY);
+            XWPFParagraph dd2 = id.getRow(4).getCell(1).getParagraphs().get(0); run(dd2, e.isFinStage() ? "Date de fin de contrat de stage : " : "Date de fin présent contrat : ", true, 8, NAVY);
             run(dd2, e.getDateFinContrat() == null ? (e.isFinCdd() ? "" : "durée indéterminée") : d(e.getDateFinContrat()), false, 8, NAVY);
 
             // I. Objectifs
@@ -311,7 +319,7 @@ public class FicheEssaiExportService implements Serializable {
             mergeCells(h0, 2, 9);
 
             // II. Intégration
-            titreW(doc, "II- INTEGRATION DU SALARIE DANS L'ENVIRONNEMENT PROFESSIONNEL");
+            titreW(doc, e.isFinStage() ? "II- INTEGRATION DU STAGIAIRE DANS L'ENVIRONNEMENT PROFESSIONNEL" : "II- INTEGRATION DU SALARIE DANS L'ENVIRONNEMENT PROFESSIONNEL");
             String[] nv = niveaux(e);
             legendeW(doc, e.isNotationTb() ? "TB= Très Bien,  B= Bien, P= Passable, I = Insuffisant, PC= Pas Concerné" : "A= Acquis, EA= En cours d'acquisition, NA= Non acquis, NM= Non mesuré");
             int cols = 2 + nv.length;
@@ -325,9 +333,9 @@ public class FicheEssaiExportService implements Serializable {
             for (int i = 0; i < nv.length; i++) centerRun(g1.getCell(1 + i), nv[i], true, 7, BLACK);
             for (EvaluationEssaiCritere k : e.getCriteresCompetences()) {
                 if (e.debutFamille(k)) { XWPFTableRow fr2 = g.createRow(); fr2.getCell(0).setColor(BAND); run(fr2.getCell(0).getParagraphs().get(0), k.getFamilleLabel().toUpperCase(), true, 7.5, NAVY); mergeCells(fr2, 0, cols - 1); }
-                if (e.isMaf070() && e.debutGroupe(k)) { XWPFTableRow sr = g.createRow(); XWPFParagraph sp = sr.getCell(0).getParagraphs().get(0); sp.setIndentationLeft(200); run(sp, k.getDescription(), true, 7.5, NAVY); mergeCells(sr, 0, cols - 1); }
+                if (e.isNotationTb() && e.debutGroupe(k)) { XWPFTableRow sr = g.createRow(); XWPFParagraph sp = sr.getCell(0).getParagraphs().get(0); sp.setIndentationLeft(200); run(sp, k.getDescription(), true, 7.5, NAVY); mergeCells(sr, 0, cols - 1); }
                 XWPFTableRow r = g.createRow();
-                XWPFParagraph lp = r.getCell(0).getParagraphs().get(0); if (e.isMaf070() && !s(k.getDescription()).isBlank()) lp.setIndentationLeft(440);
+                XWPFParagraph lp = r.getCell(0).getParagraphs().get(0); if (e.isNotationTb() && !s(k.getDescription()).isBlank()) lp.setIndentationLeft(440);
                 run(lp, s(k.getLibelle()), false, 7.5, NAVY);
                 for (int i = 0; i < nv.length; i++) { vcenter(r.getCell(1 + i)); centerRun(r.getCell(1 + i), nv[i].equals(k.getNiveau()) ? "X" : "", true, 8, NAVY); }
                 run(r.getCell(cols - 1).getParagraphs().get(0), s(k.getCommentaire()), false, 7, NAVY);
@@ -341,13 +349,13 @@ public class FicheEssaiExportService implements Serializable {
             ap.getRow(1).setHeight(1100);
             run(ap.getRow(1).getCell(0).getParagraphs().get(0), s(e.getCommentaireEvaluateur()), false, 8, NAVY);
             if (!s(e.getCommentaireSalarie()).isBlank()) { XWPFParagraph cp = ap.getRow(1).getCell(0).addParagraph(); cp.setSpacingBefore(100); run(cp, "Commentaire du collaborateur : ", true, 8, NAVY); run(cp, e.getCommentaireSalarie(), false, 8, NAVY); }
-            signaturesW(doc, "Signature du Collaborateur", signSalarie(e), "Signature du Supérieur hiérarchique direct", signN1(e));
+            signaturesW(doc, e.isFinStage() ? "Signature du Stagiaire" : "Signature du Collaborateur", signSalarie(e), e.isFinStage() ? "Signature de l'Encadreur de Stage" : "Signature du Supérieur hiérarchique direct", signN1(e));
 
             // III. Suite à donner
-            titreW(doc, e.isFinStage() ? "III- SUITE A DONNER AU STAGE" : "III- SUITE A DONNER AU CONTRAT DE TRAVAIL");
+            titreW(doc, e.isFinStage() ? "III- SUITE A DONNER AU CONTRAT DE STAGE" : "III- SUITE A DONNER AU CONTRAT DE TRAVAIL");
             String[][] ct = contrat(e);
             XWPFTable su = doc.createTable(1 + (ct.length + 1) / 2 + 2, 2); thinBorders(su, FRAME); widths(su, 5153, 5153);
-            su.getRow(0).getCell(0).setColor(HEAD); centerRun(su.getRow(0).getCell(0), e.isFinStage() ? "STAGE" : e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)", true, 8, BLACK); mergeCells(su.getRow(0), 0, 1);
+            su.getRow(0).getCell(0).setColor(HEAD); centerRun(su.getRow(0).getCell(0), e.isFinStage() ? "FIN DE STAGE" : e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)", true, 8, BLACK); mergeCells(su.getRow(0), 0, 1);
             for (int i = 0; i < ct.length; i++) { XWPFParagraph p = su.getRow(1 + i / 2).getCell(i % 2).getParagraphs().get(0); run(p, ct[i][0], true, 8, NAVY); run(p, ct[i][1], false, 8, NAVY); }
             int rd = 1 + (ct.length + 1) / 2;
             XWPFParagraph dp = su.getRow(rd).getCell(0).getParagraphs().get(0); run(dp, "Décision :   ", true, 8, NAVY);
@@ -357,7 +365,7 @@ public class FicheEssaiExportService implements Serializable {
             su.getRow(rd + 1).setHeight(600);
             XWPFParagraph mp = su.getRow(rd + 1).getCell(0).getParagraphs().get(0); run(mp, "Motif : ", true, 8, NAVY); run(mp, s(e.getMotifDecision()), false, 8, NAVY);
             mergeCells(su.getRow(rd + 1), 0, 1);
-            signaturesW(doc, "Date et Signature du Supérieur Hiérarchique", signN1(e), "Date et Signature du Directeur", signDirecteur(e));
+            signaturesW(doc, e.isFinStage() ? "Date et Signature de l'Encadreur de Stage" : "Date et Signature du Supérieur Hiérarchique", signN1(e), e.isFinStage() ? "Date et Signature du Responsable de l'Entité" : "Date et Signature du Directeur", signDirecteur(e));
 
             List<String[]> ci = circuit(e);
             if (!ci.isEmpty()) {

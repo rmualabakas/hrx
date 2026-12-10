@@ -247,6 +247,14 @@
                         <ui:fragment rendered="#{userAdminView.edit.stagiaire}">
                             <div class="hx-field__grid hx-field__grid--3">
                                 <div class="hx-field">
+                                    <p:outputLabel for="uTypeStage" value="Type de stage"/>
+                                    <p:selectOneMenu id="uTypeStage" value="#{userAdminView.edit.typeStage}" styleClass="hx-select">
+                                        <f:selectItem itemLabel="—" itemValue="#{null}" noSelectionOption="true"/>
+                                        <f:selectItem itemLabel="Académique" itemValue="ACADEMIQUE"/>
+                                        <f:selectItem itemLabel="Professionnel" itemValue="PROFESSIONNEL"/>
+                                    </p:selectOneMenu>
+                                </div>
+                                <div class="hx-field">
                                     <p:outputLabel for="uRecond" value="Reconductions effectuées"/>
                                     <p:inputNumber id="uRecond" value="#{userAdminView.edit.nbProrogations}" decimalPlaces="0" minValue="0" maxValue="20"/>
                                 </div>
