@@ -56,11 +56,12 @@ public class FicheEssaiExportService implements Serializable {
     private static String d(LocalDate x) { return x == null ? "" : x.format(D); }
     private static String dh(Date x) { return x == null ? "" : new SimpleDateFormat("dd/MM/yyyy HH:mm").format(x); }
     private static String nom(Users u) { return u == null ? "" : u.getNomComplet(); }
-    private static String[] niveaux(EvaluationEssai e) { return e.isMaf070() ? NIVEAUX : NIVEAUX_ANCIENS; }
+    private static String[] niveaux(EvaluationEssai e) { return e.isNotationTb() ? NIVEAUX : NIVEAUX_ANCIENS; }
 
     /** Cases « Type de contrat » de l'en-tête. */
     private static String[][] cases(EvaluationEssai e) {
         String t = e.getTypeEvaluation() == null ? EvaluationEssai.FIN_ESSAI_CDI : e.getTypeEvaluation();
+        if (e.isFinStage()) return new String[][]{{"X", "Stage - Fin de période de stage"}};
         return new String[][]{{t.equals(EvaluationEssai.FIN_ESSAI_CDD) ? "X" : "", "CDD Fin Période d'essai"},
                 {t.equals(EvaluationEssai.FIN_CDD) ? "X" : "", "CDD Fin de contrat"},
                 {t.equals(EvaluationEssai.FIN_ESSAI_CDI) ? "X" : "", "CDI Fin Période d'essai"}};
@@ -68,7 +69,7 @@ public class FicheEssaiExportService implements Serializable {
     /** Cases « Décision » de la section III, selon le type de contrat. */
     private static String[][] decisions(EvaluationEssai e) {
         List<String[]> l = new ArrayList<>();
-        for (String code : e.isFinCdd() ? List.of(EvaluationEssai.RENOUVELER, EvaluationEssai.FIN_CONTRAT)
+        for (String code : e.isFinStage() ? e.getDecisionsPossibles() : e.isFinCdd() ? List.of(EvaluationEssai.RENOUVELER, EvaluationEssai.FIN_CONTRAT)
                 : List.of(EvaluationEssai.CONFIRMER_CDD, EvaluationEssai.FIN_CONTRAT, EvaluationEssai.CONFIRMER_CDI))
             l.add(new String[]{code.equals(e.getDecision()) ? "X" : "", EvaluationEssai.decisionLabel(code)});
         if (e.getDecision() != null && l.stream().noneMatch(x -> "X".equals(x[0]))) l.add(new String[]{"X", e.getDecisionLabel()});
@@ -76,6 +77,9 @@ public class FicheEssaiExportService implements Serializable {
     }
     /** Lignes « libellé : valeur » de la section III. */
     private static String[][] contrat(EvaluationEssai e) {
+        if (e.isFinStage()) return new String[][]{{"Début du stage en cours : ", d(e.getDateDebutContrat())}, {"Fin du stage en cours : ", d(e.getDateFinContrat())},
+                {"Reconductions effectuées : ", e.getNbProrogations() == null ? "0" : String.valueOf(e.getNbProrogations())},
+                {"Début de la prochaine période : ", d(e.getDebutProchainePeriode())}, {"Fin de la prochaine période : ", d(e.getNouvelleEcheance())}};
         if (e.isFinCdd()) return new String[][]{{"Date de début du contrat : ", d(e.getDateDebutContrat())}, {"Echéance du présent contrat : ", d(e.getDateFinContrat())},
                 {"Date limite légale du contrat : ", d(e.getDateLimiteContrat())}, {"Nombre de prorogations effectuées : ", e.getNbProrogations() == null ? "0" : String.valueOf(e.getNbProrogations())}};
         return new String[][]{{"Date de début du contrat : ", d(e.getDateDebutContrat())}, {"Date de fin de période d'essai : ", d(e.getDateFinEssai())}};
@@ -119,7 +123,7 @@ public class FicheEssaiExportService implements Serializable {
             tt.addCell(nb());
             Cell titre = new Cell().setBorder(new SolidBorder(black, 1.2f)).setBorderRadius(new com.itextpdf.layout.properties.BorderRadius(6)).setPadding(5).setTextAlignment(TextAlignment.CENTER);
             titre.add(new Paragraph("FICHE D'EVALUATION INDIVIDUELLE").setFont(bold).setFontSize(10.5f).setMargin(0));
-            titre.add(new Paragraph("(Personnel en CDD ou en Période d'essai)").setFont(bold).setFontSize(9).setMargin(0));
+            titre.add(new Paragraph(e.isFinStage() ? "(Stagiaire - fin de période de stage)" : "(Personnel en CDD ou en Période d'essai)").setFont(bold).setFontSize(9).setMargin(0));
             tt.addCell(titre);
             doc.add(tt);
 
@@ -170,7 +174,7 @@ public class FicheEssaiExportService implements Serializable {
             // II. Intégration
             doc.add(titreSection("II- INTEGRATION DU SALARIE DANS L'ENVIRONNEMENT PROFESSIONNEL", bold));
             String[] nv = niveaux(e);
-            doc.add(new Paragraph(e.isMaf070() ? "TB= Très Bien,  B= Bien, P= Passable, I = Insuffisant, PC= Pas Concerné" : "A= Acquis, EA= En cours d'acquisition, NA= Non acquis, NM= Non mesuré").setFont(ital).setFontSize(6.5f).setMargin(0).setMarginBottom(2));
+            doc.add(new Paragraph(e.isNotationTb() ? "TB= Très Bien,  B= Bien, P= Passable, I = Insuffisant, PC= Pas Concerné" : "A= Acquis, EA= En cours d'acquisition, NA= Non acquis, NM= Non mesuré").setFont(ital).setFontSize(6.5f).setMargin(0).setMarginBottom(2));
             float[] wg = new float[2 + nv.length]; wg[0] = 42; for (int i = 0; i < nv.length; i++) wg[1 + i] = 5; wg[wg.length - 1] = 58 - 5 * nv.length;
             Table g = new Table(UnitValue.createPercentArray(wg)).useAllAvailableWidth();
             g.addHeaderCell(hcell(b, head, 1, 2).add(new Paragraph("COMPETENCES").setFont(bold).setMargin(0)));
@@ -197,8 +201,8 @@ public class FicheEssaiExportService implements Serializable {
 
             // III. Suite à donner
             Table su = new Table(UnitValue.createPercentArray(new float[]{50, 50})).useAllAvailableWidth().setMarginTop(12).setKeepTogether(true);
-            su.addCell(new Cell(1, 2).setBorder(Border.NO_BORDER).setPadding(0).add(titreSection("III- SUITE A DONNER AU CONTRAT DE TRAVAIL", bold)));
-            su.addCell(new Cell(1, 2).setBorder(b).setBackgroundColor(head).setPadding(3).setTextAlignment(TextAlignment.CENTER).add(new Paragraph(e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)").setFont(bold).setMargin(0)));
+            su.addCell(new Cell(1, 2).setBorder(Border.NO_BORDER).setPadding(0).add(titreSection(e.isFinStage() ? "III- SUITE A DONNER AU STAGE" : "III- SUITE A DONNER AU CONTRAT DE TRAVAIL", bold)));
+            su.addCell(new Cell(1, 2).setBorder(b).setBackgroundColor(head).setPadding(3).setTextAlignment(TextAlignment.CENTER).add(new Paragraph(e.isFinStage() ? "STAGE" : e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)").setFont(bold).setMargin(0)));
             for (String[] p : contrat(e)) su.addCell(new Cell().setBorder(b).setPadding(3).add(new Paragraph().setMargin(0).add(new Text(p[0]).setFont(bold)).add(new Text(p[1]))));
             Paragraph dp = new Paragraph().setMargin(0).add(new Text("Décision :   ").setFont(bold));
             for (String[] c : decisions(e)) dp.add(new Text("[" + (c[0].isEmpty() ? "  " : "X") + "] ").setFont(bold)).add(new Text(c[1] + "        "));
@@ -259,7 +263,7 @@ public class FicheEssaiExportService implements Serializable {
             XWPFTable tt = doc.createTable(1, 2); noBorders(tt); widths(tt, 3700, 6606);
             XWPFTableCell tc = tt.getRow(0).getCell(1); borders(tc, 12, BLACK);
             XWPFParagraph t1 = tc.getParagraphs().get(0); t1.setAlignment(ParagraphAlignment.CENTER); t1.setSpacingBefore(80); run(t1, "FICHE D'EVALUATION INDIVIDUELLE", true, 10.5, NAVY);
-            XWPFParagraph t2 = tc.addParagraph(); t2.setAlignment(ParagraphAlignment.CENTER); t2.setSpacingAfter(80); run(t2, "(Personnel en CDD ou en Période d'essai)", true, 9, NAVY);
+            XWPFParagraph t2 = tc.addParagraph(); t2.setAlignment(ParagraphAlignment.CENTER); t2.setSpacingAfter(80); run(t2, e.isFinStage() ? "(Stagiaire - fin de période de stage)" : "(Personnel en CDD ou en Période d'essai)", true, 9, NAVY);
             spacer(doc, 120);
 
             // En-tête
@@ -309,7 +313,7 @@ public class FicheEssaiExportService implements Serializable {
             // II. Intégration
             titreW(doc, "II- INTEGRATION DU SALARIE DANS L'ENVIRONNEMENT PROFESSIONNEL");
             String[] nv = niveaux(e);
-            legendeW(doc, e.isMaf070() ? "TB= Très Bien,  B= Bien, P= Passable, I = Insuffisant, PC= Pas Concerné" : "A= Acquis, EA= En cours d'acquisition, NA= Non acquis, NM= Non mesuré");
+            legendeW(doc, e.isNotationTb() ? "TB= Très Bien,  B= Bien, P= Passable, I = Insuffisant, PC= Pas Concerné" : "A= Acquis, EA= En cours d'acquisition, NA= Non acquis, NM= Non mesuré");
             int cols = 2 + nv.length;
             int[] wg = new int[cols]; wg[0] = 4300; for (int i = 0; i < nv.length; i++) wg[1 + i] = 520; wg[cols - 1] = 10306 - 4300 - 520 * nv.length;
             XWPFTable g = doc.createTable(2, cols); thinBorders(g, FRAME); widths(g, wg);
@@ -340,10 +344,10 @@ public class FicheEssaiExportService implements Serializable {
             signaturesW(doc, "Signature du Collaborateur", signSalarie(e), "Signature du Supérieur hiérarchique direct", signN1(e));
 
             // III. Suite à donner
-            titreW(doc, "III- SUITE A DONNER AU CONTRAT DE TRAVAIL");
+            titreW(doc, e.isFinStage() ? "III- SUITE A DONNER AU STAGE" : "III- SUITE A DONNER AU CONTRAT DE TRAVAIL");
             String[][] ct = contrat(e);
             XWPFTable su = doc.createTable(1 + (ct.length + 1) / 2 + 2, 2); thinBorders(su, FRAME); widths(su, 5153, 5153);
-            su.getRow(0).getCell(0).setColor(HEAD); centerRun(su.getRow(0).getCell(0), e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)", true, 8, BLACK); mergeCells(su.getRow(0), 0, 1);
+            su.getRow(0).getCell(0).setColor(HEAD); centerRun(su.getRow(0).getCell(0), e.isFinStage() ? "STAGE" : e.isFinCdd() ? "CONTRAT A DUREE DETERMINEE" : "PERIODE D'ESSAI (CDD ou CDI)", true, 8, BLACK); mergeCells(su.getRow(0), 0, 1);
             for (int i = 0; i < ct.length; i++) { XWPFParagraph p = su.getRow(1 + i / 2).getCell(i % 2).getParagraphs().get(0); run(p, ct[i][0], true, 8, NAVY); run(p, ct[i][1], false, 8, NAVY); }
             int rd = 1 + (ct.length + 1) / 2;
             XWPFParagraph dp = su.getRow(rd).getCell(0).getParagraphs().get(0); run(dp, "Décision :   ", true, 8, NAVY);

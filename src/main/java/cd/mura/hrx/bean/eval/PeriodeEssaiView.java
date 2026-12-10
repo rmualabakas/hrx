@@ -204,7 +204,9 @@ public class PeriodeEssaiView implements Serializable {
 
     public LocalDate embauche(Users u) { return PeriodeEssaiService.local(u.getDateEmbauche()); }
     public LocalDate debutContrat(Users u) { return PeriodeEssaiService.debutContrat(u); }
-    public List<String> getNiveaux() { return courant != null && !courant.isMaf070() ? NIVEAUX : NIVEAUX_MAF070; }
+    /** Durée d'une période de stage (Paramètres), pour l'aide de la reconduction. */
+    public int getDureeStage() { return service.dureeStage(); }
+    public List<String> getNiveaux() { return courant != null && !courant.isNotationTb() ? NIVEAUX : NIVEAUX_MAF070; }
     public String niveauLabel(String n) {
         if (n == null) return "";
         return switch (n) {
@@ -241,7 +243,7 @@ public class PeriodeEssaiView implements Serializable {
         Users u = courant.getSalarie();
         String n = java.text.Normalizer.normalize((u.getNom() == null ? "" : u.getNom()) + "_" + (u.getPrenom() == null ? "" : u.getPrenom()), java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").replaceAll("[^A-Za-z0-9_]+", "_");
-        String type = courant.isFinCdd() ? "Fin_CDD" : "Fin_Essai";
+        String type = courant.isFinStage() ? "Fin_Stage" : courant.isFinCdd() ? "Fin_CDD" : "Fin_Essai";
         return "MAF070_Evaluation_" + type + "_" + n + "." + ext;
     }
 

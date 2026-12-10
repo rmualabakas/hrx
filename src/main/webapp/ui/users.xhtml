@@ -212,15 +212,21 @@
                                     <f:selectItem itemLabel="Non renseigné (CDI)" itemValue="#{null}" noSelectionOption="true"/>
                                     <f:selectItem itemLabel="CDI - durée indéterminée" itemValue="CDI"/>
                                     <f:selectItem itemLabel="CDD - durée déterminée" itemValue="CDD"/>
-                                    <p:ajax process="zoneContrat" update="zoneContrat"/>
+                                    <f:selectItem itemLabel="Stage" itemValue="STAGE"/>
+                                    <p:ajax process="zoneContrat" update="zoneContrat uEval" listener="#{userAdminView.contratModifie}"/>
                                 </p:selectOneMenu>
                             </div>
                             <div class="hx-field">
-                                <p:outputLabel for="uDebutCtr" value="Début du contrat en cours"/>
+                                <p:outputLabel for="uDebutCtr" value="#{userAdminView.edit.stagiaire ? 'Début du stage en cours' : 'Début du contrat en cours'}"/>
                                 <p:datePicker id="uDebutCtr" value="#{userAdminView.edit.dateDebutContrat}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2035" placeholder="date d'embauche par défaut">
-                                    <p:ajax event="dateSelect" process="@this" update="uFinEssaiAide"/>
+                                    <p:ajax event="dateSelect" process="@this" update="#{userAdminView.edit.stagiaire ? 'uFinStageAide' : 'uFinEssaiAide'}"/>
                                 </p:datePicker>
                             </div>
+                            <h:panelGroup layout="block" styleClass="hx-field" rendered="#{userAdminView.edit.stagiaire}">
+                                <p:outputLabel for="uFinStage" value="Fin du stage"/>
+                                <p:datePicker id="uFinStage" value="#{userAdminView.edit.dateFinContrat}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="2000:2040" placeholder="selon la durée paramétrée"/>
+                                <h:outputText id="uFinStageAide" styleClass="hx-field__help" value="#{userAdminView.finStageCalculee}"/>
+                            </h:panelGroup>
                             <h:panelGroup layout="block" styleClass="hx-field" rendered="#{userAdminView.edit.cdd}">
                                 <p:outputLabel for="uFinCtr" value="Échéance du CDD"/>
                                 <p:datePicker id="uFinCtr" value="#{userAdminView.edit.dateFinContrat}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="2000:2040"/>
@@ -238,7 +244,16 @@
                                 </div>
                             </div>
                         </ui:fragment>
-                        <div class="hx-field__grid hx-field__grid--3">
+                        <ui:fragment rendered="#{userAdminView.edit.stagiaire}">
+                            <div class="hx-field__grid hx-field__grid--3">
+                                <div class="hx-field">
+                                    <p:outputLabel for="uRecond" value="Reconductions effectuées"/>
+                                    <p:inputNumber id="uRecond" value="#{userAdminView.edit.nbProrogations}" decimalPlaces="0" minValue="0" maxValue="20"/>
+                                </div>
+                            </div>
+                            <p class="hx-field__help"><i class="pi pi-info-circle"></i> Un stagiaire n'a pas de période d'essai et ne participe pas aux campagnes annuelles : à l'approche de la fin du stage, son N+1 réalise l'évaluation de fin de stage, qui propose de reconduire le stage (avec la date de début de la période suivante) ou d'y mettre fin.</p>
+                        </ui:fragment>
+                        <h:panelGroup layout="block" styleClass="hx-field__grid hx-field__grid--3" rendered="#{not userAdminView.edit.stagiaire}">
                             <div class="hx-field hx-field--inline" style="align-self: end; padding-bottom: 8px;">
                                 <p:selectBooleanCheckbox id="uSansEssai" value="#{userAdminView.edit.sansPeriodeEssai}">
                                     <p:ajax process="zoneContrat" update="zoneContrat"/>
@@ -250,9 +265,9 @@
                                 <p:datePicker id="uFinEssai" value="#{userAdminView.edit.dateFinEssai}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="2000:2040" placeholder="selon la durée paramétrée"/>
                                 <h:outputText id="uFinEssaiAide" styleClass="hx-field__help" value="#{userAdminView.finEssaiCalculee}"/>
                             </h:panelGroup>
-                        </div>
+                        </h:panelGroup>
                     </h:panelGroup>
-                    <p class="hx-field__help"><i class="pi pi-info-circle"></i> La fin de la période d'essai et l'échéance du CDD déclenchent l'évaluation individuelle (fiche MAF 070) auprès du N+1.</p>
+                    <p class="hx-field__help"><i class="pi pi-info-circle"></i> La fin de la période d'essai, l'échéance du CDD et la fin du stage déclenchent l'évaluation individuelle auprès du N+1 (fiche MAF 070, ou fiche de fin de stage pour un stagiaire).</p>
 
                 </div>
                 <div class="hx-form hx-form-2col__col">

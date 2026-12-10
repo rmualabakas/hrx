@@ -95,7 +95,7 @@
                             </p:organigramNode>
 
                             <p:organigramNode type="directeur" skipLeafHandling="true" expandedIcon="pi pi-chevron-up" collapsedIcon="pi pi-chevron-down" styleClass="hx-org__node hx-org__node--dir">
-                                <div class="hx-org__card">
+                                <div class="hx-org__card #{organigrammeView.stagiaire(n.data.id()) ? 'is-stage' : ''}">
                                     <span class="hx-avatar hx-avatar--sm #{empty organigrammeView.photo(n.data.id()) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty organigrammeView.photo(n.data.id())}"><img src="#{organigrammeView.photo(n.data.id())}" alt=""/></ui:fragment><ui:fragment rendered="#{empty organigrammeView.photo(n.data.id())}">#{n.data.initiales()}</ui:fragment></span>
                                     <div class="hx-org__txt">
                                         <strong>#{n.data.nom()}</strong>
@@ -106,12 +106,13 @@
                             </p:organigramNode>
 
                             <p:organigramNode type="salarie" skipLeafHandling="true" expandedIcon="pi pi-chevron-up" collapsedIcon="pi pi-chevron-down" styleClass="hx-org__node">
-                                <div class="hx-org__card">
+                                <div class="hx-org__card #{organigrammeView.stagiaire(n.data.id()) ? 'is-stage' : ''}">
                                     <span class="hx-avatar hx-avatar--sm #{empty organigrammeView.photo(n.data.id()) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty organigrammeView.photo(n.data.id())}"><img src="#{organigrammeView.photo(n.data.id())}" alt=""/></ui:fragment><ui:fragment rendered="#{empty organigrammeView.photo(n.data.id())}">#{n.data.initiales()}</ui:fragment></span>
                                     <div class="hx-org__txt">
                                         <strong>#{n.data.nom()}</strong>
                                         <small>#{empty n.data.fonction() ? 'Fonction non renseignée' : n.data.fonction()}</small>
                                         <span class="hx-org__meta">
+                                            <ui:fragment rendered="#{organigrammeView.stagiaire(n.data.id())}"><b class="hx-org__badge hx-stage-badge">Stagiaire</b></ui:fragment>
                                             <ui:fragment rendered="#{not empty n.data.direction()}"><span>#{n.data.direction()}</span></ui:fragment>
                                             <ui:fragment rendered="#{n.data.effectif() gt 0}"><span title="#{n.data.directs()} direct(s), #{n.data.effectif()} au total"><i class="pi pi-users"></i> #{n.data.effectif()}</span></ui:fragment>
                                         </span>
@@ -140,7 +141,7 @@
                                                 <div class="hx-teamlist__who">
                                                     <span class="hx-avatar hx-avatar--sm #{empty organigrammeView.photo(l.poste().id()) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty organigrammeView.photo(l.poste().id())}"><img src="#{organigrammeView.photo(l.poste().id())}" alt=""/></ui:fragment><ui:fragment rendered="#{empty organigrammeView.photo(l.poste().id())}">#{l.poste().initiales()}</ui:fragment></span>
                                                     <div>
-                                                        <strong>#{l.poste().nom()}<ui:fragment rendered="#{l.poste().directeur()}"> <span class="hx-tag hx-tag--gold">directeur</span></ui:fragment></strong>
+                                                        <strong>#{l.poste().nom()}<ui:fragment rendered="#{l.poste().directeur()}"> <span class="hx-tag hx-tag--gold">directeur</span></ui:fragment><ui:fragment rendered="#{organigrammeView.stagiaire(l.poste().id())}"> <span class="hx-tag hx-stage-tag">stagiaire</span></ui:fragment></strong>
                                                         <small>#{empty l.poste().fonction() ? 'Fonction non renseignée' : l.poste().fonction()}</small>
                                                     </div>
                                                 </div>

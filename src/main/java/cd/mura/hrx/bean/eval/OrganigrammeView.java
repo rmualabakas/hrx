@@ -170,6 +170,9 @@ public class OrganigrammeView implements Serializable {
                 initiales(u), estDirecteur(u), enfants.getOrDefault(u.getId(), List.of()).size(), effectif(u.getId()), false, n1Ext);
     }
 
+    /** Vrai si le collaborateur est stagiaire (case en pointillés verts). */
+    public boolean stagiaire(int id) { Users u = parId.get(id); return u != null && u.isStagiaire(); }
+
     private boolean estDirecteur(Users u) { return u.getDirection() != null && u.getDirection().getDirigePar() == u.getId(); }
 
     private int effectif(int id) {

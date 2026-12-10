@@ -108,12 +108,13 @@
                 <ui:fragment rendered="#{equipeView.vue eq 'cartes'}">
                 <div class="hx-grid hx-grid--cards hx-grid--team">
                     <ui:repeat value="#{equipeView.membresFiltres}" var="u">
-                        <div class="hx-card hx-team #{u.evaluable ne 1 ? 'is-off' : ''} #{equipeView.enRetard(u) ? 'is-late' : ''} #{equipeView.isDirect(u) ? '' : 'hx-team--indirect'} #{equipeView.enEssai(u) ? 'is-essai' : ''}" style="--hx-level:#{equipeView.niveau(u) - 1}">
+                        <div class="hx-card hx-team #{u.stagiaire ? 'is-stage' : (u.evaluable ne 1 ? 'is-off' : '')} #{equipeView.enRetard(u) ? 'is-late' : ''} #{equipeView.isDirect(u) ? '' : 'hx-team--indirect'} #{equipeView.enEssai(u) ? 'is-essai' : ''}" style="--hx-level:#{equipeView.niveau(u) - 1}">
                             <div class="hx-team__head">
                                 <span class="hx-avatar #{empty photo.url(u) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(u)}"><img src="#{photo.url(u)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(u)}">#{equipeView.initiales(u)}</ui:fragment></span>
                                 <div class="hx-team__who">
                                     <strong>#{u.nomComplet}
                                         <ui:fragment rendered="#{not equipeView.isDirect(u)}"><span class="hx-tag" title="Collaborateur indirect">N-#{equipeView.niveau(u)}</span></ui:fragment>
+                                        <ui:fragment rendered="#{u.stagiaire}"><span class="hx-tag hx-stage-tag" title="Évalué en fin de stage, hors campagnes">stagiaire</span></ui:fragment>
                                         <ui:fragment rendered="#{equipeView.recrue(u)}"><span class="hx-tag hx-tag--gold" title="Recruté durant l'exercice : objectifs à fixer à la prise de poste">recrue #{equipeView.exercice}</span></ui:fragment>
                                     </strong>
                                     <small>#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}<ui:fragment rendered="#{not empty u.direction}"> · #{u.direction.abrege}</ui:fragment></small>

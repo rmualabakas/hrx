@@ -109,12 +109,18 @@ public class App {
     @Column(name = "duree_essai_mois")
     private Integer dureeEssaiMois = 6;
 
+    /** Durée d'une période de stage, en mois : fin de stage = début du stage + cette durée (si elle n'est pas fixée). */
+    @Column(name = "duree_stage_mois")
+    private Integer dureeStageMois = 3;
+
     /** Seuil (en %) à partir duquel les objectifs sont considérés comme atteints dans le reporting. */
     @Column(name = "seuil_atteinte")
     private Integer seuilAtteinte = 85;
 
     /** {@code null} (ligne existante) = 6 mois. */
     public int getDureeEssai() { return dureeEssaiMois == null || dureeEssaiMois < 1 ? 6 : dureeEssaiMois; }
+    /** {@code null} (ligne existante) = 3 mois. */
+    public int getDureeStage() { return dureeStageMois == null || dureeStageMois < 1 ? 3 : dureeStageMois; }
     /** {@code null} (ligne existante) = 85 %. */
     public int getSeuilAtteinteEffectif() { return seuilAtteinte == null || seuilAtteinte < 1 ? 85 : seuilAtteinte; }
 

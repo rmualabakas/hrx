@@ -95,19 +95,20 @@
                             <div class="hx-ce__level hx-ce__level--team">
                                 <ui:repeat value="#{constituerEquipeView.directs}" var="u">
                                     <div class="hx-ce__branch">
-                                        <div class="hx-ce__node hx-ce__node--sm">
+                                        <div class="hx-ce__node hx-ce__node--sm #{u.stagiaire ? 'is-stage' : ''}">
                                             <p:commandLink styleClass="hx-ce__edit" title="Modifier #{u.nomComplet}" process="@this" actionListener="#{constituerEquipeView.ouvrirMembre(u)}"
                                                            update=":dlgMembre" oncomplete="PF('dlgMembre').show()"><i class="pi pi-pencil"></i></p:commandLink>
                                             <span class="hx-avatar hx-avatar--sm #{empty photo.url(u) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(u)}"><img src="#{photo.url(u)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(u)}">#{constituerEquipeView.initiales(u)}</ui:fragment></span>
                                             <strong>#{u.nomComplet}</strong>
                                             <small>#{empty u.fonction ? 'Fonction non renseignée' : u.fonction}</small>
+                                            <ui:fragment rendered="#{u.stagiaire}"><span class="hx-badge hx-stage-badge">Stagiaire</span></ui:fragment>
                                         </div>
                                         <ui:fragment rendered="#{not empty constituerEquipeView.sousEquipe(u) or not empty constituerEquipeView.enAttenteSous(u)}">
                                             <ul class="hx-ce__sub" aria-label="Équipe de #{u.nomComplet}">
                                                 <ui:repeat value="#{constituerEquipeView.sousEquipe(u)}" var="s">
-                                                    <li class="hx-ce__subitem">
+                                                    <li class="hx-ce__subitem #{s.stagiaire ? 'is-stage' : ''}">
                                                         <span class="hx-avatar hx-avatar--xs #{empty photo.url(s) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(s)}"><img src="#{photo.url(s)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(s)}">#{constituerEquipeView.initiales(s)}</ui:fragment></span>
-                                                        <span><strong>#{s.nomComplet}</strong><small>#{empty s.fonction ? 'Fonction non renseignée' : s.fonction}</small></span>
+                                                        <span><strong>#{s.nomComplet}</strong><small>#{s.stagiaire ? 'Stagiaire · ' : ''}#{empty s.fonction ? 'Fonction non renseignée' : s.fonction}</small></span>
                                                         <p:commandLink styleClass="hx-ce__edit hx-ce__edit--xs" title="Modifier #{s.nomComplet}" process="@this" actionListener="#{constituerEquipeView.ouvrirMembre(s)}"
                                                                        update=":dlgMembre" oncomplete="PF('dlgMembre').show()"><i class="pi pi-pencil"></i></p:commandLink>
                                                     </li>

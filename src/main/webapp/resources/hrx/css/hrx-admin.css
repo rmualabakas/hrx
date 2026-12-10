@@ -2585,3 +2585,11 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-cstep2.is-skip .hx-proc__title { color: var(--hx-subtle); text-decoration: line-through; }
 .hx-cstep2.is-skip .hx-cstep2__etat { color: var(--hx-muted); }
 .hx-cstep2.is-skip::after, .hx-cstep2:has(+ .is-skip)::after { background: repeating-linear-gradient(90deg, var(--hx-border-strong) 0 6px, transparent 6px 11px) !important; }
+
+/* Stagiaires : case en pointillés verts (organigramme, Mon équipe, Équipe) */
+:root { --hx-stage: #2e8b57; }
+.ui-organigram-node:has(.hx-org__card.is-stage), .hx-ce__node.is-stage, .hx-card.hx-team.is-stage { border: 2px dashed var(--hx-stage) !important; }
+.hx-org__card.is-stage { border: 0 !important; }
+.hx-ce__subitem.is-stage { border: 1.5px dashed var(--hx-stage); border-radius: var(--hx-radius-md); }
+.hx-org__badge.hx-stage-badge, .hx-badge.hx-stage-badge, .hx-badge--stage { background: color-mix(in srgb, var(--hx-stage) 14%, transparent); color: var(--hx-stage); }
+.hx-tag.hx-stage-tag { background: color-mix(in srgb, var(--hx-stage) 14%, transparent); color: var(--hx-stage); border-color: color-mix(in srgb, var(--hx-stage) 40%, transparent); }

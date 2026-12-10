@@ -208,13 +208,18 @@
                 </p:tab>
                 <p:tab title="Évaluations" titleStyleClass="hx-tabs__title">
                     <f:facet name="title"><i class="pi pi-star"></i> Évaluations</f:facet>
-                    <p class="hx-tab__intro">Période d'essai des recrues et seuil d'atteinte des objectifs</p>
+                    <p class="hx-tab__intro">Période d'essai des recrues, durée des stages et seuil d'atteinte des objectifs</p>
 <div class="hx-tab__body hx-form">
                         <div class="hx-field__grid">
                             <div class="hx-field">
                                 <p:outputLabel for="dureeEssai" value="Durée de la période d'essai (mois)"/>
                                 <p:inputNumber id="dureeEssai" value="#{appBean.app1.dureeEssaiMois}" decimalPlaces="0" minValue="1" maxValue="24" required="true" requiredMessage="La durée de la période d'essai est obligatoire"/>
                                 <small class="hx-field__help">Une recrue qui n'a pas encore cette ancienneté au début d'une campagne n'y est pas éligible. Une fois ce délai atteint, et si elle n'a jamais été évaluée, elle est signalée pour une évaluation de fin de période d'essai.</small>
+                            </div>
+                            <div class="hx-field">
+                                <p:outputLabel for="dureeStage" value="Durée d'une période de stage (mois)"/>
+                                <p:inputNumber id="dureeStage" value="#{appBean.app1.dureeStageMois}" decimalPlaces="0" minValue="1" maxValue="24" required="true" requiredMessage="La durée du stage est obligatoire"/>
+                                <small class="hx-field__help">Fin de stage = début du stage + cette durée, sauf date de fin fixée sur la fiche du stagiaire. À l'approche de la fin, le N+1 réalise l'évaluation de fin de stage et propose de reconduire le stage ou d'y mettre fin. Les stagiaires ne participent pas aux campagnes annuelles.</small>
                             </div>
                             <div class="hx-field">
                                 <p:outputLabel for="seuilAtt" value="Seuil d'atteinte des objectifs (%)"/>

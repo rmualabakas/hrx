@@ -51,6 +51,8 @@ public class PeriodeEssaiService {
 
     /** Les échéances de CDD à venir dans ce délai sont annoncées (la décision de renouvellement se prépare avant le terme). */
     public static final int PREAVIS_CDD_JOURS = 45;
+    /** Une évaluation de fin de stage s'ouvre jusqu'à 30 jours avant la fin du stage. */
+    public static final int PREAVIS_STAGE_JOURS = 30;
 
     /** Grille II de la fiche MAF 070 : famille, sous-groupe, critère. */
     public static final String[][] GRILLE_MAF070 = {
@@ -91,6 +93,10 @@ public class PeriodeEssaiService {
     public record Echeance(Users salarie, String type, LocalDate date) implements java.io.Serializable {
         public String getTypeLabel() { return EvaluationEssai.typeLabel(type); }
         public boolean isFinCdd() { return EvaluationEssai.FIN_CDD.equals(type); }
+        public boolean isFinStage() { return EvaluationEssai.FIN_STAGE.equals(type); }
+        /** Échéance qui revient à chaque contrat ou période (CDD, stage) : une évaluation par date. */
+        public boolean isParPeriode() { return isFinCdd() || isFinStage(); }
+        public int getPreavis() { return isFinCdd() ? PREAVIS_CDD_JOURS : isFinStage() ? PREAVIS_STAGE_JOURS : PREAVIS_JOURS; }
         public long getJoursDepuis() { return java.time.temporal.ChronoUnit.DAYS.between(date, LocalDate.now()); }
         public long getJoursAvant() { return java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), date); }
         public Users getSalarie() { return salarie; }
@@ -101,6 +107,21 @@ public class PeriodeEssaiService {
     public int dureeMois() {
         App a = appDAO.findFirst();
         return a == null ? 6 : a.getDureeEssai();
+    }
+
+    /** Durée d'une période de stage (Paramètres > Évaluations), 3 mois par défaut. */
+    public int dureeStage() {
+        App a = appDAO.findFirst();
+        return a == null ? 3 : a.getDureeStage();
+    }
+
+    /** Fin du stage en cours : date fixée sur la fiche, sinon début du stage + durée paramétrée ; null hors stage. */
+    public static LocalDate finStage(Users u, int moisStage) {
+        if (u == null || !u.isStagiaire()) return null;
+        LocalDate f = local(u.getDateFinContrat());
+        if (f != null) return f;
+        LocalDate d = debutContrat(u);
+        return d == null ? null : d.plusMonths(moisStage);
     }
 
     public static LocalDate local(Date d) {
@@ -121,7 +142,7 @@ public class PeriodeEssaiService {
      * null si le contrat est sans période d'essai.
      */
     public static LocalDate finEssai(Users u, int mois) {
-        if (u == null || u.isSansPeriodeEssai()) return null;
+        if (u == null || u.isSansPeriodeEssai() || u.isStagiaire()) return null;
         LocalDate f = local(u.getDateFinEssai());
         if (f != null) return f;
         LocalDate e = debutContrat(u);
@@ -141,11 +162,14 @@ public class PeriodeEssaiService {
 
     // détection
 
-    private static boolean candidat(Users u) { return u != null && u.getStatut() == 1 && u.getEvaluable() == 1; }
+    /** Collaborateur suivi : actif et évaluable ; un stagiaire (hors campagnes, donc non évaluable) est toujours suivi. */
+    private static boolean candidat(Users u) { return u != null && u.getStatut() == 1 && (u.getEvaluable() == 1 || u.isStagiaire()); }
 
     /** Échéances du collaborateur, évaluées ou non. */
-    private static List<Echeance> echeances(Users u, int mois) {
+    private static List<Echeance> echeances(Users u, int mois, int moisStage) {
         List<Echeance> l = new ArrayList<>();
+        LocalDate fs = finStage(u, moisStage);
+        if (fs != null) { l.add(new Echeance(u, EvaluationEssai.FIN_STAGE, fs)); return l; }
         LocalDate fe = finEssai(u, mois);
         if (fe != null) l.add(new Echeance(u, u.isCdd() ? EvaluationEssai.FIN_ESSAI_CDD : EvaluationEssai.FIN_ESSAI_CDI, fe));
         LocalDate fc = u.isCdd() ? local(u.getDateFinContrat()) : null;
@@ -161,41 +185,41 @@ public class PeriodeEssaiService {
         Set<String> s = new HashSet<>();
         for (Integer id : em.createQuery("select distinct e.salarie.id from Evaluation e", Integer.class).getResultList()) s.add("E" + id);
         for (Object[] r : em.createQuery("select ee.salarie.id, ee.typeEvaluation, ee.dateFinContrat from EvaluationEssai ee", Object[].class).getResultList()) {
-            if (EvaluationEssai.FIN_CDD.equals(r[1])) s.add("C" + r[0] + "@" + r[2]);
+            if (EvaluationEssai.FIN_CDD.equals(r[1]) || EvaluationEssai.FIN_STAGE.equals(r[1])) s.add("C" + r[0] + "@" + r[2]);
             else s.add("E" + r[0]);
         }
         return s;
     }
     private static boolean couverte(Set<String> deja, Echeance e) {
-        return e.isFinCdd() ? deja.contains("C" + e.salarie().getId() + "@" + e.date()) : deja.contains("E" + e.salarie().getId());
+        return e.isParPeriode() ? deja.contains("C" + e.salarie().getId() + "@" + e.date()) : deja.contains("E" + e.salarie().getId());
     }
 
     /** Collaborateurs en cours de période d'essai ou de CDD dont l'échéance est encore lointaine (au-delà du préavis). */
     public List<Echeance> enCours(Collection<Users> population) {
-        int mois = dureeMois();
+        int mois = dureeMois(), moisStage = dureeStage();
         LocalDate auj = LocalDate.now();
         Set<String> deja = dejaCouvertes();
         List<Echeance> l = new ArrayList<>();
         for (Users u : population) {
             if (!candidat(u)) continue;
-            for (Echeance e : echeances(u, mois))
-                if (!couverte(deja, e) && e.date().isAfter(auj.plusDays(e.isFinCdd() ? PREAVIS_CDD_JOURS : PREAVIS_JOURS))) l.add(e);
+            for (Echeance e : echeances(u, mois, moisStage))
+                if (!couverte(deja, e) && e.date().isAfter(auj.plusDays(e.getPreavis()))) l.add(e);
         }
         l.sort(Comparator.comparing(Echeance::date));
         return l;
     }
 
     private List<Echeance> detecter(Collection<Users> population, boolean atteintes) {
-        int mois = dureeMois();
+        int mois = dureeMois(), moisStage = dureeStage();
         LocalDate auj = LocalDate.now(), limite = auj.minusMonths(FENETRE_DETECTION_MOIS);
         Set<String> deja = dejaCouvertes();
         List<Echeance> l = new ArrayList<>();
         for (Users u : population) {
             if (!candidat(u)) continue;
-            for (Echeance e : echeances(u, mois)) {
+            for (Echeance e : echeances(u, mois, moisStage)) {
                 if (couverte(deja, e)) continue;
                 boolean ok = atteintes ? !e.date().isAfter(auj) && !e.date().isBefore(limite)
-                        : e.date().isAfter(auj) && !e.date().isAfter(auj.plusDays(e.isFinCdd() ? PREAVIS_CDD_JOURS : PREAVIS_JOURS));
+                        : e.date().isAfter(auj) && !e.date().isAfter(auj.plusDays(e.getPreavis()));
                 if (ok) l.add(e);
             }
         }
@@ -307,7 +331,7 @@ public class PeriodeEssaiService {
      * ou {@value #PREAVIS_CDD_JOURS} jours avant le terme d'un CDD (la décision de renouvellement se prépare avant).
      */
     public static LocalDate ouvrableLe(Echeance e) {
-        return e.isFinCdd() ? e.date().minusDays(PREAVIS_CDD_JOURS) : e.date();
+        return e.isParPeriode() ? e.date().minusDays(e.getPreavis()) : e.date();
     }
     public static boolean ouvrable(Echeance e) { return !LocalDate.now().isBefore(ouvrableLe(e)); }
 
@@ -339,12 +363,14 @@ public class PeriodeEssaiService {
         if (salarie == null || salarie.getId() <= 0) throw new IllegalArgumentException("Collaborateur requis");
         Users s = em.find(Users.class, salarie.getId());
         int mois = dureeMois();
-        Echeance ech = echeances(s, mois).stream().filter(x -> x.type().equals(type)).findFirst().orElse(null);
-        if (ech == null) throw new IllegalStateException(EvaluationEssai.FIN_CDD.equals(type) ? "Aucune échéance de CDD n'est renseignée pour ce collaborateur" : "Ce collaborateur n'a pas de période d'essai");
+        Echeance ech = echeances(s, mois, dureeStage()).stream().filter(x -> x.type().equals(type)).findFirst().orElse(null);
+        if (ech == null) throw new IllegalStateException(EvaluationEssai.FIN_STAGE.equals(type) ? "Ce collaborateur n'est pas en stage" : EvaluationEssai.FIN_CDD.equals(type) ? "Aucune échéance de CDD n'est renseignée pour ce collaborateur" : "Ce collaborateur n'a pas de période d'essai");
         if (auteur == null || !estN1Direct(auteur, s))
-            refuser("Seul le N+1 direct du collaborateur peut ouvrir son évaluation de fin de période d'essai ou de CDD");
+            refuser("Seul le N+1 direct du collaborateur peut ouvrir son évaluation de fin de période d'essai, de CDD ou de stage");
         if (!ouvrable(ech))
-            throw new IllegalStateException(ech.isFinCdd()
+            throw new IllegalStateException(ech.isFinStage()
+                    ? "L'évaluation de fin de stage peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_STAGE_JOURS + " jours avant la fin du stage)"
+                    : ech.isFinCdd()
                     ? "L'évaluation de fin de CDD peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_CDD_JOURS + " jours avant le terme)"
                     : "La période d'essai se termine le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : l'évaluation ne peut être ouverte qu'à cette date. Si la fin d'essai a été avancée, corrigez d'abord la date sur la fiche du collaborateur.");
         if (couverte(dejaCouvertes(), ech)) throw new IllegalStateException("Une évaluation existe déjà pour cette échéance (" + ech.getTypeLabel() + ")");
@@ -357,9 +383,10 @@ public class PeriodeEssaiService {
         e.setTypeEvaluation(type);
         e.setDureeMois(mois);
         figerContrat(e, s, mois);
+        if (ech.isFinStage()) e.setDateFinContrat(ech.date());   // fin du stage (fixée ou calculée)
         e.setCreePar(auteur == null ? 0 : auteur.getId());
         e.setDateMaj(new Date());
-        appliquerGrille(e);
+        if (ech.isFinStage()) appliquerGrilleStage(e); else appliquerGrille(e);
         e.setDateEntretien(LocalDate.now());
         ajouterObjectifs(e);
         em.persist(e);
@@ -372,9 +399,9 @@ public class PeriodeEssaiService {
         e.setDateEmbauche(local(s.getDateEmbauche()));
         e.setDateDebutContrat(debutContrat(s));
         e.setDateFinEssai(finEssai(s, mois));
-        e.setDateFinContrat(s.isCdd() ? local(s.getDateFinContrat()) : null);
+        e.setDateFinContrat(s.isCdd() || s.isStagiaire() ? local(s.getDateFinContrat()) : null);
         e.setDateLimiteContrat(s.isCdd() ? local(s.getDateLimiteContrat()) : null);
-        e.setNbProrogations(s.isCdd() ? s.getNbProrogations() : null);
+        e.setNbProrogations(s.isCdd() || s.isStagiaire() ? s.getNbProrogations() : null);
     }
 
     /** Remplace les critères (hors objectifs) par la grille II de la fiche MAF 070. */
@@ -386,13 +413,38 @@ public class PeriodeEssaiService {
     }
 
     /**
+     * Grille provisoire de la fiche d'évaluation de fin de stage, en attendant le modèle de la DCHT :
+     * {famille, sous-groupe, critère}, notés TB, B, P, I ou PC.
+     */
+    public static final String[][] GRILLE_STAGE = {
+            {"SAVOIR", null, "Connaissances mobilisées pendant le stage"},
+            {"SAVOIR", null, "Compréhension des procédures et du métier"},
+            {"SAVOIR-FAIRE", null, "Qualité du travail rendu"},
+            {"SAVOIR-FAIRE", null, "Respect des délais et des consignes"},
+            {"SAVOIR-FAIRE", null, "Capacité d'apprentissage"},
+            {"SAVOIR-FAIRE", null, "Esprit d'initiative"},
+            {"SAVOIR-ÊTRE", null, "Assiduité et ponctualité"},
+            {"SAVOIR-ÊTRE", null, "Intégration dans l'équipe"},
+            {"SAVOIR-ÊTRE", null, "Communication et présentation"},
+            {"SAVOIR-ÊTRE", null, "Discrétion et respect des règles de la banque"},
+    };
+
+    /** Critères de la fiche d'évaluation de fin de stage. */
+    private static void appliquerGrilleStage(EvaluationEssai e) {
+        e.getCriteres().removeIf(c -> !c.isObjectif());
+        int ordre = 0;
+        for (String[] g : GRILLE_STAGE) e.getCriteres().add(critere(e, g[2], g[1], g[0], ordre++));
+        e.setGrille(EvaluationEssai.GRILLE_STAGE);
+    }
+
+    /**
      * Objectifs validés de la fiche d'objectifs du collaborateur (exercice de l'échéance évaluée, sinon de l'embauche),
      * repris dans « Rappel des objectifs » : activité, objectif, indicateur et objectif (O) par trimestre.
      * Les objectifs déjà repris ne sont pas dupliqués.
      */
     private int ajouterObjectifs(EvaluationEssai e) {
         FicheObjectifs f = null;
-        LocalDate[] refs = e.isFinCdd() ? new LocalDate[]{e.getDateFinContrat(), e.getDateDebutContrat(), LocalDate.now()}
+        LocalDate[] refs = e.isFinCdd() || e.isFinStage() ? new LocalDate[]{e.getDateFinContrat(), e.getDateDebutContrat(), LocalDate.now()}
                 : new LocalDate[]{e.getDateEmbauche(), e.getDateFinEssai(), LocalDate.now()};
         for (LocalDate ref : refs) {
             if (ref == null) continue;
@@ -430,7 +482,7 @@ public class PeriodeEssaiService {
         EvaluationEssai e = em.find(EvaluationEssai.class, id);
         if (e == null || !e.isEnCours()) return false;
         boolean change = false;
-        if (!e.isMaf070() && e.getNbNotes() == 0) {
+        if (!e.isMaf070() && !e.isFinStage() && e.getNbNotes() == 0) {
             Users s = e.getSalarie();
             if (e.getTypeEvaluation() == null) e.setTypeEvaluation(s.isCdd() ? EvaluationEssai.FIN_ESSAI_CDD : EvaluationEssai.FIN_ESSAI_CDI);
             figerContrat(e, s, e.getDureeMois() > 0 ? e.getDureeMois() : dureeMois());
@@ -459,7 +511,8 @@ public class PeriodeEssaiService {
     private EvaluationEssai sauver(EvaluationEssai e, Integer campagneId) {
         e.setCampagne(campagneId == null ? null : em.getReference(Campagne.class, campagneId));
         if (!EvaluationEssai.PROLONGER.equals(e.getDecision())) e.setProlongationMois(null);
-        if (!EvaluationEssai.RENOUVELER.equals(e.getDecision())) e.setNouvelleEcheance(null);
+        if (!EvaluationEssai.RENOUVELER.equals(e.getDecision()) && !EvaluationEssai.RECONDUIRE_STAGE.equals(e.getDecision())) e.setNouvelleEcheance(null);
+        if (!EvaluationEssai.RECONDUIRE_STAGE.equals(e.getDecision())) e.setDebutProchainePeriode(null);
         e.setDateMaj(new Date());
         return em.merge(e);
     }
@@ -469,15 +522,23 @@ public class PeriodeEssaiService {
         requireState(enBase(e), EvaluationEssai.EN_COURS);
         if (e.getNbNotesCompetences() < e.getCriteresCompetences().size())
             throw new IllegalArgumentException("Notez chaque critère de l'intégration (TB, B, P, I ou PC) avant de transmettre : " + (e.getCriteresCompetences().size() - e.getNbNotesCompetences()) + " restant(s)");
-        if (e.isMaf070() && (e.getCommentaireEvaluateur() == null || e.getCommentaireEvaluateur().isBlank()))
+        if ((e.isMaf070() || e.isFinStage()) && (e.getCommentaireEvaluateur() == null || e.getCommentaireEvaluateur().isBlank()))
             throw new IllegalArgumentException("Rédigez l'appréciation globale avant de transmettre");
-        if (e.getDecision() == null || e.getDecision().isBlank() || (e.isMaf070() && !e.getDecisionsPossibles().contains(e.getDecision())))
+        if (e.getDecision() == null || e.getDecision().isBlank() || ((e.isMaf070() || e.isFinStage()) && !e.getDecisionsPossibles().contains(e.getDecision())))
             throw new IllegalArgumentException("Indiquez la suite à donner au contrat de travail");
         if (EvaluationEssai.PROLONGER.equals(e.getDecision()) && (e.getProlongationMois() == null || e.getProlongationMois() < 1))
             throw new IllegalArgumentException("Indiquez la durée de la prolongation");
-        boolean motifRequis = e.isFinCdd() || EvaluationEssai.FIN_CONTRAT.equals(e.getDecision());
+        boolean motifRequis = e.isFinCdd() || EvaluationEssai.FIN_CONTRAT.equals(e.getDecision()) || EvaluationEssai.TERMINER_STAGE.equals(e.getDecision());
         if (motifRequis && (e.getMotifDecision() == null || e.getMotifDecision().isBlank()))
             throw new IllegalArgumentException("Précisez le motif de la décision");
+        if (EvaluationEssai.RECONDUIRE_STAGE.equals(e.getDecision())) {
+            if (e.getDebutProchainePeriode() == null) throw new IllegalArgumentException("Indiquez la date de début de la prochaine période de stage");
+            if (e.getDateFinContrat() != null && !e.getDebutProchainePeriode().isAfter(e.getDateFinContrat().minusDays(1)))
+                throw new IllegalArgumentException("La prochaine période de stage doit commencer après la fin du stage en cours (" + e.getDateFinContrat().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")");
+            if (e.getNouvelleEcheance() == null) e.setNouvelleEcheance(e.getDebutProchainePeriode().plusMonths(dureeStage()).minusDays(1));
+            if (!e.getNouvelleEcheance().isAfter(e.getDebutProchainePeriode()))
+                throw new IllegalArgumentException("La fin de la prochaine période de stage doit être postérieure à son début");
+        }
         if (EvaluationEssai.RENOUVELER.equals(e.getDecision())) {
             if (e.getNouvelleEcheance() == null) throw new IllegalArgumentException("Indiquez la nouvelle échéance proposée pour le CDD");
             if (e.getDateFinContrat() != null && !e.getNouvelleEcheance().isAfter(e.getDateFinContrat()))
@@ -554,6 +615,14 @@ public class PeriodeEssaiService {
                 if (s.isCdd() && e.isFinCdd() && e.getDateFinContrat() != null) s.setDateDebutContrat(java.sql.Date.valueOf(e.getDateFinContrat().plusDays(1)));
                 s.setTypeContrat(Users.CDI); s.setDateFinContrat(null); s.setDateLimiteContrat(null); s.setNbProrogations(0);
                 return "passage en CDI";
+            }
+            case EvaluationEssai.RECONDUIRE_STAGE -> {
+                if (!s.isStagiaire() || e.getDebutProchainePeriode() == null || e.getNouvelleEcheance() == null) return null;
+                s.setDateDebutContrat(java.sql.Date.valueOf(e.getDebutProchainePeriode()));
+                s.setDateFinContrat(java.sql.Date.valueOf(e.getNouvelleEcheance()));
+                s.setNbProrogations(s.getNbProrogations() + 1);
+                return "stage reconduit du " + e.getDebutProchainePeriode().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " au " + e.getNouvelleEcheance().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
             }
             case EvaluationEssai.RENOUVELER -> {
                 if (!s.isCdd() || e.getNouvelleEcheance() == null || e.getDateFinContrat() == null) return null;

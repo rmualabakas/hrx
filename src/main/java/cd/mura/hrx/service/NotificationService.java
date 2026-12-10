@@ -376,7 +376,7 @@ public class NotificationService {
     private static String d(java.time.LocalDate x) { return x == null ? "—" : x.format(D); }
 
     /** « fin de période d'essai » ou « fin de CDD ». */
-    private static String quoi(EvaluationEssai e) { return e.isFinCdd() ? "fin de CDD" : "fin de période d'essai"; }
+    private static String quoi(EvaluationEssai e) { return e.isFinStage() ? "fin de stage" : e.isFinCdd() ? "fin de CDD" : "fin de période d'essai"; }
     private static String decision(EvaluationEssai e) {
         String d = esc(e.getDecisionLabel());
         if (e.getProlongationMois() != null) d += " (" + e.getProlongationMois() + " mois)";
@@ -388,7 +388,7 @@ public class NotificationService {
         envoyer(e.getSalarie(), "Votre évaluation de " + quoi(e),
                 gabarit("Évaluation de " + quoi(e), "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(e.getEvaluateur()) + "</b> a ouvert votre évaluation de " + quoi(e) + ". Une fois transmise par votre N+1, vous pourrez en prendre connaissance, ajouter votre commentaire et la signer.",
                         fiche("Contrat", esc(e.getTypeLabel()), "Échéance", d(e.getEcheance()), "Évaluateur", nom(e.getEvaluateur())),
-                        "Consulter mon évaluation", lienEssai(e), e.isFinCdd() ? "Fin de CDD" : "Période d'essai"));
+                        "Consulter mon évaluation", lienEssai(e), e.isFinStage() ? "Fin de stage" : e.isFinCdd() ? "Fin de CDD" : "Période d'essai"));
     }
 
     /** Le N+1 a transmis : avis attendu du directeur, visa facultatif du N+2 ; la DCHT n'est alertée qu'après l'avis. */

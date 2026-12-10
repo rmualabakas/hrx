@@ -166,6 +166,7 @@ public class EquipeView implements Serializable {
     public boolean isDirect(Users u) { return niveau(u) == 1; }
 
     public String etat(Users u) {
+        if (u.isStagiaire()) return "Stagiaire";
         if (u.getEvaluable() != 1) return "Non évaluable";
         if (essaiNonClos(u)) return "Éval. d'essai en cours";
         if (enEssai(u)) return "Période d'essai";
@@ -175,6 +176,7 @@ public class EquipeView implements Serializable {
     }
 
     public String etatClasse(Users u) {
+        if (u.isStagiaire()) return "hx-badge--stage";
         if (u.getEvaluable() == 1 && enEssai(u)) return "hx-badge--essai";
         if (u.getEvaluable() != 1 || campagne == null) return "hx-badge--draft";
         Evaluation e = fiche(u);

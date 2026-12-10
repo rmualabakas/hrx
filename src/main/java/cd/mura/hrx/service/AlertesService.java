@@ -217,13 +217,13 @@ public class AlertesService {
         for (PeriodeEssaiService.Echeance ech : aOuvrir) {
             Users u = ech.salarie(), n1 = u.getSuperieurHierarchique();
             if (n1 == null) continue;
-            l.add(new Attendu(T_ESSAI_N1, ech.isFinCdd() ? -u.getId() : u.getId(), u.getId(), n1.getId(),
-                    (ech.isFinCdd() ? "Réaliser l'évaluation de fin de CDD de " : "Réaliser l'évaluation de fin de période d'essai de ") + u.getNomComplet(),
+            l.add(new Attendu(T_ESSAI_N1, ech.isParPeriode() ? -u.getId() : u.getId(), u.getId(), n1.getId(),
+                    (ech.isFinStage() ? "Réaliser l'évaluation de fin de stage de " : ech.isFinCdd() ? "Réaliser l'évaluation de fin de CDD de " : "Réaliser l'évaluation de fin de période d'essai de ") + u.getNomComplet(),
                     "/ui/periodeEssai", ech.date()));
         }
         for (EvaluationEssai e : periodeEssai.lister(null)) {
             if (e.isEnCours() && e.getEvaluateur() != null)
-                l.add(new Attendu(T_ESSAI_N1, e.isFinCdd() ? -e.getSalarie().getId() : e.getSalarie().getId(), e.getSalarie().getId(), e.getEvaluateur().getId(),
+                l.add(new Attendu(T_ESSAI_N1, e.isFinCdd() || e.isFinStage() ? -e.getSalarie().getId() : e.getSalarie().getId(), e.getSalarie().getId(), e.getEvaluateur().getId(),
                         "Terminer et transmettre l'évaluation (" + e.getTypeLabel() + ") de " + e.getSalarie().getNomComplet(), "/ui/periodeEssai?id=" + e.getId(),
                         e.getEcheance() == null ? LocalDate.now() : e.getEcheance()));
             else if (e.isTransmise() && e.getDateAvisDirecteur() == null) {

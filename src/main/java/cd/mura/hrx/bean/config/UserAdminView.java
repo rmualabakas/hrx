@@ -121,6 +121,20 @@ public class UserAdminView implements Serializable {
         return f == null ? "" : "calculée : " + f.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
+    /** Fin de stage calculée (début du stage + durée paramétrée), affichée quand aucune date n'est saisie. */
+    public String getFinStageCalculee() {
+        if (edit == null || !edit.isStagiaire()) return "";
+        java.time.LocalDate d = cd.mura.hrx.service.PeriodeEssaiService.debutContrat(edit);
+        return d == null ? "" : "calculée : " + d.plusMonths(periodeEssai.dureeStage()).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    }
+
+    /** Un stagiaire est évalué en fin de stage, hors campagnes : il n'est pas « évaluable » ; il le redevient s'il est embauché. */
+    public void contratModifie() {
+        if (edit == null) return;
+        if (edit.isStagiaire()) { editEvaluable = false; edit.setSansPeriodeEssai(true); edit.setDateFinEssai(null); }
+        else if (!editEvaluable) { editEvaluable = true; edit.setSansPeriodeEssai(false); }
+    }
+
     public void nouveau() {
         edit = new Users();
         priseParDefaut = true;
@@ -178,8 +192,16 @@ public class UserAdminView implements Serializable {
             error("Circuit d'évaluation incomplet", "Cochez au moins le N+1 ou le directeur : quelqu'un doit évaluer ce collaborateur."); return;
         }
         if (!Users.FICHE_STANDARD.equals(edit.getFicheEvaluation()) && !Users.FICHE_DG.equals(edit.getFicheEvaluation())) edit.setFicheEvaluation(null);
-        if (!Users.CDI.equals(edit.getTypeContrat()) && !Users.CDD.equals(edit.getTypeContrat())) edit.setTypeContrat(null);
-        if (edit.isCdd()) {
+        if (!Users.CDI.equals(edit.getTypeContrat()) && !Users.CDD.equals(edit.getTypeContrat()) && !Users.STAGE.equals(edit.getTypeContrat())) edit.setTypeContrat(null);
+        if (edit.isStagiaire()) {
+            Date debut = edit.getDateDebutContrat() != null ? edit.getDateDebutContrat() : edit.getDateEmbauche();
+            if (debut == null) { error("Début du stage requis", "Indiquez la date d'embauche ou le début du stage en cours : la fin du stage en dépend."); return; }
+            if (edit.getDateFinContrat() != null && !edit.getDateFinContrat().after(debut)) { error("Dates du stage incohérentes", "La fin du stage doit être postérieure à son début."); return; }
+            edit.setDateLimiteContrat(null);
+            if (edit.getNbProrogations() < 0) edit.setNbProrogations(0);
+            edit.setSansPeriodeEssai(true);
+            edit.setEvaluable(0);   // hors campagnes annuelles : évaluation de fin de stage
+        } else if (edit.isCdd()) {
             if (edit.getDateFinContrat() == null) { error("Échéance du CDD requise", "Indiquez la date de fin du CDD : elle déclenche l'évaluation de fin de contrat."); return; }
             Date debut = edit.getDateDebutContrat() != null ? edit.getDateDebutContrat() : edit.getDateEmbauche();
             if (debut != null && !edit.getDateFinContrat().after(debut)) { error("Dates du contrat incohérentes", "La fin du CDD doit être postérieure à son début."); return; }

@@ -33,9 +33,11 @@ public class EvaluationEssai implements Serializable {
     /** III. Suite à donner au contrat de travail (fiche MAF 070). */
     public static final String CONFIRMER_CDD = "CONFIRMER_CDD", CONFIRMER_CDI = "CONFIRMER_CDI", RENOUVELER = "RENOUVELER", FIN_CONTRAT = "FIN_CONTRAT";
     /** Type de contrat évalué (cases de l'en-tête de la fiche). */
-    public static final String FIN_ESSAI_CDD = "FIN_ESSAI_CDD", FIN_CDD = "FIN_CDD", FIN_ESSAI_CDI = "FIN_ESSAI_CDI";
+    public static final String FIN_ESSAI_CDD = "FIN_ESSAI_CDD", FIN_CDD = "FIN_CDD", FIN_ESSAI_CDI = "FIN_ESSAI_CDI", FIN_STAGE = "FIN_STAGE";
+    /** Décisions de fin de stage. */
+    public static final String RECONDUIRE_STAGE = "RECONDUIRE_STAGE", TERMINER_STAGE = "TERMINER_STAGE";
     /** Grille d'intégration de la fiche MAF 070 (échelle TB, B, P, I, PC). */
-    public static final String GRILLE_MAF070 = "MAF070";
+    public static final String GRILLE_MAF070 = "MAF070", GRILLE_STAGE = "STAGE";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
@@ -93,6 +95,8 @@ public class EvaluationEssai implements Serializable {
     @Column(name = "motif_decision", columnDefinition = "TEXT") private String motifDecision;
     /** Échéance proposée en cas de renouvellement du CDD. */
     @Column(name = "nouvelle_echeance") private LocalDate nouvelleEcheance;
+    /** Début de la prochaine période en cas de reconduction du stage. */
+    @Column(name = "debut_prochaine_periode") private LocalDate debutProchainePeriode;
     /** Signature du collaborateur (prise de connaissance de l'évaluation). */
     @Column(name = "date_signature_salarie") @Temporal(TemporalType.TIMESTAMP) private Date dateSignatureSalarie;
     @Column(name = "date_entretien") private LocalDate dateEntretien;
@@ -136,6 +140,8 @@ public class EvaluationEssai implements Serializable {
             case CONFIRMER_CDD -> "Confirmation en CDD";
             case CONFIRMER_CDI -> "Confirmation en CDI";
             case RENOUVELER -> "Renouvellement du CDD";
+            case RECONDUIRE_STAGE -> "Reconduire le stage";
+            case TERMINER_STAGE -> "Mettre fin au stage";
             case FIN_CONTRAT -> "Fin de contrat";
             case CONFIRMER -> "Confirmer dans le poste";
             case PROLONGER -> "Prolonger la période d'essai";
@@ -147,16 +153,21 @@ public class EvaluationEssai implements Serializable {
         return switch (t == null ? FIN_ESSAI_CDI : t) {
             case FIN_ESSAI_CDD -> "CDD - fin de période d'essai";
             case FIN_CDD -> "CDD - fin de contrat";
+            case FIN_STAGE -> "Stage - fin de période de stage";
             default -> "CDI - fin de période d'essai";
         };
     }
     public String getTypeLabel() { return typeLabel(typeEvaluation); }
     public boolean isFinCdd() { return FIN_CDD.equals(typeEvaluation); }
+    public boolean isFinStage() { return FIN_STAGE.equals(typeEvaluation); }
     public boolean isMaf070() { return GRILLE_MAF070.equals(grille); }
+    /** Notation TB, B, P, I, PC (fiche MAF 070 et fiche de fin de stage). */
+    public boolean isNotationTb() { return isMaf070() || GRILLE_STAGE.equals(grille); }
     /** Date qui déclenche l'évaluation : échéance du CDD ou fin de période d'essai. */
-    public LocalDate getEcheance() { return isFinCdd() ? dateFinContrat : dateFinEssai; }
+    public LocalDate getEcheance() { return isFinCdd() || isFinStage() ? dateFinContrat : dateFinEssai; }
     /** Décisions proposées selon le type de contrat (section III de la fiche). */
     public List<String> getDecisionsPossibles() {
+        if (isFinStage()) return List.of(RECONDUIRE_STAGE, TERMINER_STAGE);
         if (isFinCdd()) return List.of(RENOUVELER, FIN_CONTRAT);
         if (FIN_ESSAI_CDD.equals(typeEvaluation)) return List.of(CONFIRMER_CDD, CONFIRMER_CDI, FIN_CONTRAT);
         return List.of(CONFIRMER_CDI, FIN_CONTRAT);

@@ -148,9 +148,9 @@ public class Users implements Serializable {
 
     // Contrat de travail (fiche MAF 070 : fin de période d'essai, fin de CDD)
 
-    public static final String CDI = "CDI", CDD = "CDD";
+    public static final String CDI = "CDI", CDD = "CDD", STAGE = "STAGE";
 
-    /** CDI ou CDD ; null = non renseigné (traité comme un CDI). */
+    /** CDI, CDD ou STAGE ; null = non renseigné (traité comme un CDI). */
     @Column(name = "type_contrat", length = 10)
     private String typeContrat;
 
@@ -179,7 +179,9 @@ public class Users implements Serializable {
     private Date dateFinEssai;
 
     public boolean isCdd() { return CDD.equals(typeContrat); }
-    public String getTypeContratLabel() { return CDD.equals(typeContrat) ? "CDD" : CDI.equals(typeContrat) ? "CDI" : ""; }
+    /** Stagiaire : évalué en fin de stage sur sa propre fiche, hors campagnes annuelles. */
+    public boolean isStagiaire() { return STAGE.equals(typeContrat); }
+    public String getTypeContratLabel() { return CDD.equals(typeContrat) ? "CDD" : CDI.equals(typeContrat) ? "CDI" : STAGE.equals(typeContrat) ? "Stage" : ""; }
 
     /** Direction / entité de rattachement (taux de réalisation par direction). */
     @ManyToOne(fetch = FetchType.LAZY)
