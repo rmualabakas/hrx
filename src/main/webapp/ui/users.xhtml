@@ -50,7 +50,7 @@
                 </p:selectOneMenu>
                 <p:selectOneMenu value="#{userAdminView.filtreDirectionId}" styleClass="hx-select hx-toolbar__select">
                     <f:selectItem itemLabel="Toutes les directions" itemValue="#{null}" noSelectionOption="true"/>
-                    <f:selectItems value="#{userAdminView.directions}" var="dr" itemLabel="#{dr.nom}" itemValue="#{dr.id}"/>
+                    <f:selectItems value="#{userAdminView.directions}" var="dr" itemLabel="#{dr.nom}#{empty dr.abrege ? '' : ' ('.concat(dr.abrege).concat(')')}" itemValue="#{dr.id}"/>
                     <p:ajax update="table"/>
                 </p:selectOneMenu>
                 <p:selectOneButton value="#{userAdminView.filtreStatut}" styleClass="hx-segment" unselectable="false">

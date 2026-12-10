@@ -96,7 +96,7 @@
                     </p:selectOneButton>
                     <p:selectOneMenu value="#{suiviObjectifsView.filtreDirection}" styleClass="hx-select-inline" rendered="#{suiviObjectifsView.dcht}">
                         <f:selectItem itemValue="" itemLabel="Toutes les directions"/>
-                        <f:selectItems value="#{suiviObjectifsView.nomsDirections}"/>
+                        <f:selectItems value="#{suiviObjectifsView.optionsDirections}"/>
                         <p:ajax update="tbl"/>
                     </p:selectOneMenu>
                     <span class="hx-search"><i class="pi pi-search"></i>

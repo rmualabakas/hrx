@@ -218,7 +218,7 @@
                                 <div class="hx-inline">
                                     <p:selectOneMenu id="ecDir" value="#{evalChaudAdminView.directionAjout}" converter="jakarta.faces.Integer" styleClass="hx-select" filter="true" filterMatchMode="contains">
                                         <f:selectItem itemLabel="Choisir une direction" itemValue="#{null}" noSelectionOption="true"/>
-                                        <f:selectItems value="#{evalChaudAdminView.directions}" var="d" itemValue="#{d.id}" itemLabel="#{d.nom}"/>
+                                        <f:selectItems value="#{evalChaudAdminView.directions}" var="d" itemValue="#{d.id}" itemLabel="#{d.nom}#{empty d.abrege ? '' : ' ('.concat(d.abrege).concat(')')}"/>
                                     </p:selectOneMenu>
                                     <p:commandButton value="Ajouter" icon="pi pi-plus" styleClass="hx-btn-secondary" process="@this ecDir" update="zonePop :globalGrowl" actionListener="#{evalChaudAdminView.ajouterDirection}"/>
                                 </div>

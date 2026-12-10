@@ -169,7 +169,7 @@
 
         <!-- Rattachement d'un collaborateur -->
         <p:dialog id="dlgOrg" widgetVar="dlgOrg" header="#{organigrammeView.peutEditer ? 'Modifier le rattachement' : 'Rattachement'}"
-                  modal="true" responsive="true" width="860" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade" styleClass="hx-dialog-lg">
+                  modal="true" responsive="true" width="1100" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade" styleClass="hx-dialog-lg hx-dialog-wide">
             <p:ajax event="close" listener="#{organigrammeView.annuler}" update=":zone :kpis"/>
             <h:form id="frmRatt">
                 <ui:fragment rendered="#{not empty organigrammeView.edite}">
@@ -194,13 +194,16 @@
 
                     <!-- Lecture seule -->
                     <ui:fragment rendered="#{not organigrammeView.peutEditer}">
+                        <div class="hx-form-2col"><div class="hx-form-2col__col">
                         <div class="hx-org__ro">
                             <div><span class="hx-field__lbl">N+1</span><strong>#{empty organigrammeView.edite.superieurHierarchique ? 'Aucun' : organigrammeView.edite.superieurHierarchique.nomComplet}</strong></div>
                             <div><span class="hx-field__lbl">Direction</span><strong>#{empty organigrammeView.edite.direction ? 'Aucune' : organigrammeView.edite.direction.nom}</strong></div>
                         </div>
-                        <div class="hx-field" style="margin-top:12px">
+                        </div>
+                        <div class="hx-field hx-form-2col__col">
                             <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
                             <ui:include src="/WEB-INF/includes/circuit-lecture.xhtml"><ui:param name="u" value="#{organigrammeView.edite}"/></ui:include>
+                        </div>
                         </div>
                         <div class="hx-form__actions"><p:commandButton value="Fermer" type="button" styleClass="hx-btn-secondary" onclick="PF('dlgOrg').hide()"/></div>
                     </ui:fragment>
@@ -208,7 +211,8 @@
                     <!-- Édition -->
                     <ui:fragment rendered="#{organigrammeView.peutEditer}">
                         <p:messages showDetail="true" closable="true"/>
-                        <div class="hx-form">
+                        <div class="hx-form-2col">
+                        <div class="hx-form hx-form-2col__col">
                             <div class="hx-field">
                                 <p:outputLabel for="rN1" value="N+1 (supérieur hiérarchique)"/>
                                 <p:selectOneMenu id="rN1" value="#{organigrammeView.editN1Id}" filter="true" filterMatchMode="contains" converter="jakarta.faces.Integer" style="width:100%">
@@ -222,7 +226,7 @@
                                 <p:outputLabel for="rDir" value="Direction"/>
                                 <p:selectOneMenu id="rDir" value="#{organigrammeView.editDirectionId}" filter="true" filterMatchMode="contains" converter="jakarta.faces.Integer" style="width:100%">
                                     <f:selectItem itemLabel="Aucune" itemValue="#{null}" noSelectionOption="true"/>
-                                    <f:selectItems value="#{organigrammeView.directions}" var="d" itemValue="#{d.id}" itemLabel="#{d.nom}"/>
+                                    <f:selectItems value="#{organigrammeView.directions}" var="d" itemValue="#{d.id}" itemLabel="#{d.nom}#{empty d.abrege ? '' : ' ('.concat(d.abrege).concat(')')}"/>
                                 </p:selectOneMenu>
                             </div>
                             <div class="hx-field__grid">
@@ -238,10 +242,6 @@
                             <div class="hx-field">
                                 <p:selectBooleanCheckbox value="#{organigrammeView.editDirecteur}" itemLabel="Dirige cette direction (il donne l'avis du directeur sur les fiches)"/>
                             </div>
-                            <div class="hx-field">
-                                <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
-                                <ui:include src="/WEB-INF/includes/circuit-editeur.xhtml"><ui:param name="u" value="#{organigrammeView.editCircuit}"/><ui:param name="pfx" value="rCirc"/></ui:include>
-                            </div>
                             <h:panelGroup id="effet" layout="block">
                                 <ui:fragment rendered="#{organigrammeView.n1Modifie}">
                                     <div class="hx-alert hx-alert--info">
@@ -256,6 +256,11 @@
                                     </div>
                                 </ui:fragment>
                             </h:panelGroup>
+                        </div>
+                            <div class="hx-field hx-form-2col__col">
+                                <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
+                                <ui:include src="/WEB-INF/includes/circuit-editeur.xhtml"><ui:param name="u" value="#{organigrammeView.editCircuit}"/><ui:param name="pfx" value="rCirc"/></ui:include>
+                            </div>
                         </div>
                         <div class="hx-form__actions">
                             <p:commandButton value="Annuler" type="button" styleClass="hx-btn-secondary" onclick="PF('dlgOrg').hide()"/>

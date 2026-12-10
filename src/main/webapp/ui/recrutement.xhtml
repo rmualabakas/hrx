@@ -163,7 +163,7 @@
                                 <p:outputLabel for="recDir" value="Direction"/>
                                 <p:selectOneMenu id="recDir" value="#{recrutementView.directionId}" styleClass="hx-select hx-rec-select" filter="true" filterMatchMode="contains">
                                     <f:selectItem itemLabel="Non précisée" itemValue="#{null}" noSelectionOption="true"/>
-                                    <f:selectItems value="#{recrutementView.directions}" var="d" itemLabel="#{d.nom}" itemValue="#{d.id}"/>
+                                    <f:selectItems value="#{recrutementView.directions}" var="d" itemLabel="#{d.nom}#{empty d.abrege ? '' : ' ('.concat(d.abrege).concat(')')}" itemValue="#{d.id}"/>
                                 </p:selectOneMenu>
                             </div>
                         </div>

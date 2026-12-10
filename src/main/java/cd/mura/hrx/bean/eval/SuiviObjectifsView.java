@@ -93,6 +93,11 @@ public class SuiviObjectifsView implements Serializable {
         }).toList();
     }
 
+    /** Filtre des directions : valeur = nom, libellé = nom (abréviation). */
+    public List<jakarta.faces.model.SelectItem> getOptionsDirections() {
+        return directions.stream().sorted(java.util.Comparator.comparing(Agregat::getNom))
+                .map(a -> new jakarta.faces.model.SelectItem(a.getNom(), a.getAbrege() == null || a.getAbrege().isBlank() ? a.getNom() : a.getNom() + " (" + a.getAbrege() + ")")).toList();
+    }
     public List<String> getNomsDirections() { return directions.stream().map(Agregat::getNom).sorted().toList(); }
     public long compter(String o) {
         return switch (o) {

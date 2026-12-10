@@ -231,6 +231,17 @@ public class SuiviEvaluationsView implements Serializable {
         }).toList();
     }
 
+    /** Filtre des directions : valeur = nom, libellé = nom (abréviation). */
+    public List<jakarta.faces.model.SelectItem> getOptionsDirections() {
+        java.util.Map<String, String> abr = new java.util.TreeMap<>();
+        for (Ligne l : lignes) {
+            String ab = null;
+            try { if (l.getSalarie().getDirection() != null) ab = l.getSalarie().getDirection().getAbrege(); } catch (Exception ex) { /* direction non chargée */ }
+            abr.putIfAbsent(l.getDirectionComplete(), ab);
+        }
+        return abr.entrySet().stream().map(e -> new jakarta.faces.model.SelectItem(e.getKey(),
+                e.getValue() == null || e.getValue().isBlank() ? e.getKey() : e.getKey() + " (" + e.getValue() + ")")).toList();
+    }
     public List<String> getDirections() { return lignes.stream().map(Ligne::getDirectionComplete).distinct().sorted().toList(); }
     public List<Campagne> getCampagnes() { return campagnes; }
 
