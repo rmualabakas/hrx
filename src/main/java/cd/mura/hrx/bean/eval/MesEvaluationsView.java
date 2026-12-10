@@ -27,6 +27,11 @@ public class MesEvaluationsView implements Serializable {
     @Inject private LoginBean loginBean;
     @EJB private EvaluationDAO evaluationDAO;
     @EJB private cd.mura.hrx.dao.config.UserDAO userDAO;
+    @EJB private cd.mura.hrx.service.EvaluationService evaluationService;
+    private final java.util.Map<Integer, java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus>> processus = new java.util.HashMap<>();
+    public java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> processus(cd.mura.hrx.entity.eval.Evaluation e) {
+        return processus.computeIfAbsent(e.getId(), k -> evaluationService.processus(e, null));
+    }
     private cd.mura.hrx.entity.config.Users moiCircuit;
 
     /** Étape présente dans mon circuit d'évaluation (relu en base une fois par vue) : les étapes affichées s'y adaptent. */

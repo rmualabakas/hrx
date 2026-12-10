@@ -245,6 +245,46 @@ public class EvaluationService {
      * Id du directeur dont l'avis est attendu (relu en base), 0 si aucun : pas de directeur, étape « Directeur » décochée dans le circuit
      * du collaborateur, ou directeur qui a lui-même évalué (étape « N+1 » décochée).
      */
+    /**
+     * Étapes du processus de la fiche, dans l'ordre, selon le circuit du collaborateur.
+     * @param n2Visa N+2 appelé à viser (étape facultative), null pour ne l'afficher que si le visa a été donné.
+     */
+    public java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> processus(Evaluation e, Users n2Visa) {
+        java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> l = new java.util.ArrayList<>();
+        if (e == null) return l;
+        Users s = em.find(Users.class, e.getSalarie().getId());
+        String st = e.getStatut();
+        boolean evaluee = Evaluation.EVALUEE.equals(st), validee = Evaluation.VALIDEE.equals(st);
+        String FAIT = cd.mura.hrx.entity.eval.EtapeProcessus.FAIT, COURS = cd.mura.hrx.entity.eval.EtapeProcessus.EN_COURS, AVENIR = cd.mura.hrx.entity.eval.EtapeProcessus.A_VENIR;
+        if (s == null || s.etape(Users.ETAPE_AUTO) || e.getDateSoumission() != null) {
+            String et = Evaluation.RETOURNEE.equals(st) ? cd.mura.hrx.entity.eval.EtapeProcessus.RETOURNEE : Evaluation.INITIEE.equals(st) ? COURS : FAIT;
+            l.add(new cd.mura.hrx.entity.eval.EtapeProcessus("Auto-évaluation", "pi-user-edit", nom(e.getSalarie()), et, e.getDateSoumission(),
+                    Evaluation.RETOURNEE.equals(st) ? "Retournée pour correction" : null, false));
+        }
+        boolean parN1 = s == null || s.etape(Users.ETAPE_N1);
+        l.add(new cd.mura.hrx.entity.eval.EtapeProcessus(parN1 ? "Évaluation N+1" : "Évaluation par le directeur", "pi-star",
+                nom(e.getEvaluateur()),
+                evaluee || validee ? FAIT : Evaluation.SOUMISE.equals(st) ? COURS : AVENIR, e.getDateEvaluation(), null, false));
+        if (e.getDateVisaN2() != null || n2Visa != null) {
+            l.add(new cd.mura.hrx.entity.eval.EtapeProcessus("Visa N+2", "pi-eye", e.getN2() != null ? nom(e.getN2()) : nom(n2Visa),
+                    e.getDateVisaN2() != null ? FAIT : AVENIR, e.getDateVisaN2(), e.getDateVisaN2() == null ? "Facultatif, ne bloque pas la fiche" : null, true));
+        }
+        int dir = directeurAttendu(e);
+        if (dir > 0 || e.getDateAvisDirecteur() != null) {
+            l.add(new cd.mura.hrx.entity.eval.EtapeProcessus("Avis du directeur", "pi-briefcase", e.getDirecteur() != null ? nom(e.getDirecteur()) : dir > 0 ? nom(em.find(Users.class, dir)) : null,
+                    e.getDateAvisDirecteur() != null ? FAIT : evaluee ? COURS : AVENIR, e.getDateAvisDirecteur(), null, false));
+        }
+        boolean dcht = s == null || s.etape(Users.ETAPE_DCHT);
+        boolean attenteDir = (dir > 0) && e.getDateAvisDirecteur() == null;
+        l.add(new cd.mura.hrx.entity.eval.EtapeProcessus(dcht ? "Validation DCHT" : "Fiche définitive", dcht ? "pi-verified" : "pi-lock",
+                dcht ? "Direction du Capital Humain" : null, validee ? FAIT : evaluee && !attenteDir ? COURS : AVENIR, e.getDateValidation(),
+                dcht ? null : "Sans validation DCHT", false));
+        return l;
+    }
+
+    /** Nom d'un compte relu en base (la relation de la fiche peut être un proxy non chargé). */
+    private String nom(Users u) { Users x = u == null ? null : em.find(Users.class, u.getId()); return x == null ? null : x.getNomComplet(); }
+
     public int directeurAttendu(Evaluation e) {
         Users s = e == null || e.getSalarie() == null ? null : em.find(Users.class, e.getSalarie().getId());
         if (s == null || s.getDirection() == null || !s.etape(Users.ETAPE_DIRECTEUR)) return 0;

@@ -150,6 +150,11 @@ public class FicheView implements Serializable {
     public boolean isStatut(String s) { return e != null && s.equals(e.getStatut()); }
     /** Le salarié renseigne son auto-évaluation tant qu'elle n'est pas soumise (ou après retour). */
     public boolean etape(String code) { return etapeSalarie(code); }
+    private java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> processus;
+    public java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> getProcessus() {
+        if (processus == null) processus = service.processus(e, isVisaN2Requis() ? n2Attendu : null);
+        return processus;
+    }
     private boolean etapeSalarie(String etape) { return e == null || userDAO.findAccountById(e.getSalarie().getId()).etape(etape); }
     public String getLibelleTransmission() {
         return directeurAttendu != null ? "Transmettre au directeur" : etapeSalarie(Users.ETAPE_DCHT) ? "Transmettre à la DCHT" : "Finaliser l'évaluation";
@@ -161,6 +166,10 @@ public class FicheView implements Serializable {
     }
     /** Le circuit du collaborateur comporte une auto-évaluation (sinon pas de retour vers lui). */
     public boolean isAvecAutoEvaluation() { return e != null && userDAO.findAccountById(e.getSalarie().getId()).etape(Users.ETAPE_AUTO); }
+    public String getParcoursLabel() {
+        String p = e == null ? null : userDAO.findAccountById(e.getSalarie().getId()).getParcoursLabel();
+        return p == null ? "" : p.substring(0, 1).toLowerCase() + p.substring(1);
+    }
     public String getCircuitLabel() { return e == null ? "" : userDAO.findAccountById(e.getSalarie().getId()).getCircuitLabel(); }
     public boolean isCircuitComplet() { return e == null || userDAO.findAccountById(e.getSalarie().getId()).isCircuitComplet(); }
     public boolean isSaisieSalarie() { return moi && (isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE)); }

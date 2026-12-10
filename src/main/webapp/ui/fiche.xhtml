@@ -23,7 +23,7 @@
                 <div>
                     <p class="hx-crumb"><a href="#{request.contextPath}/ui/#{ficheView.moi ? 'mesEvaluations' : 'equipe'}"><i class="pi pi-arrow-left"></i> #{ficheView.moi ? 'Mes évaluations' : 'Mon équipe'}</a></p>
                     <h2>Fiche d'évaluation individuelle <span class="hx-muted">#{ficheView.e.campagne.typeLabel} #{ficheView.e.campagne.exercice}</span></h2>
-                    <p>Le collaborateur s'auto-évalue, le N+1 évalue, puis la fiche passe au N+2, au directeur et à la DCHT pour validation.</p>
+                    <p>Circuit de #{ficheView.e.salarie.prenom} : #{ficheView.parcoursLabel}#{ficheView.circuitComplet ? '' : ' (circuit adapté)'}.</p>
                 </div>
                 <div class="hx-page-head__actions">
                     <p:commandButton value="Word" icon="pi pi-file-word" styleClass="hx-btn-secondary hx-btn-sm" ajax="false"><p:fileDownload value="#{ficheView.exportDocx}"/></p:commandButton>
@@ -31,18 +31,8 @@
                 </div>
             </div>
 
-            <!-- Étapes -->
-            <ol class="hx-flow">
-                <ui:fragment rendered="#{ficheView.etape('AUTO') or not empty ficheView.e.dateSoumission}">
-                <li class="#{ficheView.e.statut ne 'INITIEE' ? 'is-done' : 'is-current'}"><i class="pi pi-user-edit"></i><span>Auto-évaluation</span><small>#{ficheView.e.salarie.nomComplet}</small></li>
-                </ui:fragment>
-                <li class="#{ficheView.e.statut eq 'EVALUEE' or ficheView.e.statut eq 'VALIDEE' ? 'is-done' : (ficheView.e.statut eq 'SOUMISE' ? 'is-current' : '')}"><i class="pi pi-star"></i><span>#{ficheView.etape('N1') ? 'Évaluation N+1' : 'Évaluation du directeur'}</span><small>#{empty ficheView.e.evaluateur ? '—' : ficheView.e.evaluateur.nomComplet}</small></li>
-                <ui:fragment rendered="#{ficheView.visaN2Requis or not empty ficheView.e.dateVisaN2}">
-                <li class="#{not empty ficheView.e.dateVisaN2 ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-check"></i><span>Visa N+2</span><small>#{not empty ficheView.e.n2 ? ficheView.e.n2.nomComplet : (empty ficheView.n2Attendu ? 'facultatif' : ficheView.n2Attendu.nomComplet.concat(' · facultatif'))}</small></li>
-                </ui:fragment>
-<ui:fragment rendered="#{not empty ficheView.directeurAttendu or not empty ficheView.e.dateAvisDirecteur}">                <li class="#{not empty ficheView.e.dateAvisDirecteur ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-briefcase"></i><span>#{ficheView.visaN2Requis or empty ficheView.n2Attendu ? 'Avis du directeur' : 'Avis du directeur (N+2)'}</span><small>#{empty ficheView.e.directeur ? (empty ficheView.directeurAttendu ? 'direction sans directeur' : ficheView.directeurAttendu.nomComplet) : ficheView.e.directeur.nomComplet}</small></li></ui:fragment>
-                <li class="#{ficheView.e.statut eq 'VALIDEE' ? 'is-done' : (ficheView.e.statut eq 'EVALUEE' ? 'is-current' : '')}"><i class="pi pi-verified"></i><span>#{ficheView.etape('DCHT') ? 'Validation DCHT' : 'Fiche définitive'}</span><small>#{ficheView.e.statut eq 'VALIDEE' ? 'validée' : 'en attente'}</small></li>
-            </ol>
+            <!-- Processus d'évaluation -->
+            <ui:include src="/WEB-INF/includes/processus-eval.xhtml"><ui:param name="etapes" value="#{ficheView.processus}"/><ui:param name="compact" value="#{false}"/></ui:include>
 
             <ui:fragment rendered="#{ficheView.e.statut eq 'RETOURNEE' and not empty ficheView.e.motifRetour}">
                 <div class="hx-alert hx-alert--warn"><i class="pi pi-exclamation-triangle"></i><div><strong>Fiche retournée pour correction</strong><span>#{ficheView.e.motifRetour}</span></div></div>

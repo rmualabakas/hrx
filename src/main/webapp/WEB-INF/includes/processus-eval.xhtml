@@ -1,0 +1,36 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="jakarta.faces.facelets" xmlns:h="jakarta.faces.html"
+                xmlns:c="jakarta.tags.core" xmlns:fn="jakarta.tags.functions">
+    <!-- Processus d'évaluation (stepper). Paramètres : etapes (List<EtapeProcessus>), compact (boolean, facultatif). -->
+    <c:set var="nbObl" value="#{etapes.stream().filter(x -> not x.facultative).count()}"/>
+    <c:set var="nbOk" value="#{etapes.stream().filter(x -> x.faite and not x.facultative).count()}"/>
+    <c:set var="cours" value="#{etapes.stream().filter(x -> x.enCours).findFirst().orElse(null)}"/>
+    <section class="hx-proc #{compact ? 'hx-proc--compact' : ''}" aria-label="Processus d'évaluation">
+        <header class="hx-proc__head">
+            <div class="hx-proc__where">
+                <ui:fragment rendered="#{nbOk eq nbObl}"><i class="pi pi-check-circle hx-proc__ok"></i><strong>Processus terminé</strong></ui:fragment>
+                <ui:fragment rendered="#{nbOk lt nbObl and not empty cours}">
+                    <span class="hx-proc__kicker">Étape en cours</span>
+                    <strong>#{cours.titre}</strong><ui:fragment rendered="#{not empty cours.acteur}"><span class="hx-proc__chez"> · chez #{cours.acteur}</span></ui:fragment>
+                </ui:fragment>
+            </div>
+            <div class="hx-proc__meter" title="#{nbOk} étape(s) sur #{nbObl}">
+                <span class="hx-proc__count"><b>#{nbOk}</b> / #{nbObl}</span>
+                <span class="hx-proc__bar"><i style="width:#{nbObl eq 0 ? 0 : nbOk * 100 / nbObl}%"></i></span>
+            </div>
+        </header>
+        <ol class="hx-proc__steps">
+            <ui:repeat value="#{etapes}" var="x" varStatus="vs">
+                <li class="hx-proc__step is-#{x.etat} #{x.facultative ? 'is-opt' : ''}">
+                    <span class="hx-proc__node"><i class="pi #{x.faite ? 'pi-check' : (x.etat eq 'returned' ? 'pi-undo' : x.icone)}"></i></span>
+                    <div class="hx-proc__body">
+                        <span class="hx-proc__num">Étape #{vs.index + 1}#{x.facultative ? ' · facultative' : ''}</span>
+                        <strong class="hx-proc__title">#{x.titre}</strong>
+                        <ui:fragment rendered="#{not empty x.acteur}"><span class="hx-proc__who"><span class="hx-proc__av">#{x.initiales}</span><span>#{x.acteur}</span></span></ui:fragment>
+                        <span class="hx-proc__st">#{x.statutTexte}</span>
+                        <ui:fragment rendered="#{not empty x.detail and not compact}"><small class="hx-proc__detail">#{x.detail}</small></ui:fragment>
+                    </div>
+                </li>
+            </ui:repeat>
+        </ol>
+    </section>
+</ui:composition>
