@@ -77,6 +77,22 @@ public class OrganisationService {
         return chg;
     }
 
+    /** Met à jour le circuit d'évaluation ; renvoie le changement (« circuit d'évaluation : … ») ou null s'il est inchangé. */
+    public String majCircuit(int salarieId, String circuit) {
+        Users u = em.find(Users.class, salarieId);
+        if (u == null) return null;
+        Users c = new Users();
+        c.setCircuitEvaluation(circuit == null || circuit.isBlank() ? null : circuit);
+        if (c.getParcoursLabel() == null) throw new IllegalArgumentException("Circuit d'évaluation impossible : gardez au moins l'étape N+1 ou l'étape Directeur.");
+        c.setEtapesCircuit(c.getEtapesCircuit());   // forme normalisée (null = circuit complet)
+        String avant = u.getCircuitEvaluation() == null ? "" : u.getCircuitEvaluation(), apres = c.getCircuitEvaluation() == null ? "" : c.getCircuitEvaluation();
+        if (avant.equals(apres)) return null;
+        u.setCircuitEvaluation(c.getCircuitEvaluation());
+        u.setDateMaj(new Date());
+        em.flush();
+        return "circuit d'évaluation : " + c.getParcoursLabel().toLowerCase();
+    }
+
     public Resultat appliquer(int salarieId, Integer n1Id, Integer directionId, boolean directeur, boolean transferer) {
         Users u = em.find(Users.class, salarieId);
         if (u == null) throw new IllegalArgumentException("Collaborateur introuvable.");

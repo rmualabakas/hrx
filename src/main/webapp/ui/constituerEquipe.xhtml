@@ -244,12 +244,13 @@
 
         <!-- Réponse à une demande -->
         <p:dialog id="dlgMembre" widgetVar="dlgMembre" header="Modifier #{constituerEquipeView.membre.nomComplet}"
-                  modal="true" responsive="true" width="540" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade">
+                  modal="true" responsive="true" width="1100" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade" styleClass="hx-dialog-lg hx-dialog-wide">
             <h:form id="frmMembre">
                 <ui:fragment rendered="#{not empty constituerEquipeView.membre}">
                 <p class="hx-field__help" style="margin:0 0 12px"><i class="pi pi-info-circle"></i>
                     Les changements s'appliquent tout de suite. #{constituerEquipeView.membre.prenom} et, si son N+1 change, l'ancien et le nouveau N+1 sont prévenus par e-mail.</p>
-                <div class="hx-form-col">
+                <div class="hx-form-2col">
+                <div class="hx-form-col hx-form-2col__col">
                     <div class="hx-field">
                         <p:outputLabel for="cmFonction" value="Intitulé de sa fonction"/>
                         <p:inputText id="cmFonction" value="#{constituerEquipeView.membreFonction}" maxlength="150"/>
@@ -276,9 +277,10 @@
                         <small class="hx-field__help"><i class="pi pi-info-circle"></i> Vous-même ou un membre de votre équipe (hors #{constituerEquipeView.membre.prenom} et ses propres collaborateurs). Ses fiches encore ouvertes suivent son nouveau N+1.</small>
                     </div>
                 </div>
-                <div class="hx-field" style="margin-top:10px">
+                <div class="hx-field hx-form-2col__col">
                     <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
                     <ui:include src="/WEB-INF/includes/circuit-editeur.xhtml"><ui:param name="u" value="#{constituerEquipeView.membreCircuit}"/><ui:param name="pfx" value="cmCirc"/></ui:include>
+                </div>
                 </div>
                 <div class="hx-dialog__foot">
                     <p:commandButton value="Retirer de mon équipe" icon="pi pi-user-minus" styleClass="hx-btn-secondary hx-ce__retirer" process="@this" update=":ceZone :globalGrowl"

@@ -128,10 +128,11 @@
         <!-- Le formulaire englobe le dialogue pour que les boutons, dans le pied (toujours visible), en fassent partie -->
         <h:form id="frmUser">
         <p:dialog id="dlgUser" widgetVar="dlgUser" header="#{userAdminView.edit.id eq 0 ? 'Nouveau compte' : 'Modifier le compte'}"
-                  modal="true" responsive="true" width="760" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade" styleClass="hx-dialog-lg">
+                  modal="true" responsive="true" width="1240" fitViewport="true" closeOnEscape="true" showEffect="fade" hideEffect="fade" styleClass="hx-dialog-lg hx-dialog-wide">
             <h:panelGroup id="userCorps" layout="block">
                 <p:messages showDetail="true" closable="true"/>
-                <div class="hx-form">
+                <div class="hx-form-2col">
+                <div class="hx-form hx-form-2col__col">
                     <h:panelGroup id="uPhoto" layout="block" styleClass="hx-userphoto" rendered="#{userAdminView.edit.id ne 0}">
                         <span class="hx-avatar hx-avatar--xl #{empty photo.url(userAdminView.edit) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty photo.url(userAdminView.edit)}"><img src="#{photo.url(userAdminView.edit)}" alt=""/></ui:fragment><ui:fragment rendered="#{empty photo.url(userAdminView.edit)}">#{userAdminView.initiales(userAdminView.edit)}</ui:fragment></span>
                         <div>
@@ -253,6 +254,8 @@
                     </h:panelGroup>
                     <p class="hx-field__help"><i class="pi pi-info-circle"></i> La fin de la période d'essai et l'échéance du CDD déclenchent l'évaluation individuelle (fiche MAF 070) auprès du N+1.</p>
 
+                </div>
+                <div class="hx-form hx-form-2col__col">
                     <h4 class="hx-form__section">Évaluation</h4>
                     <div class="hx-field__grid hx-field__grid--3">
                         <div class="hx-field">
@@ -261,7 +264,7 @@
                                 <p:ajax event="dateSelect" listener="#{userAdminView.priseModifiee}" process="@this"/>
                                 <p:ajax event="change" listener="#{userAdminView.priseModifiee}" process="@this"/>
                             </p:datePicker>
-                            <small class="hx-field__help">Date d'embauche par défaut. Sans effet sur la période d'essai, calculée sur la date d'embauche.</small>
+                            <small class="hx-field__help">Embauche par défaut ; sans effet sur la période d'essai.</small>
                         </div>
                         <div class="hx-field">
                             <p:outputLabel for="uFiche" value="Fiche d'évaluation"/>
@@ -301,6 +304,7 @@
                     <ui:fragment rendered="#{userAdminView.edit.id eq 0}">
                         <p class="hx-field__help"><i class="pi pi-info-circle"></i> Mot de passe initial généré à la création (comptes locaux) ; les comptes réseau utilisent leur mot de passe Windows.</p>
                     </ui:fragment>
+                </div>
                 </div>
             </h:panelGroup>
             <f:facet name="footer">

@@ -47,6 +47,7 @@ public class OrganigrammeView implements Serializable {
     @EJB private UserDAO userDAO;
     @EJB private DirectionDAO directionDAO;
     @EJB private OrganisationService organisation;
+    @EJB private cd.mura.hrx.service.EvaluationService evaluationService;
     @Inject private OrganigrammePdfService pdfService;
     @Inject private cd.mura.hrx.service.OrganigrammeWordService wordService;
     @Inject private cd.mura.hrx.service.PhotoService photos;
@@ -79,6 +80,8 @@ public class OrganigrammeView implements Serializable {
     private boolean editTransferer = true;
     private String editFonction;
     private java.util.Date editPriseFonction;
+    /** Copie de travail du circuit d'évaluation (seule la colonne circuit_evaluation est utilisée). */
+    private Users editCircuit = new Users();
     private OrganisationService.Impact impact;
     private Set<Integer> exclus = new HashSet<>();
 
@@ -279,6 +282,8 @@ public class OrganigrammeView implements Serializable {
         editTransferer = true;
         editFonction = u.getFonction();
         editPriseFonction = u.getPriseFonctionEffective();
+        editCircuit = new Users();
+        editCircuit.setCircuitEvaluation(u.getCircuitEvaluation());
         exclus = new HashSet<>(organisation.descendants(id));
         exclus.add(id);
         impact = organisation.impact(id);
@@ -290,7 +295,17 @@ public class OrganigrammeView implements Serializable {
         Users u = parId.get(editId);
         try {
             OrganisationService.Resultat r = organisation.appliquer(editId, editN1Id, editDirectionId, editDirecteur, editTransferer);
+            if (editCircuit.getParcoursLabel() == null) {
+                error("Circuit d'évaluation impossible", "Gardez au moins l'étape N+1 ou l'étape Directeur : quelqu'un doit évaluer ce collaborateur.");
+                return;
+            }
             List<String> poste = organisation.majPoste(editId, editFonction, editPriseFonction);
+            String circuit = organisation.majCircuit(editId, editCircuit.getCircuitEvaluation());
+            if (circuit != null) {
+                poste = new ArrayList<>(poste);
+                poste.add(circuit);
+                try { evaluationService.appliquerCircuit(editId); } catch (Exception ex) { /* sans effet sur l'enregistrement */ }
+            }
             if (!poste.isEmpty()) {
                 auditService.updated("Organigramme", "Users", editId, "Poste mis à jour : " + u.getNomComplet(), String.join("\n", poste));
                 info("Poste mis à jour", String.join(" ; ", poste));

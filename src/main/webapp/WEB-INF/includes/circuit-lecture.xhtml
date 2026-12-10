@@ -1,0 +1,19 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="jakarta.faces.facelets">
+    <!-- Circuit d'évaluation d'un collaborateur en lecture seule. Paramètre : u (Users). -->
+    <div class="hx-proc hx-proc--edit hx-proc--ro">
+        <ol class="hx-proc__steps">
+            <li class="hx-proc__step hx-cstep2 #{u.etapeAuto ? '' : 'is-skip'}"><span class="hx-proc__node"><i class="pi pi-user-edit"></i></span>
+                <div class="hx-proc__body"><span class="hx-proc__num">Étape 1</span><strong class="hx-proc__title">Auto-évaluation</strong><span class="hx-cstep2__etat">#{u.etapeAuto ? 'Incluse' : 'Sautée'}</span></div></li>
+            <li class="hx-proc__step hx-cstep2 #{u.etapeN1 ? '' : 'is-skip'}"><span class="hx-proc__node"><i class="pi pi-star"></i></span>
+                <div class="hx-proc__body"><span class="hx-proc__num">Étape 2</span><strong class="hx-proc__title">Évaluation N+1</strong><span class="hx-cstep2__etat">#{u.etapeN1 ? 'Incluse' : 'Sautée'}</span></div></li>
+            <li class="hx-proc__step hx-cstep2 #{u.etapeDirecteur ? '' : 'is-skip'}"><span class="hx-proc__node"><i class="pi pi-briefcase"></i></span>
+                <div class="hx-proc__body"><span class="hx-proc__num">Étape 3</span><strong class="hx-proc__title">Directeur</strong><span class="hx-cstep2__etat">#{u.etapeDirecteur ? 'Incluse' : 'Sautée'}</span></div></li>
+            <li class="hx-proc__step hx-cstep2 #{u.etapeDcht ? '' : 'is-skip'}"><span class="hx-proc__node"><i class="pi pi-verified"></i></span>
+                <div class="hx-proc__body"><span class="hx-proc__num">Étape 4</span><strong class="hx-proc__title">Validation DCHT</strong><span class="hx-cstep2__etat">#{u.etapeDcht ? 'Incluse' : 'Sautée'}</span></div></li>
+        </ol>
+        <div class="hx-cflow__res #{empty u.parcoursLabel ? 'is-err' : ''}">
+            <i class="pi #{empty u.parcoursLabel ? 'pi-exclamation-triangle' : 'pi-directions'}"></i>
+            <span>#{empty u.parcoursLabel ? 'Circuit impossible : ni N+1 ni directeur.' : 'Parcours : '.concat(u.parcoursLabel)}</span>
+        </div>
+    </div>
+</ui:composition>
