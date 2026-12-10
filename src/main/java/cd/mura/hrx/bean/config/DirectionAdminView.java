@@ -88,6 +88,31 @@ public class DirectionAdminView implements Serializable {
     public void nouveau() { edit = new Direction(); editDirigePar = null; }
     public void modifier(Direction d) { edit = d; editDirigePar = d.getDirigePar() > 0 ? d.getDirigePar() : null; }
 
+    /** Entité parente d'une entité, ou null. */
+    public Direction parent(Direction d) {
+        if (d == null || d.getParentId() == null) return null;
+        return directions.stream().filter(x -> x.getId() == d.getParentId()).findFirst().orElse(null);
+    }
+
+    /** Entités rattachées (directement) à celle-ci. */
+    public List<Direction> rattachees(Direction d) {
+        return directions.stream().filter(x -> x.getParentId() != null && x.getParentId() == d.getId()).toList();
+    }
+
+    /** Ids de l'entité et de toutes ses entités rattachées, à tous niveaux. */
+    private java.util.Set<Integer> descendants(int id) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>(); ids.add(id);
+        boolean ajout = true;
+        while (ajout) { ajout = false; for (Direction x : directions) if (x.getParentId() != null && ids.contains(x.getParentId()) && ids.add(x.getId())) ajout = true; }
+        return ids;
+    }
+
+    /** Entités possibles comme parente : toutes, sauf l'entité modifiée et celles qui lui sont déjà rattachées (pas de boucle). */
+    public List<Direction> getParentsPossibles() {
+        java.util.Set<Integer> exclus = edit == null || edit.getId() == 0 ? java.util.Set.of() : descendants(edit.getId());
+        return directions.stream().filter(d -> d.getStatut() == 1 && !exclus.contains(d.getId())).toList();
+    }
+
     public void enregistrer() {
         authorization.requirePrivilege("DIR_EDIT");
         boolean creation = edit.getId() == 0;
@@ -98,6 +123,10 @@ public class DirectionAdminView implements Serializable {
                 && (d.getNom().equalsIgnoreCase(edit.getNom()) || s(d.getAbrege()).equalsIgnoreCase(edit.getAbrege())));
         if (doublon) { error("Doublon", "Une direction porte déjà ce nom ou cet abrégé."); return; }
         edit.setDirigePar(editDirigePar == null ? 0 : editDirigePar);
+        if (!Direction.DEPARTEMENT.equals(edit.getTypeEntite()) && !Direction.SERVICE.equals(edit.getTypeEntite())) edit.setTypeEntite(Direction.DIRECTION);
+        if (edit.getParentId() != null && (edit.getParentId() <= 0 || (edit.getId() != 0 && descendants(edit.getId()).contains(edit.getParentId())))) {
+            error("Rattachement impossible", "Une entité ne peut pas être rattachée à elle-même ni à une entité qui lui est déjà rattachée."); return;
+        }
         edit.setDateMaj(LocalDate.now());
         boolean ok;
         if (creation) {
@@ -111,8 +140,8 @@ public class DirectionAdminView implements Serializable {
             ok = directionDAO.merge(edit) == 1;
         }
         if (ok) {
-            auditService.log(creation ? "CREATE" : "UPDATE", "Administration", "Direction", edit.getId(), (creation ? "Création" : "Modification") + " de la direction", edit.getAbrege() + " : " + edit.getNom(), true);
-            info(creation ? "Direction créée" : "Direction mise à jour", edit.getNom());
+            auditService.log(creation ? "CREATE" : "UPDATE", "Administration", "Direction", edit.getId(), (creation ? "Création" : "Modification") + " de l'entité", edit.getAbrege() + " : " + edit.getNom() + " (" + edit.getTypeLibelle().toLowerCase() + (parent(edit) == null ? "" : ", rattachée à " + parent(edit).getNom()) + ")", true);
+            info(creation ? edit.getTypeLibelle() + " créé(e)" : edit.getTypeLibelle() + " mis(e) à jour", edit.getNom());
             load(); edit = new Direction();
         } else error("Enregistrement impossible", "Vérifiez les informations saisies.");
     }
@@ -131,6 +160,7 @@ public class DirectionAdminView implements Serializable {
     public void supprimer(Direction d) {
         authorization.requirePrivilege("DIR_EDIT");
         if (effectif(d) > 0) { error("Suppression impossible", "Des collaborateurs sont rattachés à cette direction : désactivez-la plutôt."); return; }
+        if (!rattachees(d).isEmpty()) { error("Suppression impossible", "D'autres entités sont rattachées à « " + d.getNom() + " » : rattachez-les ailleurs d'abord."); return; }
         try {
             if (directionDAO.remove(d) == 1) {
                 auditService.deleted("Administration", "Direction", d.getId(), "Suppression de la direction", d.getNom());

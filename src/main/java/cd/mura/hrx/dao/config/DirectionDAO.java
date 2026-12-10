@@ -79,6 +79,23 @@ public class DirectionDAO implements Serializable {
         } catch (Exception e) { java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.SEVERE, "Operation impossible", e); return new ArrayList<>(); }
     }
 
+    /** Entités dirigées par l'utilisateur et toutes celles qui y sont rattachées, à tous niveaux (avis du directeur, tableaux de bord). */
+    public List<Direction> findPerimetreDirige(int userId) {
+        List<Direction> res = new ArrayList<>(findDirigeesPar(userId));
+        if (res.isEmpty()) return res;
+        List<Direction> toutes;
+        try { toutes = entityManager.createQuery("select d from Direction d where d.statut = 1 and d.parentId is not null", Direction.class).getResultList(); }
+        catch (Exception e) { return res; }
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        for (Direction d : res) ids.add(d.getId());
+        boolean ajout = true;
+        while (ajout) {
+            ajout = false;
+            for (Direction d : toutes) if (!ids.contains(d.getId()) && ids.contains(d.getParentId())) { ids.add(d.getId()); res.add(d); ajout = true; }
+        }
+        return res;
+    }
+
     public List<Direction> findAllActif() {
 
         List<Direction> data =new ArrayList<>();

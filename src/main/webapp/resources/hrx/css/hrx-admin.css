@@ -2597,3 +2597,4 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 /* Signaler un stagiaire (organigramme, Mon équipe) */
 .hx-stage-bloc { border: 1px dashed var(--hx-stage); border-radius: 8px; padding: .6rem .75rem; margin: .25rem 0 .5rem; display: flex; flex-direction: column; gap: .4rem; }
 .hx-stage-bloc .hx-field__grid { margin: 0; }
+.hx-dir__type { margin: .15rem 0 .35rem; font-size: .8rem; color: var(--hx-muted, #6b7280); display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }

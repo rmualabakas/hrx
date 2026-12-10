@@ -265,7 +265,7 @@ public class PeriodeEssaiService {
 
     /** Évaluations des collaborateurs des directions dirigées par cet utilisateur (avis du directeur). */
     public List<EvaluationEssai> listerPourDirecteur(int directeurId) {
-        List<Integer> dirs = directionDAO.findDirigeesPar(directeurId).stream().map(Direction::getId).toList();
+        List<Integer> dirs = directionDAO.findPerimetreDirige(directeurId).stream().map(Direction::getId).toList();
         if (dirs.isEmpty()) return new ArrayList<>();
         List<EvaluationEssai> l = em.createQuery("select e from EvaluationEssai e join fetch e.salarie left join fetch e.evaluateur left join fetch e.campagne where e.salarie.direction.id in :d order by e.dateCreation desc, e.id desc", EvaluationEssai.class)
                 .setParameter("d", dirs).getResultList();
@@ -277,7 +277,8 @@ public class PeriodeEssaiService {
     public Users directeurAttendu(EvaluationEssai e) {
         Users s = e == null ? null : userDAO.findAccountById(e.getSalarie().getId());
         Direction d = s == null || s.getDirection() == null ? null : directionDAO.find(s.getDirection().getId());
-        return d == null || d.getDirigePar() <= 0 ? null : userDAO.findAccountById(d.getDirigePar());
+        int r = Direction.responsableAvis(d, s == null ? -1 : s.getId(), e.getEvaluateur() == null ? -1 : e.getEvaluateur().getId(), directionDAO::find);
+        return r <= 0 ? null : userDAO.findAccountById(r);
     }
 
     /** N+2 : supérieur hiérarchique de l'évaluateur, ou null. */

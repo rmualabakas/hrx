@@ -50,6 +50,37 @@ public class Direction {
     @Column(name = "dirige_par")
     private int dirigePar;
 
+    public static final String DIRECTION = "DIRECTION", DEPARTEMENT = "DEPARTEMENT", SERVICE = "SERVICE";
+
+    /** Type d'entité : DIRECTION (par défaut), DEPARTEMENT ou SERVICE. */
+    @Column(name = "type_entite", length = 15)
+    private String typeEntite;
+
+    /** Entité à laquelle celle-ci est rattachée (ex. Département Qualité → Direction générale) ; null pour une entité de premier niveau. */
+    @Column(name = "parent_id")
+    private Integer parentId;
+
+    public String getTypeEffectif() { return DEPARTEMENT.equals(typeEntite) || SERVICE.equals(typeEntite) ? typeEntite : DIRECTION; }
+    public String getTypeLibelle() { return switch (getTypeEffectif()) { case DEPARTEMENT -> "Département"; case SERVICE -> "Service"; default -> "Direction"; }; }
+
+    /**
+     * Responsable qui donne l'avis « directeur » pour un collaborateur de cette entité : le responsable de l'entité,
+     * sauf s'il est le collaborateur lui-même ou déjà son évaluateur (N+1) ; on remonte alors aux entités parentes.
+     * Sans responsable distinct en remontant, on garde le responsable de l'entité (règle d'origine).
+     */
+    public static int responsableAvis(Direction d, int salarieId, int evaluateurId, java.util.function.IntFunction<Direction> charger) {
+        if (d == null) return 0;
+        int base = d.getDirigePar();
+        java.util.Set<Integer> vus = new java.util.HashSet<>();
+        Direction cur = d;
+        while (cur != null && vus.add(cur.getId())) {
+            int h = cur.getDirigePar();
+            if (h > 0 && h != salarieId && h != evaluateurId) return h;
+            cur = cur.getParentId() == null || cur.getParentId() <= 0 ? null : charger.apply(cur.getParentId());
+        }
+        return base;
+    }
+
     /** Collaborateurs rattachés à la direction (population évaluable par entité). */
     @OneToMany(mappedBy = "direction", fetch = FetchType.LAZY)
     private List<Users> collaborateurs = new ArrayList<>();

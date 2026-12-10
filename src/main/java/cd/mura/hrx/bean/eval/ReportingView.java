@@ -171,7 +171,7 @@ public class ReportingView implements Serializable {
         Set<Integer> dirsAutorisees = null;
         perimetreRestreint = !(isRoot() || privilegeBean.hasPrivilege("RPT_VIEW") || privilegeBean.hasPrivilege("EVAL_DCHT"));
         if (perimetreRestreint) {
-            List<Direction> dd = directionDAO.findDirigeesPar(loginBean.getUsers().getId());
+            List<Direction> dd = directionDAO.findPerimetreDirige(loginBean.getUsers().getId());
             dirsAutorisees = dd.stream().map(Direction::getId).collect(Collectors.toSet());
             perimetreLibelle = dd.isEmpty() ? "Aucune direction" : dd.stream().map(Direction::getNom).collect(Collectors.joining(", "));
         } else perimetreLibelle = "Toutes les directions";

@@ -144,7 +144,7 @@ public class TableauBordView implements Serializable {
     }
 
     private void chargerDirection() {
-        directionsDirigees = directionDAO.findDirigeesPar(moi.getId());
+        directionsDirigees = directionDAO.findPerimetreDirige(moi.getId());
         directeur = !directionsDirigees.isEmpty();
         fichesDirection = new ArrayList<>();
         if (!directeur || campagne == null) return;

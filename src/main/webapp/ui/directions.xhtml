@@ -56,6 +56,7 @@
                                 <span class="hx-badge #{d.statut eq 1 ? 'hx-badge--done' : 'hx-badge--draft'}">#{d.statut eq 1 ? 'Active' : 'Inactive'}</span>
                             </div>
                             <h3 class="hx-dir__nom">#{d.nom}</h3>
+                            <p class="hx-dir__type"><span class="hx-tag">#{d.typeLibelle}</span><ui:fragment rendered="#{not empty directionAdminView.parent(d)}"> <i class="pi pi-arrow-up-right"></i> rattaché(e) à <b>#{directionAdminView.parent(d).nom}</b></ui:fragment></p>
                             <p class="hx-dir__desc">#{empty d.description ? 'Aucune description.' : d.description}</p>
                             <div class="hx-dir__meta">
                                 <span><i class="pi pi-users"></i> #{directionAdminView.effectif(d)} collaborateur#{directionAdminView.effectif(d) gt 1 ? 's' : ''}</span>
@@ -95,6 +96,7 @@
                                                 <span class="hx-dir__abrege">#{d.abrege}</span>
                                                 <div>
                                                     <strong>#{d.nom}</strong>
+                                                    <small><span class="hx-tag">#{d.typeLibelle}</span><ui:fragment rendered="#{not empty directionAdminView.parent(d)}"> rattaché(e) à #{directionAdminView.parent(d).nom}</ui:fragment></small>
                                                     <ui:fragment rendered="#{not empty d.description}"><small>#{d.description}</small></ui:fragment>
                                                 </div>
                                             </div>
@@ -132,8 +134,8 @@
             </p:confirmDialog>
         </h:form>
 
-        <p:dialog id="dlgDir" widgetVar="dlgDir" header="#{directionAdminView.edit.id eq 0 ? 'Nouvelle direction' : 'Modifier la direction'}"
-                  modal="true" responsive="true" width="560" closeOnEscape="true" showEffect="fade" hideEffect="fade">
+        <p:dialog id="dlgDir" widgetVar="dlgDir" header="#{directionAdminView.edit.id eq 0 ? 'Nouvelle entité (direction, département, service)' : 'Modifier : '.concat(directionAdminView.edit.nom)}"
+                  modal="true" responsive="true" width="680" closeOnEscape="true" showEffect="fade" hideEffect="fade">
             <h:form id="frmDirEdit">
                 <p:messages showDetail="true" closable="true"/>
                 <div class="hx-form">
@@ -141,9 +143,27 @@
                         <div class="hx-field"><p:outputLabel for="dAbrege" value="Abrégé"/><p:inputText id="dAbrege" value="#{directionAdminView.edit.abrege}" required="true" requiredMessage="L'abrégé est obligatoire" maxlength="15" placeholder="DCHT" style="text-transform: uppercase;"/></div>
                         <div class="hx-field"><p:outputLabel for="dNom" value="Nom complet"/><p:inputText id="dNom" value="#{directionAdminView.edit.nom}" required="true" requiredMessage="Le nom est obligatoire" maxlength="150" placeholder="Direction du Capital Humain et de la Transformation"/></div>
                     </div>
+                    <div class="hx-field__grid">
+                        <div class="hx-field">
+                            <p:outputLabel for="dType" value="Type d'entité"/>
+                            <p:selectOneMenu id="dType" value="#{directionAdminView.edit.typeEntite}" styleClass="hx-select">
+                                <f:selectItem itemLabel="Direction" itemValue="DIRECTION"/>
+                                <f:selectItem itemLabel="Département" itemValue="DEPARTEMENT"/>
+                                <f:selectItem itemLabel="Service" itemValue="SERVICE"/>
+                            </p:selectOneMenu>
+                        </div>
+                        <div class="hx-field">
+                            <p:outputLabel for="dParent" value="Rattachée à (facultatif)"/>
+                            <p:selectOneMenu id="dParent" value="#{directionAdminView.edit.parentId}" styleClass="hx-select" filter="true" filterMatchMode="contains" converter="jakarta.faces.Integer">
+                                <f:selectItem itemLabel="Aucune (premier niveau)" itemValue="#{null}"/>
+                                <f:selectItems value="#{directionAdminView.parentsPossibles}" var="p" itemValue="#{p.id}" itemLabel="#{p.nom}#{empty p.abrege ? '' : ' ('.concat(p.abrege).concat(')')}"/>
+                            </p:selectOneMenu>
+                        </div>
+                    </div>
+                    <small class="hx-field__help" style="margin-top:-.4rem">Ex. : « Département Qualité », type Département, rattaché à la Direction générale. Quand le responsable de l'entité est déjà le N+1 du collaborateur (ou le collaborateur lui-même), l'avis du directeur remonte au responsable de l'entité parente.</small>
                     <div class="hx-field"><p:outputLabel for="dDesc" value="Description"/><p:inputTextarea id="dDesc" value="#{directionAdminView.edit.description}" rows="3" autoResize="false" maxlength="500"/></div>
                     <div class="hx-field">
-                        <p:outputLabel for="dResp" value="Directeur (facultatif)"/>
+                        <p:outputLabel for="dResp" value="Responsable : directeur, chef de département ou de service (facultatif)"/>
                         <p:selectOneMenu id="dResp" value="#{directionAdminView.editDirigePar}" styleClass="hx-select" filter="true" filterMatchMode="contains" converter="jakarta.faces.Integer">
                             <f:selectItem itemLabel="Aucun directeur" itemValue="#{null}"/>
                             <f:selectItems value="#{directionAdminView.utilisateurs}" var="u" itemLabel="#{u.nomComplet}" itemValue="#{u.id}"/>

@@ -1,6 +1,7 @@
 package cd.mura.hrx.service;
 
 import cd.mura.hrx.dao.config.UserDAO;
+import cd.mura.hrx.entity.config.Direction;
 import cd.mura.hrx.entity.config.Users;
 import cd.mura.hrx.entity.eval.*;
 import jakarta.ejb.EJB;
@@ -48,7 +49,7 @@ public class EvaluationService {
         // sans étape N+1, c'est le directeur de sa direction qui évalue (le N+1 initie la fiche pour lui).
         if (!s.etape(Users.ETAPE_AUTO)) e.setStatut(Evaluation.SOUMISE);
         if (!s.etape(Users.ETAPE_N1) && s.getDirection() != null) {
-            int dir = s.getDirection().getDirigePar();
+            int dir = Direction.responsableAvis(s.getDirection(), s.getId(), -1, id -> em.find(Direction.class, id));
             if (dir > 0 && dir != s.getId()) e.setEvaluateur(em.getReference(Users.class, dir));
         }
         if (modele != null) e.setModele(em.getReference(ModeleFiche.class, modele.getId()));
@@ -288,9 +289,10 @@ public class EvaluationService {
     public int directeurAttendu(Evaluation e) {
         Users s = e == null || e.getSalarie() == null ? null : em.find(Users.class, e.getSalarie().getId());
         if (s == null || s.getDirection() == null || !s.etape(Users.ETAPE_DIRECTEUR)) return 0;
-        int d = s.getDirection().getDirigePar();
-        if (d > 0 && !s.etape(Users.ETAPE_N1) && e.getEvaluateur() != null && e.getEvaluateur().getId() == d) return 0;
-        return d;
+        java.util.function.IntFunction<Direction> charger = id -> em.find(Direction.class, id);
+        Direction dir = em.find(Direction.class, s.getDirection().getId());
+        if (!s.etape(Users.ETAPE_N1) && e.getEvaluateur() != null && e.getEvaluateur().getId() == Direction.responsableAvis(dir, s.getId(), -1, charger)) return 0;
+        return Direction.responsableAvis(dir, s.getId(), e.getEvaluateur() == null ? -1 : e.getEvaluateur().getId(), charger);
     }
 
     /** Sans étape DCHT dans le circuit du collaborateur, la dernière étape rend la fiche définitive. */

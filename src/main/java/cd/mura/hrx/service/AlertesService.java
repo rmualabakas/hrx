@@ -227,7 +227,7 @@ public class AlertesService {
                         "Terminer et transmettre l'évaluation (" + e.getTypeLabel() + ") de " + e.getSalarie().getNomComplet(), "/ui/periodeEssai?id=" + e.getId(),
                         e.getEcheance() == null ? LocalDate.now() : e.getEcheance()));
             else if (e.isTransmise() && e.getDateAvisDirecteur() == null) {
-                Users dir = directeurDe(e.getSalarie());
+                Users dir = periodeEssai.directeurAttendu(e);
                 LocalDate trans = e.getDateTransmission() == null ? LocalDate.now() : local(e.getDateTransmission());
                 if (dir != null)
                     l.add(new Attendu(T_ESSAI_DIRECTEUR, e.getId(), e.getSalarie().getId(), dir.getId(),
@@ -238,16 +238,6 @@ public class AlertesService {
         return l;
     }
 
-    private final Map<Integer, Optional<Users>> directeurs = new HashMap<>();
-    private Users directeurDe(Users salarie) {
-        Users s = userDAO.findAccountById(salarie.getId());
-        if (s == null || s.getDirection() == null) return null;
-        int dirId = s.getDirection().getId();
-        return directeurs.computeIfAbsent(dirId, k -> {
-            Direction d = directionDAO.find(k);
-            return Optional.ofNullable(d == null || d.getDirigePar() <= 0 ? null : userDAO.findAccountById(d.getDirigePar()));
-        }).orElse(null);
-    }
 
     // ------------------------------------------------------------------ passage quotidien
 
@@ -256,7 +246,6 @@ public class AlertesService {
      * Les actions qui ne sont plus attendues sont closes ; leur compteur repart de zéro si elles reviennent.
      */
     public int executer(LocalDate jour, boolean objectifs) {
-        directeurs.clear();
         List<Attendu> attendus = attendus(objectifs);
         Map<String, Relance> ouvertes = new HashMap<>();
         for (Relance r : em.createQuery("select r from Relance r where r.resolue = false", Relance.class).getResultList()) ouvertes.put(r.getCle(), r);
@@ -311,7 +300,6 @@ public class AlertesService {
      * Rien n'est enregistré et aucun e-mail n'est envoyé. {@code envoye} indique si la ligne partirait ce jour-là.
      */
     public List<Simulation> simuler(LocalDate jour, boolean objectifs) {
-        directeurs.clear();
         Map<String, Relance> ouvertes = new HashMap<>();
         for (Relance r : em.createQuery("select r from Relance r where r.resolue = false", Relance.class).getResultList()) ouvertes.put(r.getCle(), r);
         List<Simulation> out = new ArrayList<>();
