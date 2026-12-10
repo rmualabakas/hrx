@@ -1,15 +1,15 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="jakarta.faces.facelets" xmlns:p="http://primefaces.org/ui">
-    <li class="hx-proc__step hx-cstep2" onclick="if (!event.target.closest('.ui-chkbox')) PF('w#{cid}').toggle()" role="switch" tabindex="0"
+    <li class="hx-proc__step hx-cstep2" onclick="if (!event.target.closest('.ui-toggleswitch')) PF('w#{cid}').toggle()" role="switch" tabindex="0"
         onkeydown="if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); PF('w#{cid}').toggle(); }">
         <span class="hx-proc__node"><i class="pi #{ico}"></i></span>
         <div class="hx-proc__body">
             <span class="hx-proc__num">Étape #{num}</span>
             <strong class="hx-proc__title">#{titre}</strong>
             <small class="hx-proc__detail">#{desc}</small>
-            <span class="hx-cstep2__pill">
-                <p:selectBooleanCheckbox id="#{cid}" widgetVar="w#{cid}" value="#{u[prop]}">
+            <span class="hx-cstep2__sw">
+                <p:toggleSwitch id="#{cid}" widgetVar="w#{cid}" value="#{u[prop]}">
                     <p:ajax process="@this" update="#{pfx}Res"/>
-                </p:selectBooleanCheckbox>
+                </p:toggleSwitch>
                 <span class="hx-cstep2__on">Incluse</span><span class="hx-cstep2__off">Sautée</span>
             </span>
         </div>
