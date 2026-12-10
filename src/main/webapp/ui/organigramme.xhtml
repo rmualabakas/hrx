@@ -240,6 +240,31 @@
                                     <p:datePicker id="rPrise" value="#{organigrammeView.editPriseFonction}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="1980:2035" placeholder="jj/mm/aaaa"/>
                                 </div>
                             </div>
+                            <h:panelGroup id="editStage" layout="block" styleClass="hx-stage-bloc">
+                                <p:selectBooleanCheckbox value="#{organigrammeView.editStagiaire}" itemLabel="Stagiaire (évalué en fin de stage, hors campagnes annuelles)">
+                                    <p:ajax update="editStage"/>
+                                </p:selectBooleanCheckbox>
+                                <ui:fragment rendered="#{organigrammeView.editStagiaire}">
+                                    <div class="hx-field__grid">
+                                        <div class="hx-field">
+                                            <p:outputLabel for="editDebStage" value="Début du stage"/>
+                                            <p:datePicker id="editDebStage" value="#{organigrammeView.editDebutStage}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="2015:2035" placeholder="jj/mm/aaaa">
+                                                <p:ajax event="dateSelect" update="editFinStage"/>
+                                                <p:ajax event="change" update="editFinStage"/>
+                                            </p:datePicker>
+                                        </div>
+                                        <div class="hx-field">
+                                            <p:outputLabel for="editTypeStage" value="Type de stage"/>
+                                            <p:selectOneMenu id="editTypeStage" value="#{organigrammeView.editTypeStage}" styleClass="hx-select">
+                                                <f:selectItem itemLabel="—" itemValue="#{null}" noSelectionOption="true"/>
+                                                <f:selectItem itemLabel="Académique" itemValue="ACADEMIQUE"/>
+                                                <f:selectItem itemLabel="Professionnel" itemValue="PROFESSIONNEL"/>
+                                            </p:selectOneMenu>
+                                        </div>
+                                    </div>
+                                    <h:outputText id="editFinStage" styleClass="hx-field__help" value="#{organigrammeView.finStageCalculee}"/>
+                                </ui:fragment>
+                            </h:panelGroup>
                             <div class="hx-field">
                                 <p:selectBooleanCheckbox value="#{organigrammeView.editDirecteur}" itemLabel="Dirige cette direction (il donne l'avis du directeur sur les fiches)"/>
                             </div>

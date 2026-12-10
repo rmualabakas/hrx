@@ -77,6 +77,44 @@ public class OrganisationService {
         return chg;
     }
 
+    /**
+     * Signale ou retire un stagiaire depuis l'organigramme ou Mon équipe. Un stagiaire est évalué en fin de stage, hors campagnes ;
+     * la fin du stage vaut début + durée paramétrée (Paramètres > Évaluations). Renvoie le changement, ou null s'il n'y en a pas.
+     */
+    public String majStage(int salarieId, boolean stagiaire, Date debut, String typeStage) {
+        Users u = em.find(Users.class, salarieId);
+        if (u == null) return null;
+        java.text.SimpleDateFormat jj = new java.text.SimpleDateFormat("dd/MM/yyyy");
+        String type = Users.STAGE_ACADEMIQUE.equals(typeStage) || Users.STAGE_PROFESSIONNEL.equals(typeStage) ? typeStage : null;
+        if (!stagiaire) {
+            if (!u.isStagiaire()) return null;
+            u.setTypeContrat(null); u.setDateDebutContrat(null); u.setDateFinContrat(null); u.setDateLimiteContrat(null);
+            u.setTypeStage(null); u.setNbProrogations(0); u.setSansPeriodeEssai(false); u.setEvaluable(1);
+            u.setDateMaj(new Date()); em.flush();
+            return "n'est plus stagiaire (contrat à renseigner par la DCHT)";
+        }
+        if (debut == null) throw new IllegalArgumentException("Indiquez la date de début du stage : la fin du stage en dépend.");
+        String dAvant = u.getDateDebutContrat() == null ? "" : jj.format(u.getDateDebutContrat()), dApres = jj.format(debut);
+        boolean nouveau = !u.isStagiaire();
+        if (!nouveau && dAvant.equals(dApres) && java.util.Objects.equals(u.getTypeStage(), type)) return null;
+        List<String> chg = new java.util.ArrayList<>();
+        if (nouveau) {
+            chg.add("signalé(e) comme stagiaire, stage du " + dApres);
+            u.setTypeContrat(Users.STAGE); u.setNbProrogations(0); u.setDateFinContrat(null); u.setDateLimiteContrat(null);
+            u.setSansPeriodeEssai(true); u.setDateFinEssai(null); u.setEvaluable(0);
+        } else if (!dAvant.equals(dApres)) {
+            chg.add("début du stage : " + (dAvant.isEmpty() ? "—" : dAvant) + " → " + dApres);
+            u.setDateFinContrat(null);   // fin recalculée sur la durée paramétrée
+        }
+        u.setDateDebutContrat(debut);
+        if (!java.util.Objects.equals(u.getTypeStage(), type)) {
+            if (!nouveau || type != null) chg.add("type de stage : " + (type == null ? "—" : Users.STAGE_ACADEMIQUE.equals(type) ? "académique" : "professionnel"));
+            u.setTypeStage(type);
+        }
+        u.setDateMaj(new Date()); em.flush();
+        return String.join(" ; ", chg);
+    }
+
     /** Met à jour le circuit d'évaluation ; renvoie le changement (« circuit d'évaluation : … ») ou null s'il est inchangé. */
     public String majCircuit(int salarieId, String circuit) {
         Users u = em.find(Users.class, salarieId);

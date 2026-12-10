@@ -56,6 +56,19 @@ public class ConstituerEquipeView implements Serializable {
 
     /** Membre de mon équipe en cours de modification directe. */
     private Users membre;
+    /** Stagiaire : case, début et type de stage (fin = début + durée paramétrée). */
+    private boolean membreStagiaire;
+    private java.util.Date membreDebutStage;
+    private String membreTypeStage;
+    @jakarta.ejb.EJB private cd.mura.hrx.service.OrganisationService organisationStage;
+    @jakarta.ejb.EJB private cd.mura.hrx.service.PeriodeEssaiService periodeEssaiStage;
+
+    public String getFinStageCalculee() {
+        int m = periodeEssaiStage.dureeStage();
+        if (!membreStagiaire || membreDebutStage == null) return "Fin du stage : début + " + m + " mois (durée fixée par la DCHT).";
+        java.time.LocalDate d = membreDebutStage.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate().plusMonths(m);
+        return "Fin du stage : " + d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + m + " mois). Vous l'évaluerez sur la fiche de fin de stage.";
+    }
     private String membreFonction;
     private String membreSexe;
     private Date membrePriseFonction;
@@ -173,6 +186,9 @@ public class ConstituerEquipeView implements Serializable {
         membreSexe = membre.getSexe();
         membrePriseFonction = membre.getPriseFonctionEffective();
         membreCircuit = new Users(); membreCircuit.setCircuitEvaluation(membre.getCircuitEvaluation());
+        membreStagiaire = membre.isStagiaire();
+        membreDebutStage = membre.isStagiaire() ? (membre.getDateDebutContrat() != null ? membre.getDateDebutContrat() : membre.getDateEmbauche()) : null;
+        membreTypeStage = membre.getTypeStage();
         membreN1Id = membre.getSuperieurHierarchique() == null ? moi.getId() : membre.getSuperieurHierarchique().getId();
         Set<Integer> exclus = new HashSet<>();
         for (Users x : equipeService.perimetre(membre.getId())) exclus.add(x.getId());
@@ -183,7 +199,10 @@ public class ConstituerEquipeView implements Serializable {
     public void enregistrerMembre() {
         if (membre == null) return;
         try {
+            if (membreStagiaire && membreDebutStage == null) { Dialogue.erreur("Début du stage requis", "Indiquez la date de début du stage : la fin du stage en dépend."); return; }
             List<String> chg = equipeService.modifierMembre(moi, membre.getId(), membreFonction, membreSexe, membrePriseFonction, membreN1Id, membreCircuit.getCircuitEvaluation());
+            String stage = organisationStage.majStage(membre.getId(), membreStagiaire, membreDebutStage, membreTypeStage);
+            if (stage != null) { chg = new java.util.ArrayList<>(chg); chg.add(stage); }
             PrimeFaces.current().ajax().addCallbackParam("ok", true);
             if (chg.isEmpty()) Dialogue.succes("Aucun changement", "Les informations de " + membre.getNomComplet() + " sont inchangées.");
             else Dialogue.succes("Modifications enregistrées", membre.getNomComplet() + " : " + String.join(" ; ", chg) + ". Les personnes concernées sont prévenues par e-mail.");

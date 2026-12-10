@@ -2593,3 +2593,7 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-ce__subitem.is-stage { border: 1.5px dashed var(--hx-stage); border-radius: var(--hx-radius-md); }
 .hx-org__badge.hx-stage-badge, .hx-badge.hx-stage-badge, .hx-badge--stage { background: color-mix(in srgb, var(--hx-stage) 14%, transparent); color: var(--hx-stage); }
 .hx-tag.hx-stage-tag { background: color-mix(in srgb, var(--hx-stage) 14%, transparent); color: var(--hx-stage); border-color: color-mix(in srgb, var(--hx-stage) 40%, transparent); }
+
+/* Signaler un stagiaire (organigramme, Mon équipe) */
+.hx-stage-bloc { border: 1px dashed var(--hx-stage); border-radius: 8px; padding: .6rem .75rem; margin: .25rem 0 .5rem; display: flex; flex-direction: column; gap: .4rem; }
+.hx-stage-bloc .hx-field__grid { margin: 0; }

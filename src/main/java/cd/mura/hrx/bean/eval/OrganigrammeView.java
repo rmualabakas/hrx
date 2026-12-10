@@ -82,6 +82,18 @@ public class OrganigrammeView implements Serializable {
     private java.util.Date editPriseFonction;
     /** Copie de travail du circuit d'évaluation (seule la colonne circuit_evaluation est utilisée). */
     private Users editCircuit = new Users();
+    /** Stagiaire : case, début et type de stage (fin = début + durée paramétrée). */
+    private boolean editStagiaire;
+    private java.util.Date editDebutStage;
+    private String editTypeStage;
+    @EJB private cd.mura.hrx.service.PeriodeEssaiService periodeEssai;
+
+    /** Fin du stage calculée sur la durée paramétrée, pour l'aide sous le champ. */
+    public String getFinStageCalculee() {
+        if (!editStagiaire || editDebutStage == null) return "Fin du stage : début + " + periodeEssai.dureeStage() + " mois (Paramètres > Évaluations).";
+        java.time.LocalDate d = editDebutStage.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate().plusMonths(periodeEssai.dureeStage());
+        return "Fin du stage : " + d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + periodeEssai.dureeStage() + " mois, durée paramétrée).";
+    }
     private OrganisationService.Impact impact;
     private Set<Integer> exclus = new HashSet<>();
 
@@ -287,6 +299,9 @@ public class OrganigrammeView implements Serializable {
         editPriseFonction = u.getPriseFonctionEffective();
         editCircuit = new Users();
         editCircuit.setCircuitEvaluation(u.getCircuitEvaluation());
+        editStagiaire = u.isStagiaire();
+        editDebutStage = u.isStagiaire() ? (u.getDateDebutContrat() != null ? u.getDateDebutContrat() : u.getDateEmbauche()) : null;
+        editTypeStage = u.getTypeStage();
         exclus = new HashSet<>(organisation.descendants(id));
         exclus.add(id);
         impact = organisation.impact(id);
@@ -302,7 +317,13 @@ public class OrganigrammeView implements Serializable {
                 error("Circuit d'évaluation impossible", "Gardez au moins l'étape N+1 ou l'étape Directeur : quelqu'un doit évaluer ce collaborateur.");
                 return;
             }
+            if (editStagiaire && editDebutStage == null) {
+                error("Début du stage requis", "Indiquez la date de début du stage : la fin du stage en dépend.");
+                return;
+            }
             List<String> poste = organisation.majPoste(editId, editFonction, editPriseFonction);
+            String stage = organisation.majStage(editId, editStagiaire, editDebutStage, editTypeStage);
+            if (stage != null) { poste = new ArrayList<>(poste); poste.add(stage); }
             String circuit = organisation.majCircuit(editId, editCircuit.getCircuitEvaluation());
             if (circuit != null) {
                 poste = new ArrayList<>(poste);

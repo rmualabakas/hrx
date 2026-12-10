@@ -269,6 +269,31 @@
                                       yearNavigator="true" yearRange="1980:2035" placeholder="jj/mm/aaaa"/>
                         <small class="hx-field__help">Date d'entrée dans son poste actuel (après une mutation ou une promotion), sans effet sur la période d'essai. Date d'embauche : #{empty constituerEquipeView.membre.dateEmbauche ? 'non renseignée' : ''}<h:outputText value="#{constituerEquipeView.membre.dateEmbauche}" rendered="#{not empty constituerEquipeView.membre.dateEmbauche}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText>.</small>
                     </div>
+                    <h:panelGroup id="membreStage" layout="block" styleClass="hx-stage-bloc">
+                        <p:selectBooleanCheckbox value="#{constituerEquipeView.membreStagiaire}" itemLabel="Stagiaire (évalué en fin de stage, hors campagnes annuelles)">
+                            <p:ajax update="membreStage"/>
+                        </p:selectBooleanCheckbox>
+                        <ui:fragment rendered="#{constituerEquipeView.membreStagiaire}">
+                            <div class="hx-field__grid">
+                                <div class="hx-field">
+                                    <p:outputLabel for="membreDebStage" value="Début du stage"/>
+                                    <p:datePicker id="membreDebStage" value="#{constituerEquipeView.membreDebutStage}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="2015:2035" placeholder="jj/mm/aaaa">
+                                        <p:ajax event="dateSelect" update="membreFinStage"/>
+                                        <p:ajax event="change" update="membreFinStage"/>
+                                    </p:datePicker>
+                                </div>
+                                <div class="hx-field">
+                                    <p:outputLabel for="membreTypeStage" value="Type de stage"/>
+                                    <p:selectOneMenu id="membreTypeStage" value="#{constituerEquipeView.membreTypeStage}" styleClass="hx-select">
+                                        <f:selectItem itemLabel="—" itemValue="#{null}" noSelectionOption="true"/>
+                                        <f:selectItem itemLabel="Académique" itemValue="ACADEMIQUE"/>
+                                        <f:selectItem itemLabel="Professionnel" itemValue="PROFESSIONNEL"/>
+                                    </p:selectOneMenu>
+                                </div>
+                            </div>
+                            <h:outputText id="membreFinStage" styleClass="hx-field__help" value="#{constituerEquipeView.finStageCalculee}"/>
+                        </ui:fragment>
+                    </h:panelGroup>
                     <div class="hx-field">
                         <p:outputLabel for="cmN1" value="Son N+1"/>
                         <p:selectOneMenu id="cmN1" value="#{constituerEquipeView.membreN1Id}" filter="true" filterMatchMode="contains">
