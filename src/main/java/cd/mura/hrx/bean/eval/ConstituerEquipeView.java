@@ -59,6 +59,8 @@ public class ConstituerEquipeView implements Serializable {
     private String membreFonction;
     private String membreSexe;
     private Date membrePriseFonction;
+    /** Copie de travail portant le circuit d'évaluation du collaborateur en édition (le compte n'est modifié qu'à l'enregistrement). */
+    private Users membreCircuit = new Users();
     private Integer membreN1Id;
     private List<Users> membrePlacements = new ArrayList<>();
 
@@ -170,6 +172,7 @@ public class ConstituerEquipeView implements Serializable {
         membreFonction = membre.getFonction();
         membreSexe = membre.getSexe();
         membrePriseFonction = membre.getPriseFonctionEffective();
+        membreCircuit = new Users(); membreCircuit.setCircuitEvaluation(membre.getCircuitEvaluation());
         membreN1Id = membre.getSuperieurHierarchique() == null ? moi.getId() : membre.getSuperieurHierarchique().getId();
         Set<Integer> exclus = new HashSet<>();
         for (Users x : equipeService.perimetre(membre.getId())) exclus.add(x.getId());
@@ -180,7 +183,7 @@ public class ConstituerEquipeView implements Serializable {
     public void enregistrerMembre() {
         if (membre == null) return;
         try {
-            List<String> chg = equipeService.modifierMembre(moi, membre.getId(), membreFonction, membreSexe, membrePriseFonction, membreN1Id);
+            List<String> chg = equipeService.modifierMembre(moi, membre.getId(), membreFonction, membreSexe, membrePriseFonction, membreN1Id, membreCircuit.getCircuitEvaluation());
             PrimeFaces.current().ajax().addCallbackParam("ok", true);
             if (chg.isEmpty()) Dialogue.succes("Aucun changement", "Les informations de " + membre.getNomComplet() + " sont inchangées.");
             else Dialogue.succes("Modifications enregistrées", membre.getNomComplet() + " : " + String.join(" ; ", chg) + ". Les personnes concernées sont prévenues par e-mail.");

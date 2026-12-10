@@ -42,6 +42,36 @@ public class ObjectifEvaluation implements Serializable {
     @Column(name = "note_n1") private Double noteN1;
     @Column(name = "commentaire_n1", columnDefinition = "TEXT") private String commentaireN1;
 
+    /**
+     * Historique des commentaires de la ligne (traçabilité) : une version par ligne, « date|auteur|texte » (texte sur une ligne).
+     * Le commentaire affiché et exporté reste le dernier connu ({@link #getCommentaireRetenu()}).
+     */
+    @Column(name = "historique_commentaire", columnDefinition = "TEXT") private String historiqueCommentaire;
+
+    /** Version du commentaire, pour l'affichage de l'historique. */
+    public record Version(String date, String auteur, String texte) implements Serializable {
+        public String getDate() { return date; } public String getAuteur() { return auteur; } public String getTexte() { return texte; }
+    }
+    public java.util.List<Version> getHistorique() {
+        java.util.List<Version> l = new java.util.ArrayList<>();
+        if (historiqueCommentaire == null || historiqueCommentaire.isBlank()) return l;
+        for (String ligne : historiqueCommentaire.split("\n")) {
+            String[] p = ligne.split("\\|", 3);
+            if (p.length == 3) l.add(new Version(p[0], p[1], p[2].replace("\\n", "\n")));
+        }
+        return l;
+    }
+    public void ajouterVersion(java.util.Date quand, String auteur, String texte) {
+        if (texte == null || texte.isBlank()) return;
+        String ligne = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(quand == null ? new java.util.Date() : quand) + "|"
+                + (auteur == null ? "" : auteur.replace("|", "/")) + "|" + texte.trim().replace("\r", "").replace("\n", "\\n");
+        historiqueCommentaire = historiqueCommentaire == null || historiqueCommentaire.isBlank() ? ligne : historiqueCommentaire + "\n" + ligne;
+    }
+    /** Le commentaire du collaborateur a été remplacé par celui de sa hiérarchie. */
+    public boolean isCommentaireModifie() {
+        return isCommentaireRetenuN1() && commentaireSalarie != null && !commentaireSalarie.isBlank() && !commentaireSalarie.trim().equals(commentaireN1.trim());
+    }
+
     /** Commentaire exigé du salarié : objectif NA ou non atteint à 100 % de l'attendu. */
     public boolean isCommentaireSalarieRequis() { return nonApplicableSalarie || (realisationSalarie != null && realisationSalarie < attendu); }
     /** Commentaire exigé du N+1 : NA, objectif non atteint à 100 %, ou écart avec l'auto-évaluation. */

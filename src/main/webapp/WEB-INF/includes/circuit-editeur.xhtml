@@ -1,0 +1,21 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="jakarta.faces.facelets" xmlns:h="jakarta.faces.html"
+                xmlns:p="http://primefaces.org/ui">
+    <!-- Éditeur du circuit d'évaluation d'un collaborateur, présenté comme le processus. Paramètres : u (Users), pfx (préfixe d'id unique). -->
+    <div class="hx-proc hx-proc--edit">
+        <ol class="hx-proc__steps">
+            <ui:include src="/WEB-INF/includes/circuit-etape.xhtml"><ui:param name="cid" value="#{pfx}Auto"/><ui:param name="num" value="1"/><ui:param name="prop" value="etapeAuto"/>
+                <ui:param name="ico" value="pi-user-edit"/><ui:param name="titre" value="Auto-évaluation"/><ui:param name="desc" value="Le collaborateur remplit sa fiche"/></ui:include>
+            <ui:include src="/WEB-INF/includes/circuit-etape.xhtml"><ui:param name="cid" value="#{pfx}N1"/><ui:param name="num" value="2"/><ui:param name="prop" value="etapeN1"/>
+                <ui:param name="ico" value="pi-star"/><ui:param name="titre" value="Évaluation N+1"/><ui:param name="desc" value="Son supérieur direct l'évalue"/></ui:include>
+            <ui:include src="/WEB-INF/includes/circuit-etape.xhtml"><ui:param name="cid" value="#{pfx}Dir"/><ui:param name="num" value="3"/><ui:param name="prop" value="etapeDirecteur"/>
+                <ui:param name="ico" value="pi-briefcase"/><ui:param name="titre" value="Directeur"/><ui:param name="desc" value="Avis, ou évaluation sans N+1"/></ui:include>
+            <ui:include src="/WEB-INF/includes/circuit-etape.xhtml"><ui:param name="cid" value="#{pfx}Dcht"/><ui:param name="num" value="4"/><ui:param name="prop" value="etapeDcht"/>
+                <ui:param name="ico" value="pi-verified"/><ui:param name="titre" value="Validation DCHT"/><ui:param name="desc" value="Valide et rend la fiche définitive"/></ui:include>
+        </ol>
+        <h:panelGroup id="#{pfx}Res" layout="block" styleClass="hx-cflow__res #{empty u.parcoursLabel ? 'is-err' : ''}">
+            <i class="pi #{empty u.parcoursLabel ? 'pi-exclamation-triangle' : 'pi-directions'}"></i>
+            <span>#{empty u.parcoursLabel ? 'Circuit impossible : gardez au moins le N+1 ou le directeur.' : 'Parcours : '.concat(u.parcoursLabel)}</span>
+        </h:panelGroup>
+        <small class="hx-field__help hx-proc__hint"><i class="pi pi-info-circle"></i> Cliquez sur une étape pour l'inclure ou la sauter. Sans N+1, le directeur de sa direction l'évalue ; sans directeur, l'évaluation du N+1 va à la DCHT ; sans DCHT, la dernière étape rend la fiche définitive.</small>
+    </div>
+</ui:composition>

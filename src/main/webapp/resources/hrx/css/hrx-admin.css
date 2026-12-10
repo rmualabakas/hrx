@@ -2526,3 +2526,41 @@ body .ui-button.hx-ce__retirer { color: var(--hx-danger); border-color: var(--hx
     .hx-proc__step { flex-direction: row; padding-right: 0; }
     .hx-proc__step:not(:last-child)::after { top: 40px; bottom: -12px; left: 17px; right: auto; width: 2px; height: auto; }
 }
+
+/* Éditeur de circuit (fiche utilisateur, fiche collaborateur) : même stepper que le processus, étapes à inclure/sauter */
+.hx-proc--edit { margin: 4px 0 8px; padding: 16px 16px 12px; }
+.hx-proc--edit .hx-proc__steps { margin-bottom: 14px; }
+.hx-cstep2 { cursor: pointer; border-radius: var(--hx-radius-md); padding: 6px 12px 8px 6px; margin: -6px 0 -8px -6px; transition: background .15s; outline: none; }
+.hx-cstep2:hover, .hx-cstep2:focus-visible { background: var(--hx-hover); }
+.hx-cstep2:focus-visible { box-shadow: 0 0 0 2px var(--hx-primary); }
+.hx-cstep2:not(:last-child)::after { top: 23px; left: 50px; }
+.hx-cstep2 .hx-proc__node { background: var(--hx-primary); border-color: var(--hx-primary); color: #fff; }
+.hx-cstep2:not(:last-child)::after { background: var(--hx-primary); }
+.hx-cstep2__pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 9px 2px 3px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: color-mix(in srgb, var(--hx-success) 12%, transparent); color: var(--hx-success); }
+.hx-cstep2__pill .ui-chkbox .ui-chkbox-box { width: 16px; height: 16px; }
+.hx-cstep2__off { display: none; }
+/* étape sautée */
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active)) .hx-proc__node { background: var(--hx-surface); border: 2px dashed var(--hx-border-strong); color: var(--hx-subtle); }
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active)) .hx-proc__title { color: var(--hx-subtle); text-decoration: line-through; }
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active)) .hx-proc__detail { opacity: .6; }
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active)) .hx-cstep2__pill { background: var(--hx-surface-2, #f1ede3); color: var(--hx-muted); }
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active)) .hx-cstep2__on { display: none; }
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active)) .hx-cstep2__off { display: inline; }
+/* ligne en pointillés autour d'une étape sautée */
+.hx-cstep2:has(.ui-chkbox-box:not(.ui-state-active))::after, .hx-cstep2:has(+ .hx-cstep2 .ui-chkbox-box:not(.ui-state-active))::after {
+    background: repeating-linear-gradient(90deg, var(--hx-border-strong) 0 6px, transparent 6px 11px) !important; }
+.hx-proc__hint { display: flex; gap: 6px; margin-top: 8px; }
+@media (max-width: 900px) { .hx-cstep2:not(:last-child)::after { top: 46px; left: 23px; } }
+
+/* Historique des commentaires d'un objectif (traçabilité) : icône discrète, infobulle au survol, ouverte au clic */
+.hx-comhist { position: relative; display: inline-grid; place-items: center; margin-left: 5px; width: 16px; height: 16px; vertical-align: -3px; cursor: pointer; color: var(--hx-primary); outline: none; }
+.hx-comhist .pi { font-size: 12px; }
+.hx-comhist__pop { display: none; position: absolute; z-index: 30; top: calc(100% + 6px); right: -8px; width: 300px; max-height: 260px; overflow: auto; padding: 10px 12px;
+    background: var(--hx-surface); border: 1px solid var(--hx-border-strong); border-radius: var(--hx-radius-md); box-shadow: 0 8px 24px rgba(20, 33, 45, .16);
+    text-align: left; text-transform: none; letter-spacing: 0; font-weight: 400; cursor: default; color: var(--hx-text); }
+.hx-comhist__pop > b { display: block; margin-bottom: 6px; font-size: 11.5px; color: var(--hx-text-strong); }
+.hx-comhist:hover .hx-comhist__pop, .hx-comhist.is-open .hx-comhist__pop, .hx-comhist:focus-within .hx-comhist__pop { display: block; }
+.hx-comhist__v { display: flex; flex-direction: column; gap: 1px; padding: 4px 0 4px 10px; margin-bottom: 4px; border-left: 2px solid var(--hx-border-strong); white-space: pre-line; font-size: 11.5px; }
+.hx-comhist__v small { color: var(--hx-subtle); font-size: 10.5px; }
+.hx-comhist__v:last-child { border-left-color: var(--hx-primary); margin-bottom: 0; }

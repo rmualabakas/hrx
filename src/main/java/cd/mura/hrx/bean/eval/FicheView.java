@@ -85,6 +85,27 @@ public class FicheView implements Serializable {
         }
         return l;
     }
+    /** Commentaires retenus au chargement : toute modification est versionnée dans l'historique de la ligne. */
+    private final Map<Integer, String> instantaneCommentaires = new HashMap<>();
+    private void photographierCommentaires() {
+        instantaneCommentaires.clear();
+        for (ObjectifEvaluation o : e.getObjectifs()) instantaneCommentaires.put(o.getId(), s(o.getCommentaireRetenu()).trim());
+    }
+    private void historiserCommentaires() {
+        if (!isRevisionN1()) return;   // seules les modifications de la hiérarchie sont versionnées (le brouillon du salarié ne l'est pas)
+        Users me = loginBean.getUsers();
+        String role = moi ? "salarié" : directeur && isRevisionDirecteur() ? "directeur" : n1 ? "N+1" : dcht ? "DCHT" : "";
+        String auteur = (me == null ? "" : me.getNomComplet()) + (role.isEmpty() ? "" : " (" + role + ")");
+        for (ObjectifEvaluation o : e.getObjectifs()) {
+            String avant = instantaneCommentaires.getOrDefault(o.getId(), ""), apres = s(o.getCommentaireRetenu()).trim();
+            if (apres.isEmpty() || apres.equals(avant)) continue;
+            // première version : le commentaire d'origine du collaborateur, s'il est remplacé
+            if (o.getHistorique().isEmpty() && !s(o.getCommentaireSalarie()).isBlank() && !o.getCommentaireSalarie().trim().equals(apres))
+                o.ajouterVersion(e.getDateSoumission(), e.getSalarie().getNomComplet() + " (salarié)", o.getCommentaireSalarie());
+            o.ajouterVersion(new java.util.Date(), auteur, apres);
+        }
+    }
+
     private static String court(String v) { return v == null ? "" : v.length() > 70 ? v.substring(0, 70) + "…" : v; }
 
     public void charger() {
@@ -111,6 +132,10 @@ public class FicheView implements Serializable {
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("EVAL_ANOM");
         if (!moi && !n1 && !n2 && !directeur && !dcht) { redirect("/ui/home"); return; }
         if (isRevisionDirecteur()) photographierN1();
+        photographierCommentaires();
+        // Ligne non atteinte à 100 % (ou NA) : le commentaire du collaborateur pré-remplit celui du N+1 / du directeur, qui le garde ou le modifie.
+        if (isRevisionN1()) for (ObjectifEvaluation o : e.getObjectifs())
+            if (s(o.getCommentaireN1()).isBlank() && !s(o.getCommentaireSalarie()).isBlank() && o.isCommentaireSalarieRequis()) o.setCommentaireN1(o.getCommentaireSalarie());
         // Première revue du N+1 : la colonne N+1 est pré-remplie avec l'auto-évaluation, à confirmer ou corriger.
         if (isSaisieN1() && isStatut(Evaluation.SOUMISE) && e.getObjectifs().stream().allMatch(o -> o.getRealisationN1() == null && !o.isNonApplicableN1() && (o.getCommentaireN1() == null || o.getCommentaireN1().isBlank()))) {
             boolean copie = false;
@@ -254,7 +279,8 @@ public class FicheView implements Serializable {
     // actions
     public void enregistrer() {
         if (!peutModifierFiche()) throw new SecurityException("Modification de la fiche non autorisée");
-        e = service.enregistrer(e); e = service.charger(e.getId());
+        historiserCommentaires();
+        e = service.enregistrer(e); e = service.charger(e.getId()); photographierCommentaires();
         info("Fiche enregistrée", "Vos saisies sont conservées en brouillon.");
     }
 
@@ -262,7 +288,8 @@ public class FicheView implements Serializable {
         if (!isSaisieSalarie()) return;
         List<String> manquants = e.getObjectifs().stream().filter(o -> !o.isAutoEvalComplete()).map(o -> o.getObjectif().getLibelle()).toList();
         if (!manquants.isEmpty()) { error("Auto-évaluation incomplète", "Renseignez un % (ou « Non applicable ») sur chaque objectif, avec un commentaire s'il n'est pas atteint à 100 % ou s'il est NA. À compléter : " + String.join(" ; ", manquants.stream().map(l -> l.length() > 60 ? l.substring(0, 60) + "…" : l).toList())); return; }
-        e = service.soumettre(e); e = service.charger(e.getId());
+        historiserCommentaires();
+        e = service.soumettre(e); e = service.charger(e.getId()); photographierCommentaires();
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Auto-évaluation soumise au N+1", e.getSalarie().getNomComplet() + " : " + e.getCampagne().getLibelle());
         try { notifications.autoEvaluationSoumise(e); } catch (Exception ex) { /* la notification ne doit jamais bloquer le circuit */ }
         cd.mura.hrx.utils.Dialogue.succes("Auto-évaluation soumise", "Vous allez recevoir un accusé de réception par e-mail. Votre N+1 est prévenu.");
@@ -275,7 +302,8 @@ public class FicheView implements Serializable {
         boolean critOk = e.getCriteres().stream().allMatch(c -> c.getNiveau() != null && !c.getNiveau().isBlank());
         if (!critOk) { error("Compétences non notées", "Positionnez chaque compétence et chaque valeur (A, EA, NA)."); return; }
         if (s(e.getCommentaireEvaluateur()).isBlank()) { error("Appréciation manquante", "Rédigez l'appréciation générale du supérieur hiérarchique direct."); return; }
-        e = service.evaluer(e); e = service.charger(e.getId());
+        historiserCommentaires();
+        e = service.evaluer(e); e = service.charger(e.getId()); photographierCommentaires();
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation du N+1 transmise", e.getSalarie().getNomComplet() + " - note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")");
         try {
             Users chefN1 = e.getEvaluateur() == null ? null : userDAO.findAccountById(e.getEvaluateur().getId()).getSuperieurHierarchique();
@@ -319,7 +347,8 @@ public class FicheView implements Serializable {
             corrections = correctionsDirecteur();
             if (!corrections.isEmpty()) service.calculer(e);   // la note /20 suit les pourcentages révisés
         }
-        e = service.avisDirecteur(e, loginBean.getUsers(), e.getAvisDirecteur()); e = service.charger(e.getId());
+        if (isRevisionDirecteur()) historiserCommentaires();
+        e = service.avisDirecteur(e, loginBean.getUsers(), e.getAvisDirecteur()); e = service.charger(e.getId()); photographierCommentaires();
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Avis du directeur", e.getSalarie().getNomComplet());
         if (!corrections.isEmpty())
             auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation révisée par le directeur (" + corrections.size() + " correction" + (corrections.size() > 1 ? "s" : "") + ")",
@@ -332,7 +361,8 @@ public class FicheView implements Serializable {
     public void enregistrerRevision() {
         if (!isRevisionDirecteur()) return;
         List<String> corrections = correctionsDirecteur();
-        e = service.enregistrer(e); e = service.charger(e.getId());
+        historiserCommentaires();
+        e = service.enregistrer(e); e = service.charger(e.getId()); photographierCommentaires();
         if (!corrections.isEmpty())
             auditService.updated("Évaluations", "Evaluation", e.getId(), "Corrections du directeur (brouillon)", e.getSalarie().getNomComplet() + "\n" + String.join("\n", corrections));
         photographierN1();

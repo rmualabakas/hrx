@@ -191,7 +191,7 @@ public class FicheEvaluationExportService implements Serializable {
                     tf.addCell(new Cell().setBorder(b).setPadding(4).setVerticalAlignment(VerticalAlignment.MIDDLE).add(new Paragraph(org[1]).setFont(bold).setFontSize(8).setMargin(0)));
                     Paragraph pf = new Paragraph().setMargin(0).setFontSize(7.5f), pm = new Paragraph().setMargin(0).setFontSize(7.5f);
                     for (BesoinFormation bf : l) { pf.add(new Text("• " + bf.getIntitule() + "\n")); pm.add(new Text(s(bf.getJustification()) + "\n")); }
-                    tf.addCell(new Cell().setBorder(b).setPadding(4).setHeight(26).add(pf)); tf.addCell(new Cell().setBorder(b).setPadding(4).add(pm));
+                    tf.addCell(new Cell().setBorder(b).setPadding(4).setMinHeight(26).add(pf)); tf.addCell(new Cell().setBorder(b).setPadding(4).add(pm));
                 }
                 doc.add(tf);
             }
@@ -204,9 +204,9 @@ public class FicheEvaluationExportService implements Serializable {
             for (String[] c : CASES_N1) {
                 boolean on = c[0].equals(e.getNiveauAtteinte());
                 tn1.addCell(caseCell(b, on, c[1], bold, reg));
-                tn1.addCell(new Cell().setBorder(b).setPadding(4).setHeight(24).add(new Paragraph(on ? s(e.getCommentaireEvaluateur()) : "").setFontSize(8).setMargin(0).setMultipliedLeading(1.2f)));
+                tn1.addCell(new Cell().setBorder(b).setPadding(4).setMinHeight(24).add(new Paragraph(on ? s(e.getCommentaireEvaluateur()) : "").setFontSize(8).setMargin(0).setMultipliedLeading(1.2f)));
             }
-            tn1.addCell(new Cell().setBorder(b).setPadding(4).setHeight(24).add(new Paragraph("Propositions - recommandations").setFontSize(7.5f).setMargin(0).setMarginLeft(14)));
+            tn1.addCell(new Cell().setBorder(b).setPadding(4).setMinHeight(24).add(new Paragraph("Propositions - recommandations").setFontSize(7.5f).setMargin(0).setMarginLeft(14)));
             tn1.addCell(new Cell().setBorder(b).setPadding(4).add(new Paragraph(s(e.getPropositions())).setFontSize(8).setMargin(0)));
             doc.add(tn1);
             if (e.getNiveauAtteinte() == null && !s(e.getCommentaireEvaluateur()).isBlank()) doc.add(new Paragraph(e.getCommentaireEvaluateur()).setFontSize(8).setMargin(0).setMarginTop(4));
@@ -230,7 +230,7 @@ public class FicheEvaluationExportService implements Serializable {
             for (String[] c : CASES_N) {
                 boolean on = e.aSouhait(c[0]);
                 tn.addCell(caseCell(b, on, c[1], bold, reg));
-                tn.addCell(new Cell().setBorder(b).setPadding(5).setHeight(34).add(new Paragraph(c[0].equals(premierN) ? s(e.getCommentaireSalarie()) : "").setFontSize(8.5f).setMargin(0).setMultipliedLeading(1.25f)));
+                tn.addCell(new Cell().setBorder(b).setPadding(5).setMinHeight(34).add(new Paragraph(c[0].equals(premierN) ? s(e.getCommentaireSalarie()) : "").setFontSize(8.5f).setMargin(0).setMultipliedLeading(1.25f)));
             }
             bs.add(tn);
             if (e.getSouhaitSalarie() == null && !s(e.getCommentaireSalarie()).isBlank()) bs.add(new Paragraph(e.getCommentaireSalarie()).setFontSize(8).setMargin(0).setMarginTop(4));
@@ -244,7 +244,7 @@ public class FicheEvaluationExportService implements Serializable {
             String[][] dir = {{"Appréciation générale du travail du collaborateur", s(e.getAvisDirecteur())}, {"Demandes à valider", s(e.getDemandesAValider())}, {"Autres propositions", s(e.getAutresPropositions())}};
             for (String[] c : dir) {
                 td.addCell(caseCell(b, !c[1].isBlank(), c[0], bold, reg));
-                td.addCell(new Cell().setBorder(b).setPadding(5).setHeight(34).add(new Paragraph(c[1]).setFontSize(8.5f).setMargin(0).setMultipliedLeading(1.25f)));
+                td.addCell(new Cell().setBorder(b).setPadding(5).setMinHeight(34).add(new Paragraph(c[1]).setFontSize(8.5f).setMargin(0).setMultipliedLeading(1.25f)));
             }
             bs.add(td);
             bs.add(new Paragraph("Date et signature").setFont(bold).setFontSize(8).setUnderline().setTextAlignment(TextAlignment.CENTER).setMargin(0).setMarginTop(16));
@@ -390,7 +390,7 @@ public class FicheEvaluationExportService implements Serializable {
                     run(r.getCell(0).getParagraphs().get(0), n++ + "-  " + x.getLibelle(), false, 8, NAVY); run(r.getCell(1).getParagraphs().get(0), s(x.getIndicateur()), false, 7.5, NAVY);
                     centerRun(r.getCell(2), x.getAttendu() + "%", false, 8, NAVY); centerRun(r.getCell(3), pct(x.getRealise()), false, 8, NAVY); run(r.getCell(4).getParagraphs().get(0), s(x.getCommentaire()), false, 6.5, NAVY);
                 }
-                for (; n <= 3; n++) { XWPFTableRow r = tv.createRow(); r.setHeight(340); run(r.getCell(0).getParagraphs().get(0), n + "-", false, 7.5, NAVY); }
+                for (; n <= 3; n++) { XWPFTableRow r = tv.createRow(); r.setHeight(340); r.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST); run(r.getCell(0).getParagraphs().get(0), n + "-", false, 7.5, NAVY); }
             }
             spacer(doc, 200);
             }
@@ -405,7 +405,7 @@ public class FicheEvaluationExportService implements Serializable {
                 for (int k = 0; k < 3; k++) { tf.getRow(0).getCell(k).setColor(BAND); centerRun(tf.getRow(0).getCell(k), fh[k], true, 8, NAVY); }
                 String[][] orgs = {{"EVALUATEUR", "EVALUATEUR"}, {"EVALUE", "EVALUE"}, {"DIRECTEUR", "DIRECTEUR"}};
                 for (int i = 0; i < 3; i++) {
-                    XWPFTableRow r = tf.getRow(1 + i); r.setHeight(500); vcenter(r.getCell(0)); run(r.getCell(0).getParagraphs().get(0), orgs[i][1], true, 8, NAVY);
+                    XWPFTableRow r = tf.getRow(1 + i); r.setHeight(500); r.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST); vcenter(r.getCell(0)); run(r.getCell(0).getParagraphs().get(0), orgs[i][1], true, 8, NAVY);
                     boolean first = true;
                     final String orgCode = orgs[i][0];
                     for (BesoinFormation bf : e.getBesoinsFormation().stream().filter(x -> orgCode.equals(x.getOrigine())).toList()) {
@@ -420,8 +420,8 @@ public class FicheEvaluationExportService implements Serializable {
             XWPFParagraph t3 = doc.createParagraph(); t3.setSpacingBefore(120); t3.setSpacingAfter(120); XWPFRun r31 = run(t3, "III. APPRECIATIONS ET COMMENTAIRES", true, 9, NAVY); r31.setItalic(true); r31.setUnderline(UnderlinePatterns.SINGLE);
             titreCentre(doc, "APPRÉCIATION GÉNÉRALE DU SUPÉRIEUR HIÉRARCHIQUE DIRECT ", "(N+1)");
             XWPFTable tn1 = doc.createTable(5, 2); thinBorders(tn1, FRAME); widths(tn1, 3700, 6606);
-            for (int i = 0; i < 4; i++) { boolean on = CASES_N1[i][0].equals(e.getNiveauAtteinte()); XWPFTableRow r = tn1.getRow(i); r.setHeight(560); caseW(r.getCell(0), on, CASES_N1[i][1]); run(r.getCell(1).getParagraphs().get(0), on ? s(e.getCommentaireEvaluateur()) : "", false, 8, NAVY); }
-            XWPFTableRow pr = tn1.getRow(4); pr.setHeight(560); XWPFParagraph pp = pr.getCell(0).getParagraphs().get(0); pp.setIndentationLeft(600); run(pp, "Propositions - recommandations", false, 7.5, NAVY); run(pr.getCell(1).getParagraphs().get(0), s(e.getPropositions()), false, 8, NAVY);
+            for (int i = 0; i < 4; i++) { boolean on = CASES_N1[i][0].equals(e.getNiveauAtteinte()); XWPFTableRow r = tn1.getRow(i); r.setHeight(560); r.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST); caseW(r.getCell(0), on, CASES_N1[i][1]); run(r.getCell(1).getParagraphs().get(0), on ? s(e.getCommentaireEvaluateur()) : "", false, 8, NAVY); }
+            XWPFTableRow pr = tn1.getRow(4); pr.setHeight(560); pr.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST); XWPFParagraph pp = pr.getCell(0).getParagraphs().get(0); pp.setIndentationLeft(600); run(pp, "Propositions - recommandations", false, 7.5, NAVY); run(pr.getCell(1).getParagraphs().get(0), s(e.getPropositions()), false, 8, NAVY);
             if (e.getNiveauAtteinte() == null && !s(e.getCommentaireEvaluateur()).isBlank()) run(doc.createParagraph(), e.getCommentaireEvaluateur(), false, 8, NAVY);
             dateSignatureW(doc, signature(e.getEvaluateur() == null ? "" : e.getEvaluateur().getNomComplet(), e.getDateEvaluation()));
             if (e.getDateVisaN2() != null) { XWPFRun v = run(doc.createParagraph(), "Visa du N+2 : " + (s(e.getVisaN2()).isBlank() ? "visé sans observation" : e.getVisaN2()) + " : " + signature(e.getN2() == null ? "" : e.getN2().getNomComplet(), e.getDateVisaN2()), false, 7.5, NAVY); v.setItalic(true); }
@@ -446,7 +446,7 @@ public class FicheEvaluationExportService implements Serializable {
             // Souhaits cochés + commentaire en regard
             String premierW = premierSouhait(e);
             for (int i = 0; i < 4; i++) {
-                XWPFTableRow r = bloc.getRow(1 + i); r.setHeight(700);
+                XWPFTableRow r = bloc.getRow(1 + i); r.setHeight(700); r.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST);
                 boolean on = e.aSouhait(CASES_N[i][0]);
                 caseW(r.getCell(0), on, CASES_N[i][1]);
                 vcenter(r.getCell(1)); run(r.getCell(1).getParagraphs().get(0), CASES_N[i][0].equals(premierW) ? s(e.getCommentaireSalarie()) : "", false, 8.5, NAVY);
@@ -464,7 +464,7 @@ public class FicheEvaluationExportService implements Serializable {
             XWPFRun dtr = run(dt, "AVIS DU DIRECTEUR", true, 9, NAVY); shade(dtr, LABEL);
             String[][] dir = {{"Appréciation générale du travail du collaborateur", s(e.getAvisDirecteur())}, {"Demandes à valider", s(e.getDemandesAValider())}, {"Autres propositions", s(e.getAutresPropositions())}};
             for (int i = 0; i < 3; i++) {
-                XWPFTableRow r = bloc.getRow(7 + i); r.setHeight(800);
+                XWPFTableRow r = bloc.getRow(7 + i); r.setHeight(800); r.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST);
                 caseW(r.getCell(0), !dir[i][1].isBlank(), dir[i][0]);
                 vcenter(r.getCell(1)); run(r.getCell(1).getParagraphs().get(0), dir[i][1], false, 8.5, NAVY);
             }
@@ -583,7 +583,10 @@ public class FicheEvaluationExportService implements Serializable {
     }
     private static XWPFRun run(XWPFParagraph p, String text, boolean bold, double size, String color) {
         if (p.getSpacingAfter() <= 0) p.setSpacingAfter(0);
-        XWPFRun r = p.createRun(); r.setText(text); r.setBold(bold); r.setFontSize(size); r.setColor(color); r.setFontFamily("Arial"); return r;
+        XWPFRun r = p.createRun(); r.setBold(bold); r.setFontSize(size); r.setColor(color); r.setFontFamily("Arial");
+        String[] lignes = (text == null ? "" : text.replace("\r", "")).split("\n", -1);   // retours à la ligne conservés (textes longs sur plusieurs paragraphes)
+        for (int i = 0; i < lignes.length; i++) { if (i > 0) r.addBreak(); r.setText(lignes[i], i); }
+        return r;
     }
     private static void centerRun(XWPFTableCell c, String text, boolean bold, double size, String color) { XWPFParagraph p = c.getParagraphs().get(0); p.setAlignment(ParagraphAlignment.CENTER); run(p, text, bold, size, color); }
     private static void vcenter(XWPFTableCell c) { c.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER); }

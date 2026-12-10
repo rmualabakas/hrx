@@ -276,6 +276,10 @@
                         <small class="hx-field__help"><i class="pi pi-info-circle"></i> Vous-même ou un membre de votre équipe (hors #{constituerEquipeView.membre.prenom} et ses propres collaborateurs). Ses fiches encore ouvertes suivent son nouveau N+1.</small>
                     </div>
                 </div>
+                <div class="hx-field" style="margin-top:10px">
+                    <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
+                    <ui:include src="/WEB-INF/includes/circuit-editeur.xhtml"><ui:param name="u" value="#{constituerEquipeView.membreCircuit}"/><ui:param name="pfx" value="cmCirc"/></ui:include>
+                </div>
                 <div class="hx-dialog__foot">
                     <p:commandButton value="Retirer de mon équipe" icon="pi pi-user-minus" styleClass="hx-btn-secondary hx-ce__retirer" process="@this" update=":ceZone :globalGrowl"
                                      actionListener="#{constituerEquipeView.retirerMembre}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgMembre').hide()" style="margin-right:auto">

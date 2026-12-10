@@ -177,7 +177,7 @@ public class EquipeService {
      * @param n1Id nouveau N+1 (moi ou un membre de mon équipe) ; null = moi
      * @return résumé des changements (vide si rien n'a changé)
      */
-    public List<String> modifierMembre(Users acteurSession, int collabId, String fonction, String sexe, Date priseFonction, Integer n1Id) {
+    public List<String> modifierMembre(Users acteurSession, int collabId, String fonction, String sexe, Date priseFonction, Integer n1Id, String circuit) {
         Users acteur = em.find(Users.class, acteurSession.getId());
         Users collab = em.find(Users.class, collabId);
         if (acteur == null || collab == null || collab.getStatut() != 1) throw new EquipeException("Ce collaborateur est introuvable ou son compte est désactivé.");
@@ -213,6 +213,12 @@ public class EquipeService {
             chg.add("Date de prise de fonction : " + (pfAvant.isEmpty() ? "—" : pfAvant) + " → " + (pfApres.isEmpty() ? "—" : pfApres));
             collab.setDatePriseFonction(priseFonction);
         }
+        Users c = new Users(); c.setCircuitEvaluation(circuit == null || circuit.isBlank() ? null : circuit);
+        if (c.getParcoursLabel() == null) throw new EquipeException("Circuit d'évaluation impossible : gardez au moins l'étape N+1 ou l'étape Directeur.");
+        c.setEtapesCircuit(c.getEtapesCircuit());   // forme normalisée (null = circuit complet)
+        String cAvant = collab.getCircuitEvaluation() == null ? "" : collab.getCircuitEvaluation(), cApres = c.getCircuitEvaluation() == null ? "" : c.getCircuitEvaluation();
+        boolean circuitChange = !cAvant.equals(cApres);
+        if (circuitChange) { collab.setCircuitEvaluation(c.getCircuitEvaluation()); chg.add("Circuit d'évaluation : " + c.getParcoursLabel().toLowerCase()); }
         if (!chg.isEmpty()) collab.setDateMaj(new Date());
         Users ancien = ancienN1 == null ? null : em.find(Users.class, ancienN1.getId());
         if (n1Change) {
@@ -223,6 +229,7 @@ public class EquipeService {
         em.flush();
         audit.updated("Équipe", "Users", collab.getId(), "Membre de l'équipe modifié par " + acteur.getNomComplet(), collab.getNomComplet() + "\n" + String.join("\n", chg));
         try { notifications.membreEquipeModifie(collab, acteur, chg, n1Change ? cible : ancien, ancien); } catch (Exception e) { LOG.log(Level.WARNING, "Notification de modification d'équipe non envoyée", e); }
+        if (circuitChange) try { evaluationService.appliquerCircuit(collab.getId()); } catch (Exception e) { LOG.log(Level.WARNING, "Circuit non appliqué aux fiches en cours", e); }
         if (n1Change) integrerSiEligible(collab.getId());
         return chg;
     }
