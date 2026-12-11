@@ -121,6 +121,16 @@ public class ClaudeCvService {
             @JsonPropertyDescription("Objectifs lus, dans l'ordre du document") List<ObjectifLu> objectifs,
             @JsonPropertyDescription("Points à signaler au relecteur en une ou deux phrases (passages illisibles, rubrique incertaine…), chaîne vide sinon") String remarques) { }
 
+    public record RapprochementObjectif(
+            @JsonPropertyDescription("Identifiant de l'objectif de la personne évaluée, repris exactement tel qu'il a été fourni entre crochets") int id,
+            @JsonPropertyDescription("Noms des personnes (responsable ou collaborateurs) dont un objectif déjà évalué désigne le même objectif ; liste vide si aucune correspondance") List<String> sources,
+            @JsonPropertyDescription("Taux de réalisation proposé pour l'objectif de l'évalué (entier 0 à 100), synthèse des taux retenus des objectifs correspondants ; -1 si aucune correspondance") int taux,
+            @JsonPropertyDescription("Commentaire de synthèse proposé, en français, 1 à 3 phrases, appuyé sur les évaluations correspondantes et citant la ou les sources ; chaîne vide si aucune correspondance") String commentaire,
+            @JsonPropertyDescription("Confiance de la correspondance : ELEVEE, MOYENNE ou FAIBLE") String confiance) { }
+
+    public record Rapprochement(
+            @JsonPropertyDescription("Un résultat pour chaque objectif de l'évalué fourni, en reprenant son identifiant") List<RapprochementObjectif> resultats) { }
+
     public record ConstatChiffre(
             @JsonPropertyDescription("Constat court et précis, en français") String constat,
             @JsonPropertyDescription("Chiffre(s) du dépouillement qui l'étayent, repris tels quels (ex. « 4,2/5 ; 83 % favorables ; 5 répondants »)") String chiffres) { }
@@ -313,6 +323,50 @@ public class ClaudeCvService {
                 .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
                 .build();
         return premier(appeler(app, params), "lecture de la fiche d'objectifs");
+    }
+
+    private static final String CONSIGNES_RAPPROCHEMENT = """
+            Tu es analyste à la direction du capital humain d'une banque. Une personne est évaluée sur ses objectifs annuels (fiche MAF 159). \
+            Dans une hiérarchie, un même objectif est souvent porté à plusieurs niveaux : par le responsable et par ses collaborateurs directs, \
+            formulé différemment à chaque niveau. On te donne les objectifs de la personne évaluée, puis une liste d'objectifs DÉJÀ ÉVALUÉS de \
+            son responsable et de ses collaborateurs directs (chacun avec le taux de réalisation retenu et le commentaire). Pour chaque objectif \
+            de l'évalué, retrouve ceux qui désignent LE MÊME objectif et propose un taux de réalisation et un commentaire de synthèse.
+
+            Règles :
+            - Un objectif du manager correspond à un ou plusieurs objectifs de ses collaborateurs quand ceux-ci en sont la DÉCLINAISON à leur \
+            niveau : l'objectif du manager agrège, pilote ou englobe ceux de l'équipe (ex. « atteindre le produit net bancaire de l'agence » est \
+            porté par « développer le portefeuille » et « accroître la collecte de dépôts » des chargés de clientèle ; « maintenir le dispositif \
+            de contrôle » est porté par « garantir la conformité KYC » et « maîtriser le risque de crédit »). L'indicateur peut différer d'un \
+            niveau à l'autre : c'est la MÊME finalité portée à des niveaux hiérarchiques différents qui compte, pas l'identité des mots ou des indicateurs.
+            - Entre pairs de même niveau (deux collaborateurs), n'exige en revanche le rapprochement que si c'est vraiment le même objectif. \
+            Ne rapproche jamais deux objectifs au seul motif qu'ils relèvent du même domaine sans lien de finalité ni de déclinaison.
+            - Le taux proposé synthétise les taux retenus des objectifs correspondants : moyenne arrondie à l'entier (plusieurs sources → moyenne ; \
+            une seule → son taux). N'invente aucun chiffre ; un objectif correspondant marqué « NA » est ignoré dans la moyenne.
+            - Le commentaire de synthèse, en français, 1 à 3 phrases, s'appuie sur les commentaires et taux des objectifs correspondants et cite \
+            la ou les sources par leur nom.
+            - Si aucun objectif correspondant n'est fourni pour un objectif de l'évalué, renvoie taux -1, commentaire vide, sources vide, confiance FAIBLE.
+            - Confiance ELEVEE si l'objectif de l'évalué est clairement la déclinaison ou l'agrégation des objectifs correspondants, MOYENNE si le \
+            lien est plausible mais partiel, FAIBLE si douteux ou absent (ces lignes-là ne seront pas préremplies).
+            - Rends un résultat pour CHAQUE objectif de l'évalué, en reprenant exactement l'identifiant fourni entre crochets. N'invente pas d'objectifs.""";
+
+    /**
+     * Rapproche les objectifs d'une personne évaluée de ceux, déjà évalués, de son responsable et de ses collaborateurs directs,
+     * et propose pour chacun un taux de réalisation et un commentaire de synthèse (préremplissage de l'auto-évaluation).
+     */
+    public Rapprochement rapprocherObjectifs(App app, String objectifsEvalue, String objectifsLies) {
+        java.util.function.LongFunction<StructuredMessageCreateParams<Rapprochement>> params = max -> MessageCreateParams.builder()
+                .model(modele(app))
+                .maxTokens(max)
+                .systemOfTextBlockParams(List.of(TextBlockParam.builder().text(CONSIGNES_RAPPROCHEMENT)
+                        .cacheControl(CacheControlEphemeral.builder().build()).build()))
+                .addUserMessage("Objectifs de la personne évaluée (identifiant entre crochets) :\n" + objectifsEvalue
+                        + "\n\nObjectifs déjà évalués du responsable et des collaborateurs directs :\n" + objectifsLies
+                        + "\n\nPour chaque objectif de l'évalué, propose le rapprochement, le taux et le commentaire de synthèse.")
+                .outputConfig(StructuredOutputConfig.<Rapprochement>builder().format(Rapprochement.class, JsonSchemaLocalValidation.YES).effort(effort(app)).build())
+                .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
+                .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+                .build();
+        return premier(appeler(app, params), "rapprochement des objectifs");
     }
 
     /** Document transmis à Claude : PDF et images tels quels (scans compris), sinon le texte extrait. */

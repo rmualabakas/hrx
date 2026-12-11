@@ -6,6 +6,10 @@
                 xmlns:ui="jakarta.faces.facelets"
                 xmlns:p="http://primefaces.org/ui">
                         <ui:fragment rendered="#{ficheView.saisieSalarie}">
+                            <p:commandButton value="Préremplir depuis les évaluations liées" icon="pi pi-sparkles" styleClass="hx-btn-secondary" rendered="#{ficheView.peutPreremplirIA}"
+                                             process="@form" update="@form :globalGrowl" actionListener="#{ficheView.preremplirDepuisLies}" title="Reprendre les objectifs déjà évalués de votre responsable et de vos collaborateurs directs"
+                                             onstart="hxAttente.ouvrir({titre:'Préremplissage par l\'agent automatisé', icone:'pi-sparkles', etapes:['Lecture de vos objectifs','Recherche chez le responsable et l\'équipe','Rapprochement des objectifs','Proposition des taux et commentaires'], rythme:[2,8,16], note:'Quelques secondes selon le nombre d\'objectifs.'})"
+                                             oncomplete="hxAttente.fermer()" onerror="hxAttente.fermer()"/>
                             <p:commandButton value="Enregistrer le brouillon" icon="pi pi-save" styleClass="hx-btn-secondary" process="@form" update="@form :globalGrowl" actionListener="#{ficheView.enregistrer}"/>
                             <p:commandButton value="Soumettre mon auto-évaluation" icon="pi pi-send" process="@form" update="@form :globalGrowl" actionListener="#{ficheView.soumettre}">
                                 <p:confirm header="Soumettre l'auto-évaluation" message="Votre auto-évaluation sera transmise à votre N+1. Vous ne pourrez plus la modifier sauf retour pour correction." icon="pi pi-send"/>

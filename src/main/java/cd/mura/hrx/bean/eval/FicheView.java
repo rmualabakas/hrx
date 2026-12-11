@@ -46,6 +46,12 @@ public class FicheView implements Serializable {
     @EJB private UserDAO userDAO;
     @EJB private cd.mura.hrx.dao.config.DirectionDAO directionDAO;
     @EJB private cd.mura.hrx.service.PeriodeEssaiService periodeEssai;
+    @EJB private cd.mura.hrx.dao.eval.EvaluationDAO evaluationDAO;
+    @EJB private cd.mura.hrx.dao.config.AppDAO appDAO;
+    @Inject private cd.mura.hrx.service.recrutement.ClaudeCvService claude;
+    /** Lignes préremplies par l'agent automatisé dans cette session (à vérifier) : ids d'ObjectifEvaluation. */
+    private final java.util.Set<Integer> suggereesParIA = new java.util.HashSet<>();
+    public boolean suggereParIA(ObjectifEvaluation o) { return o != null && suggereesParIA.contains(o.getId()); }
     /** Section II obligatoire : collaborateur en fin de période d'essai (essai terminé pendant l'exercice évalué, en cours ou non clos). */
     private boolean competencesObligatoires;
     /** Section II affichée : obligatoire, déjà renseignée, ou dépliée à la demande. */
@@ -215,6 +221,83 @@ public class FicheView implements Serializable {
     }
     public boolean isEcart(ObjectifEvaluation o) { return (o.getRealisationN1() != null || o.isNonApplicableN1()) && !isConfirme(o) && (o.getRealisationSalarie() != null || o.isNonApplicableSalarie()); }
     public long getNbEcarts() { return e.getObjectifs().stream().filter(this::isEcart).count(); }
+
+    // ------------------------------------------------------------------ préremplissage de l'auto-évaluation par l'agent automatisé
+    /** L'évalué est le directeur désigné de sa direction : préremplissage par l'agent automatisé désactivé pour l'instant. */
+    public boolean isEvalueDirecteur() { return directeurAttendu != null && e != null && directeurAttendu.getId() == e.getSalarie().getId(); }
+    private boolean iaActive() { cd.mura.hrx.entity.config.App a = appDAO.findFirst(); return a != null && Boolean.TRUE.equals(a.getIaActive()); }
+    /** Bouton « Préremplir depuis les évaluations liées » : pendant sa propre auto-évaluation, hors directeur, si l'agent est actif et qu'il y a des objectifs. */
+    public boolean isPeutPreremplirIA() {
+        return isSaisieSalarie() && !isEvalueDirecteur() && e != null && !e.getObjectifs().isEmpty() && iaActive();
+    }
+
+    private static String ligneObjectif(Objectif o) { return ligneObjectif(o.getLibelle(), o.getActivite(), o.getIndicateur(), o.getCible()); }
+    private static String ligneObjectif(String libelle, String activite, String indicateur, String cible) {
+        StringBuilder b = new StringBuilder(s(libelle).trim());
+        if (!s(activite).isBlank()) b.append(" | activité : ").append(activite.trim());
+        if (!s(indicateur).isBlank()) b.append(" | indicateur : ").append(indicateur.trim());
+        if (!s(cible).isBlank()) b.append(" | cible : ").append(cible.trim());
+        return b.toString();
+    }
+
+    /**
+     * Préremplit les lignes d'objectifs encore vides de l'auto-évaluation à partir des objectifs déjà évalués (taux retenu) du
+     * responsable direct et des collaborateurs directs de l'évalué, rapprochés sémantiquement par l'agent automatisé. Les valeurs
+     * proposées restent modifiables et doivent être vérifiées avant soumission ; les lignes déjà renseignées ne sont jamais écrasées.
+     */
+    public void preremplirDepuisLies() {
+        if (!isPeutPreremplirIA()) { error("Préremplissage impossible", "Il n'est possible que pendant votre propre auto-évaluation."); return; }
+        cd.mura.hrx.entity.config.App app = appDAO.findFirst();
+        Users s = e.getSalarie();
+        // sources : responsable direct + collaborateurs directs de l'évalué
+        java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
+        Users complet = userDAO.findAccountById(s.getId());
+        Users resp = complet == null ? null : complet.getSuperieurHierarchique();
+        if (resp != null) ids.add(resp.getId());
+        for (Users c : userDAO.findBySuperieur(s.getId())) ids.add(c.getId());
+        ids.remove(s.getId());
+        List<cd.mura.hrx.dao.eval.ObjectifNote> lies = evaluationDAO.objectifsNotesDe(e.getCampagne().getId(), ids);
+        if (lies.isEmpty()) { info("Rien à reprendre", "Aucun objectif déjà évalué chez votre responsable ou vos collaborateurs directs pour cette campagne. Faites-les évaluer d'abord."); return; }
+        // lignes à remplir (vides côté salarié) ; les lignes déjà renseignées ou NA ne sont pas touchées
+        StringBuilder moi = new StringBuilder();
+        Map<Integer, ObjectifEvaluation> aRemplir = new java.util.LinkedHashMap<>();
+        for (ObjectifEvaluation o : e.getObjectifs()) {
+            if (o.getRealisationSalarie() != null || o.isNonApplicableSalarie()) continue;
+            aRemplir.put(o.getId(), o);
+            moi.append('[').append(o.getId()).append("] ").append(ligneObjectif(o.getObjectif())).append('\n');
+        }
+        if (aRemplir.isEmpty()) { info("Déjà renseigné", "Toutes vos lignes sont déjà remplies : rien à préremplir."); return; }
+        StringBuilder autres = new StringBuilder();
+        for (cd.mura.hrx.dao.eval.ObjectifNote o : lies) {
+            String role = resp != null && o.salarieId() == resp.getId() ? "responsable" : "collaborateur";
+            String taux = o.nonApplicableN1() ? "NA" : String.valueOf(o.realisationN1());
+            autres.append("- ").append(o.nomComplet()).append(" (").append(role).append(") — ")
+                  .append(ligneObjectif(o.libelle(), o.activite(), o.indicateur(), o.cible())).append(" — taux retenu : ").append(taux)
+                  .append(s(o.commentaireN1()).isBlank() ? "" : " — commentaire : " + o.commentaireN1().trim()).append('\n');
+        }
+        try {
+            var r = claude.rapprocherObjectifs(app, moi.toString(), autres.toString());
+            suggereesParIA.clear();
+            int remplis = 0;
+            if (r != null && r.resultats() != null) for (var res : r.resultats()) {
+                ObjectifEvaluation o = aRemplir.get(res.id());
+                if (o == null || res.taux() < 0 || "FAIBLE".equalsIgnoreCase(res.confiance())) continue;
+                o.setRealisationSalarie(Math.max(0, Math.min(100, res.taux())));
+                if (!s(res.commentaire()).isBlank()) o.setCommentaireSalarie(res.commentaire().trim());
+                suggereesParIA.add(o.getId());
+                remplis++;
+            }
+            if (remplis == 0) { info("Aucune correspondance", "L'agent automatisé n'a trouvé, pour vos lignes vides, aucun objectif équivalent déjà évalué dans votre entourage."); return; }
+            e = service.enregistrer(e); e = service.charger(e.getId());
+            auditService.log("IA", "Évaluations", "Evaluation", e.getId(), "Préremplissage de l'auto-évaluation par l'agent automatisé",
+                    s.getNomComplet() + " : " + remplis + " objectif(s) prérempli(s) depuis les évaluations du responsable et des collaborateurs", true);
+            cd.mura.hrx.utils.Dialogue.succes("Auto-évaluation préremplie",
+                    remplis + " objectif(s) proposé(s) à partir des évaluations de votre responsable et de vos collaborateurs directs. Chaque taux et commentaire est à vérifier avant de soumettre.");
+        } catch (Exception ex) {
+            Throwable c = ex; while (c.getCause() != null && c.getCause() != c) c = c.getCause();
+            error("Préremplissage impossible", c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
+        }
+    }
 
     private boolean estAuDessus(Users u, int chefId) {
         if (u == null) return false;

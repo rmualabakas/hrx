@@ -34,6 +34,9 @@
             <!-- Processus d'évaluation -->
             <ui:include src="/WEB-INF/includes/processus-eval.xhtml"><ui:param name="etapes" value="#{ficheView.processus}"/><ui:param name="compact" value="#{false}"/></ui:include>
 
+            <!-- Écran d'attente partagé (préremplissage de l'auto-évaluation par l'agent automatisé) -->
+            <ui:include src="/WEB-INF/includes/attente.xhtml"/>
+
             <ui:fragment rendered="#{ficheView.ALaPlaceDuN1}">
                 <div class="hx-alert hx-alert--info"><i class="pi pi-info-circle"></i><div><strong>Vous évaluez à la place du N+1 (#{ficheView.e.evaluateur.nomComplet})</strong><span>En tant que supérieur hiérarchique ou responsable de l'entité, vous pouvez évaluer directement ce collaborateur ou valider son auto-évaluation. Votre nom figurera comme évaluateur sur la fiche#{ficheView.directeur ? ' et votre évaluation vaudra avis du directeur' : ''}.</span></div></div>
             </ui:fragment>
@@ -106,6 +109,7 @@
                                                 <ui:fragment rendered="#{ficheView.saisieSalarie}">
                                                     <p:inputNumber value="#{o.realisationSalarie}" minValue="0" maxValue="100" decimalPlaces="0" symbol=" %" symbolPosition="s" styleClass="hx-pct" placeholder="—" disabled="#{o.nonApplicableSalarie}"><p:ajax event="blur" process="@this @(.hx-com-s#{o.id})" update="@(.hx-row-o#{o.id})"/></p:inputNumber>
                                                     <span class="hx-na"><p:selectBooleanCheckbox value="#{o.nonApplicableSalarie}" styleClass="hx-na__box" itemLabel="Non applicable"><p:ajax process="@(.hx-row-o#{o.id})" listener="#{ficheView.basculerNaSalarie(o)}" update="@(.hx-row-o#{o.id})"/></p:selectBooleanCheckbox></span>
+                                                    <ui:fragment rendered="#{ficheView.suggereParIA(o)}"><small class="hx-ia-tag"><i class="pi pi-sparkles"></i> Proposé par l'agent — à vérifier</small></ui:fragment>
                                                 </ui:fragment>
                                                 <ui:fragment rendered="#{not ficheView.saisieSalarie}">
                                                     <ui:fragment rendered="#{o.nonApplicableSalarie}"><span class="hx-tag hx-tag--na" title="Déclaré non applicable par le salarié">NA</span></ui:fragment>

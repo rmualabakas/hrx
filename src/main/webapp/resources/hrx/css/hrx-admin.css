@@ -798,6 +798,9 @@ body .ui-selectonebutton.hx-segment--lvl .ui-button .ui-button-text { padding: 0
 .hx-na .ui-chkbox-label { margin-left: 6px; font-size: 11px; color: var(--hx-text-muted); cursor: pointer; user-select: none; }
 .hx-na .ui-chkbox .ui-chkbox-box.ui-state-active + .ui-chkbox-label, .hx-na .ui-state-active ~ .ui-chkbox-label { color: var(--hx-warning); font-weight: 600; }
 .hx-tag--na { background: var(--hx-surface-3); color: var(--hx-text-muted); font-weight: 700; letter-spacing: .04em; }
+/* Ligne préremplie par l'agent automatisé : à vérifier avant soumission */
+.hx-ia-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 10.5px; font-weight: 600; color: var(--hx-gold); white-space: nowrap; }
+.hx-ia-tag i { font-size: 11px; }
 .hx-evtab__row.is-na { background: repeating-linear-gradient(135deg, transparent 0 10px, var(--hx-surface-2) 10px 12px); }
 .hx-evtab__row.is-na .hx-evtab__obj { color: var(--hx-text-muted); }
 .hx-evtab .ui-inputtextarea.hx-required { border-color: var(--hx-warning); box-shadow: inset 3px 0 0 var(--hx-warning); }
