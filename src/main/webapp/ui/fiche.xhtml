@@ -250,7 +250,7 @@
                     <div class="hx-card hx-fiche__block">
                         <h3 class="hx-fiche__h hx-fiche__h--groupe">#{ficheView.e.avecCompetences ? 'V.' : 'IV.'} Appréciations et commentaires</h3>
 
-                        <section class="hx-appr #{ficheView.saisieN1 ? 'is-moi' : ''}">
+                        <section class="hx-appr hx-appr--n1 #{ficheView.saisieN1 ? 'is-moi' : ''}">
                             <header><strong>Appréciation générale du supérieur hiérarchique direct (N+1)<ui:fragment rendered="#{ficheView.saisieN1}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{empty ficheView.e.evaluateur ? '' : ficheView.e.evaluateur.nomComplet}<ui:fragment rendered="#{not empty ficheView.e.dateEvaluation}"> · <h:outputText value="#{ficheView.e.dateEvaluation}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
                             <ui:fragment rendered="#{ficheView.saisieN1}">
                                 <p:selectOneRadio value="#{ficheView.e.niveauAtteinte}" layout="responsive" columns="2" styleClass="hx-check" unselectable="true">
@@ -269,7 +269,7 @@
                         </section>
 
                         <ui:fragment rendered="#{ficheView.visaN2Requis or not empty ficheView.e.dateVisaN2}">
-                        <section class="hx-appr #{ficheView.saisieN2 ? 'is-moi' : ''}">
+                        <section class="hx-appr hx-appr--n2 #{ficheView.saisieN2 ? 'is-moi' : ''}">
                             <header><strong>Visa du N+2<ui:fragment rendered="#{ficheView.saisieN2}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{empty ficheView.e.n2 ? '' : ficheView.e.n2.nomComplet}<ui:fragment rendered="#{not empty ficheView.e.dateVisaN2}"> · <h:outputText value="#{ficheView.e.dateVisaN2}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
                             <ui:fragment rendered="#{ficheView.saisieN2}">
                                 <p:inputTextarea value="#{ficheView.e.visaN2}" rows="2" autoResize="true" maxlength="2000" styleClass="hx-appr__ta" placeholder="Observations du supérieur hiérarchique intermédiaire (facultatif)"/>
@@ -279,7 +279,7 @@
                         </section>
                         </ui:fragment>
 
-                        <section class="hx-appr #{ficheView.commentaireSalarie ? 'is-moi' : ''}">
+                        <section class="hx-appr hx-appr--sal #{ficheView.commentaireSalarie ? 'is-moi' : ''}">
                             <header><strong>Commentaires et propositions du salarié (N)<ui:fragment rendered="#{ficheView.commentaireSalarie}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{ficheView.e.salarie.nomComplet}</small></header>
                             <ui:fragment rendered="#{ficheView.commentaireSalarie}">
                                 <h:panelGroup id="souhaitsN" layout="block">
@@ -297,7 +297,7 @@
                             </ui:fragment>
                         </section>
 
-                        <section class="hx-appr #{ficheView.saisieDirecteur ? 'is-moi' : ''}" style="#{empty ficheView.directeurAttendu and empty ficheView.e.dateAvisDirecteur and not ficheView.etape('DIRECTEUR') ? 'display:none' : ''}">
+                        <section class="hx-appr hx-appr--dir #{ficheView.saisieDirecteur ? 'is-moi' : ''}" style="#{empty ficheView.directeurAttendu and empty ficheView.e.dateAvisDirecteur and not ficheView.etape('DIRECTEUR') ? 'display:none' : ''}">
                             <header><strong>#{ficheView.visaN2Requis or empty ficheView.n2Attendu ? 'Avis du directeur' : 'Avis du directeur (N+2)'}<ui:fragment rendered="#{ficheView.saisieDirecteur}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{empty ficheView.e.directeur ? '' : ficheView.e.directeur.nomComplet}<ui:fragment rendered="#{not empty ficheView.e.dateAvisDirecteur}"> · <h:outputText value="#{ficheView.e.dateAvisDirecteur}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
                             <ui:fragment rendered="#{ficheView.saisieDirecteur}">
                                 <p:outputLabel value="Appréciation générale du travail du collaborateur" styleClass="hx-appr__lbl"/>
@@ -316,7 +316,7 @@
                         </section>
 
                         <ui:fragment rendered="#{ficheView.validationDcht or not empty ficheView.e.commentaireDcht}">
-                            <section class="hx-appr #{ficheView.validationDcht ? 'is-moi' : ''}">
+                            <section class="hx-appr hx-appr--dcht #{ficheView.validationDcht ? 'is-moi' : ''}">
                                 <header><strong>Contrôle DCHT<ui:fragment rendered="#{ficheView.validationDcht}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small><ui:fragment rendered="#{not empty ficheView.e.dateValidation}">validée le <h:outputText value="#{ficheView.e.dateValidation}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
                                 <ui:fragment rendered="#{ficheView.validationDcht}"><p:inputTextarea value="#{ficheView.e.commentaireDcht}" rows="2" autoResize="true" maxlength="4000" styleClass="hx-appr__ta" placeholder="Observation de conformité (facultatif)"/></ui:fragment>
                                 <ui:fragment rendered="#{not ficheView.validationDcht}"><p class="hx-appr__txt">#{ficheView.e.commentaireDcht}</p></ui:fragment>

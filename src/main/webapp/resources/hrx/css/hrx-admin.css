@@ -676,6 +676,14 @@ body .ui-selectonebutton.hx-segment--lvl .ui-button { min-width: 42px; height: 3
 .hx-appr__lbl { display: block; font-size: 12px; font-weight: 600; color: var(--hx-text-muted); margin: 4px 0 4px; }
 .hx-appr__txt { margin: 0; white-space: pre-line; line-height: 1.6; color: var(--hx-text); font-size: var(--hx-fs-sm); }
 .hx-appr__act { display: flex; justify-content: flex-end; }
+/* Textes saisis (N+1, N+2, salarié, directeur, DCHT) en lecture : encadré arrondi, teinté selon l'auteur, bien lisible */
+.hx-appr__txt:not(.hx-muted) { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--hx-info-line, #b7d3e6); background: var(--hx-info-soft, #e9f2f8); color: var(--hx-text-strong, #1b2733); font-size: 14px; line-height: 1.65; }
+.hx-appr__txt:not(.hx-muted) + .hx-appr__txt { margin-top: 8px; }
+.hx-appr--sal .hx-appr__txt:not(.hx-muted) { background: var(--hx-success-soft, #eef6ef); border-color: var(--hx-success-line, #bcd9c2); }
+.hx-appr--dir .hx-appr__txt:not(.hx-muted), .hx-appr--n2 .hx-appr__txt:not(.hx-muted) { background: var(--hx-warning-soft, #fdf6e7); border-color: var(--hx-warning-line, #f1d79a); }
+.hx-appr--dcht .hx-appr__txt:not(.hx-muted) { background: var(--hx-surface-2, #f4f6f8); border-color: var(--hx-border, #dde3ea); }
+.hx-appr--dcht .hx-appr__txt:empty { display: none; }
+.hx-appr__txt b { color: var(--hx-text-strong, #1b2733); }
 
 .hx-score__note { display: flex; align-items: baseline; justify-content: center; gap: 4px; margin: 4px 0 2px; }
 .hx-score__note b { font-size: 44px; font-weight: 700; color: var(--hx-text-strong); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
