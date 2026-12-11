@@ -253,7 +253,26 @@ public class EvaluationService {
         if (motif == null || motif.isBlank()) throw new IllegalArgumentException("Le motif de retour est requis");
         e.setStatut(versSalarie ? Evaluation.RETOURNEE : Evaluation.SOUMISE); e.setMotifRetour(motif);
         if (!versSalarie) { e.setDateEvaluation(null); }
+        else libererReprises(e);
         return mergeEvaluation(e);
+    }
+
+    /**
+     * Retour au salarié : les lignes que le N+1 avait simplement reprises de l'auto-évaluation (même % ou même NA, commentaire
+     * identique ou vide) sont vidées côté N+1, pour reprendre les valeurs corrigées à la nouvelle soumission. Les lignes où le N+1
+     * s'est écarté du salarié sont gardées telles quelles.
+     */
+    static void libererReprises(Evaluation e) {
+        for (ObjectifEvaluation o : e.getObjectifs()) {
+            boolean memeValeur = o.isNonApplicableN1() == o.isNonApplicableSalarie()
+                    && (o.isNonApplicableN1() || (o.getRealisationN1() != null && o.getRealisationN1().equals(o.getRealisationSalarie())));
+            String cn1 = o.getCommentaireN1() == null ? "" : o.getCommentaireN1().trim();
+            String cs = o.getCommentaireSalarie() == null ? "" : o.getCommentaireSalarie().trim();
+            if (!memeValeur || !(cn1.isEmpty() || cn1.equals(cs))) continue;
+            o.setRealisationN1(null); o.setNonApplicableN1(false); o.setCommentaireN1(null);
+        }
+        for (EvaluationCritere c : e.getCriteres())
+            if (c.getNiveau() != null && c.getNiveau().equals(c.getAutoNiveau())) c.setNiveau(null);
     }
 
     public <T> T fusionner(T x) {

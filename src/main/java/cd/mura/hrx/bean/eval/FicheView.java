@@ -167,16 +167,31 @@ public class FicheView implements Serializable {
         valeursAffichees = competencesObligatoires || e.getCriteres().stream().anyMatch(c -> "III".equals(c.getCritere().getSection()) && renseigne(c));
         if (isRevisionDirecteur()) photographierN1();
         photographierCommentaires();
+        // Revue du N+1 après soumission : chaque ligne encore vide côté N+1 (ni %, ni NA) reprend l'auto-évaluation, à confirmer ou
+        // corriger. Ligne par ligne, et non « tout ou rien » : une ligne NA, un commentaire déjà repris ou un brouillon partiel du N+1
+        // ne doivent pas empêcher le préremplissage des autres lignes.
+        if (isSaisieN1() && isStatut(Evaluation.SOUMISE)) {
+            boolean copie = false;
+            for (ObjectifEvaluation o : e.getObjectifs()) copie |= preremplirN1(o);
+            for (EvaluationCritere c : e.getCriteres()) if (c.getNiveau() == null && c.getAutoNiveau() != null) { c.setNiveau(c.getAutoNiveau()); copie = true; }
+            if (copie) { e = service.enregistrer(e); e = service.charger(e.getId()); }
+        }
         // Ligne non atteinte à 100 % (ou NA) : le commentaire du collaborateur pré-remplit celui du N+1 / du directeur, qui le garde ou le modifie.
         if (isRevisionN1()) for (ObjectifEvaluation o : e.getObjectifs())
             if (s(o.getCommentaireN1()).isBlank() && !s(o.getCommentaireSalarie()).isBlank() && o.isCommentaireSalarieRequis()) o.setCommentaireN1(o.getCommentaireSalarie());
-        // Première revue du N+1 : la colonne N+1 est pré-remplie avec l'auto-évaluation, à confirmer ou corriger.
-        if (isSaisieN1() && isStatut(Evaluation.SOUMISE) && e.getObjectifs().stream().allMatch(o -> o.getRealisationN1() == null && !o.isNonApplicableN1() && (o.getCommentaireN1() == null || o.getCommentaireN1().isBlank()))) {
-            boolean copie = false;
-            for (ObjectifEvaluation o : e.getObjectifs()) if (o.getRealisationSalarie() != null || o.isNonApplicableSalarie()) { reprendre(o); copie = true; }
-            for (EvaluationCritere c : e.getCriteres()) if (c.getNiveau() == null && c.getAutoNiveau() != null) { c.setNiveau(c.getAutoNiveau()); copie = true; }
-            if (copie) e = service.enregistrer(e); e = service.charger(e.getId());
-        }
+    }
+
+    /**
+     * Ligne sans valeur N+1 (ni %, ni NA) et renseignée par le salarié : reprend son % ou son NA, et son commentaire si le N+1
+     * n'en a pas encore écrit. Renvoie vrai si la ligne a changé.
+     */
+    static boolean preremplirN1(ObjectifEvaluation o) {
+        if (o.getRealisationN1() != null || o.isNonApplicableN1()) return false;
+        if (o.getRealisationSalarie() == null && !o.isNonApplicableSalarie()) return false;
+        o.setNonApplicableN1(o.isNonApplicableSalarie());
+        o.setRealisationN1(o.isNonApplicableSalarie() ? null : o.getRealisationSalarie());
+        if (o.getCommentaireN1() == null || o.getCommentaireN1().isBlank()) o.setCommentaireN1(o.getCommentaireSalarie());
+        return true;
     }
 
     /** Reprend pour une ligne les valeurs du collaborateur (%, NA, commentaire) : le N+1 confirme ou modifie ensuite. */
@@ -298,7 +313,11 @@ public class FicheView implements Serializable {
     public long getNbNonApplicables() { return e.getObjectifs().stream().filter(ObjectifEvaluation::isNonApplicableN1).count(); }
     /** Bascule NA côté salarié : vide le pourcentage. */
     public void basculerNaSalarie(ObjectifEvaluation o) { if (o.isNonApplicableSalarie()) o.setRealisationSalarie(null); }
-    public void basculerNaN1(ObjectifEvaluation o) { if (o.isNonApplicableN1()) o.setRealisationN1(null); }
+    /** Bascule NA côté N+1 : cocher vide le % ; décocher reprend le % du salarié s'il en a donné un (sinon le champ reste à saisir). */
+    public void basculerNaN1(ObjectifEvaluation o) {
+        if (o.isNonApplicableN1()) o.setRealisationN1(null);
+        else if (o.getRealisationN1() == null && !o.isNonApplicableSalarie()) o.setRealisationN1(o.getRealisationSalarie());
+    }
 
     public String getAnciennete() {
         Users u = e.getSalarie();
