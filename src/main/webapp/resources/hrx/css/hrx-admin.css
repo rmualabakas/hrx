@@ -801,6 +801,13 @@ body .ui-selectonebutton.hx-segment--lvl .ui-button .ui-button-text { padding: 0
 /* Ligne préremplie par l'agent automatisé : à vérifier avant soumission */
 .hx-ia-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 10.5px; font-weight: 600; color: var(--hx-gold); white-space: nowrap; }
 .hx-ia-tag i { font-size: 11px; }
+/* Indicateur discret d'enregistrement automatique du brouillon (coin bas-gauche) */
+.hx-autosave { position: fixed; left: 16px; bottom: 16px; z-index: 1200; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--hx-surface, #fff); border: 1px solid var(--hx-border, #e2e5ea); box-shadow: 0 2px 10px rgba(0,0,0,.08); color: var(--hx-text-muted, #64748b); transition: opacity .2s; }
+.hx-autosave::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.hx-autosave.is-dirty { color: #b7791f; }
+.hx-autosave.is-saving { color: #2563eb; }
+.hx-autosave.is-ok { color: #15803d; }
+.hx-autosave.is-err { color: #b91c1c; }
 .hx-evtab__row.is-na { background: repeating-linear-gradient(135deg, transparent 0 10px, var(--hx-surface-2) 10px 12px); }
 .hx-evtab__row.is-na .hx-evtab__obj { color: var(--hx-text-muted); }
 .hx-evtab .ui-inputtextarea.hx-required { border-color: var(--hx-warning); box-shadow: inset 3px 0 0 var(--hx-warning); }

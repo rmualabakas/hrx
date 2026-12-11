@@ -427,7 +427,25 @@ public class FicheView implements Serializable {
         if (!peutModifierFiche()) throw new SecurityException("Modification de la fiche non autorisée");
         historiserCommentaires();
         e = service.enregistrer(e); e = service.charger(e.getId()); photographierCommentaires();
+        dernierBrouillon = new java.util.Date();
         info("Fiche enregistrée", "Vos saisies sont conservées en brouillon.");
+    }
+
+    /** Horodatage du dernier brouillon enregistré (manuel ou automatique), pour l'indicateur discret. */
+    private java.util.Date dernierBrouillon;
+    public java.util.Date getDernierBrouillon() { return dernierBrouillon; }
+    /** L'enregistrement automatique en arrière-plan n'est actif que lorsque la fiche est modifiable à cette étape. */
+    public boolean isAutoSaveActif() { return peutModifierFiche(); }
+
+    /**
+     * Enregistrement silencieux du brouillon pour la sauvegarde automatique en arrière-plan.
+     * Ne lève jamais d'exception et n'affiche aucun message : il ne doit pas interrompre la saisie.
+     */
+    public void enregistrerAuto() {
+        if (!peutModifierFiche()) return;
+        historiserCommentaires();
+        e = service.enregistrer(e); e = service.charger(e.getId()); photographierCommentaires();
+        dernierBrouillon = new java.util.Date();
     }
 
     public void soumettre() {

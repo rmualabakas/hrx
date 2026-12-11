@@ -37,6 +37,43 @@
             <!-- Écran d'attente partagé (préremplissage de l'auto-évaluation par l'agent automatisé) -->
             <ui:include src="/WEB-INF/includes/attente.xhtml"/>
 
+            <!-- Enregistrement automatique du brouillon en arrière-plan (évite toute perte de saisie) -->
+            <ui:fragment rendered="#{ficheView.autoSaveActif}">
+                <p:remoteCommand name="hxBrouillonSave" action="#{ficheView.enregistrerAuto}" process="@form"
+                                 global="false" oncomplete="hxAutosave.saved()" onerror="hxAutosave.failed()"/>
+                <div id="hxAutosaveTag" class="hx-autosave" aria-live="polite" style="display:none"></div>
+                <script type="text/javascript">
+                    window.hxAutosave = window.hxAutosave || {};
+                    (function (a) {
+                        if (a._timer) clearInterval(a._timer);
+                        var form = document.getElementById('frmEval');
+                        var tag = document.getElementById('hxAutosaveTag');
+                        if (!form || !tag) return;
+                        a.dirty = false; a.saving = false;
+                        function show(txt, cls) { tag.textContent = txt; tag.className = 'hx-autosave' + (cls ? ' ' + cls : ''); tag.style.display = txt ? 'inline-flex' : 'none'; }
+                        function onedit(ev) {
+                            var t = ev.target;
+                            if (!t || !t.matches || !t.matches('input,textarea,select')) return;
+                            a.dirty = true;
+                            if (!a.saving) show('Modifications non enregistrées', 'is-dirty');
+                        }
+                        form.addEventListener('input', onedit, true);
+                        form.addEventListener('change', onedit, true);
+                        a.trigger = function () {
+                            if (a.dirty &amp;&amp; !a.saving &amp;&amp; typeof hxBrouillonSave === 'function') {
+                                a.saving = true; a.dirty = false; show('Enregistrement…', 'is-saving');
+                                try { hxBrouillonSave(); } catch (e) { a.saving = false; a.dirty = true; }
+                            }
+                        };
+                        a.saved = function () { a.saving = false; var h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); show('Brouillon enregistré à ' + h, 'is-ok'); };
+                        a.failed = function () { a.saving = false; a.dirty = true; show('Enregistrement différé…', 'is-err'); };
+                        a._timer = setInterval(a.trigger, 20000);
+                        if (!a._vis) { a._vis = true; document.addEventListener('visibilitychange', function () { if (document.hidden &amp;&amp; window.hxAutosave.trigger) window.hxAutosave.trigger(); }); }
+                        show('', '');
+                    })(window.hxAutosave);
+                </script>
+            </ui:fragment>
+
             <ui:fragment rendered="#{ficheView.ALaPlaceDuN1}">
                 <div class="hx-alert hx-alert--info"><i class="pi pi-info-circle"></i><div><strong>Vous évaluez à la place du N+1 (#{ficheView.e.evaluateur.nomComplet})</strong><span>En tant que supérieur hiérarchique ou responsable de l'entité, vous pouvez évaluer directement ce collaborateur ou valider son auto-évaluation. Votre nom figurera comme évaluateur sur la fiche#{ficheView.directeur ? ' et votre évaluation vaudra avis du directeur' : ''}.</span></div></div>
             </ui:fragment>
