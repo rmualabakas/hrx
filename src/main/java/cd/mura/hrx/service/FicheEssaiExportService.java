@@ -274,7 +274,7 @@ public class FicheEssaiExportService implements Serializable {
             run(fp, pied(e) + "      ", true, 6.5, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE ");
             CTR fr = fld.addNewR(); CTRPr frp = fr.addNewRPr(); frp.addNewColor().setVal("0070C0"); frp.addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
-            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau, 10306);
+            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau);
 
             // Titre
             XWPFTable tt = doc.createTable(1, 2); noBorders(tt); widths(tt, 3700, 6606);

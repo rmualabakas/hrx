@@ -11,7 +11,7 @@ import java.util.Date;
 
 /**
  * Émission d'une fiche RH exportée (Word ou PDF) portant un sceau d'authentification : code unique imprimé en pied
- * de page avec un QR code. La vérification compare le résumé et l'empreinte enregistrés à l'émission avec l'état
+ * de page. La vérification compare le résumé et l'empreinte enregistrés à l'émission avec l'état
  * actuel de la fiche, pour dire si le document présenté est authentique et toujours à jour.
  */
 @Getter @Setter

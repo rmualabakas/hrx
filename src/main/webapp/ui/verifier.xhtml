@@ -15,8 +15,8 @@
             <div class="hx-page-head">
                 <div>
                     <h2>Vérifier un document</h2>
-                    <p>Les fiches exportées par HRX (évaluation, objectifs, période d'essai) portent en bas de page un <b>QR code</b> et un <b>code d'authentification</b>.
-                        Scannez le QR code ou saisissez le code pour vérifier que le document présenté correspond bien à la fiche enregistrée.</p>
+                    <p>Les fiches exportées par HRX (évaluation, objectifs, période d'essai) portent en bas de page un <b>code d'authentification</b>.
+                        Saisissez-le pour vérifier que le document présenté correspond bien à la fiche enregistrée.</p>
                 </div>
             </div>
 
@@ -27,7 +27,7 @@
                     <p:commandButton id="btnVerif" value="Vérifier" icon="pi pi-shield" process="@form" update="@form" actionListener="#{verifierDocumentView.verifier}"/>
                     <p:defaultCommand target="btnVerif"/>
                 </div>
-                <p class="hx-field__help"><i class="pi pi-info-circle"></i> Le code figure en bas de chaque page du document, à côté du QR code (ex. HRX-7K3M-9QF2).</p>
+                <p class="hx-field__help"><i class="pi pi-info-circle"></i> Le code figure en bas de chaque page du document (ex. HRX-7K3M-9QF2).</p>
             </section>
 
             <ui:fragment rendered="#{not empty verifierDocumentView.resultat}">

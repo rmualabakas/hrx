@@ -29,7 +29,7 @@ public class FilterProfilPage implements Filter {
             "ui/periodeEssai", "ui/questionnaire",
             // chacun constitue son équipe et indique son N+1 (rattachement soumis à l'acceptation de l'autre personne)
             "ui/constituerEquipe",
-            // vérification d'une fiche exportée (QR code / code d'authentification) : ouverte à tout utilisateur connecté
+            // vérification d'une fiche exportée (code d'authentification) : ouverte à tout utilisateur connecté
             "ui/verifier");
 
     @Override public void init(FilterConfig filterConfig) { /* no-op */ }

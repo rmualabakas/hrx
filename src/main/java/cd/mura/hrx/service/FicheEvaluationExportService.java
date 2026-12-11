@@ -318,7 +318,7 @@ public class FicheEvaluationExportService implements Serializable {
             pc.saveState().setStrokeColor(frame).setLineWidth(0.8f).rectangle(ps.getLeft() + 18, ps.getBottom() + 18, ps.getWidth() - 36, ps.getHeight() - 36).stroke().restoreState();
             try (Canvas cv = new Canvas(pc, ps)) {
                 cv.showTextAligned(new Paragraph(PIED).setFont(bold).setFontSize(8).setFontColor(ColorConstants.BLACK), ps.getLeft() + 60, ps.getBottom() + 34, TextAlignment.LEFT);
-                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(ColorConstants.BLACK), ps.getRight() - (sceau == null ? 60 : cd.mura.hrx.service.auth.SceauPdf.X_NUMERO_PAGE), ps.getBottom() + 34, TextAlignment.RIGHT);
+                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(ColorConstants.BLACK), ps.getRight() - 60, ps.getBottom() + 34, TextAlignment.RIGHT);
                 if (sceau != null) sceau.dessiner(cv, ps, reg, bold);
             }
         }
@@ -339,7 +339,7 @@ public class FicheEvaluationExportService implements Serializable {
             XWPFFooter footer = doc.createFooter(HeaderFooterType.DEFAULT);
             XWPFParagraph fp = footer.createParagraph(); run(fp, PIED, true, 8, BLACK); run(fp, "\t\t\t", false, 8, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE "); CTR fr = fld.addNewR(); fr.addNewRPr().addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
-            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau, W);
+            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau);
 
             // En-tête
             XWPFTable head = doc.createTable(1, 2); noBorders(head); widths(head, 3700, 6606);

@@ -17,7 +17,7 @@ import lombok.Setter;
 import java.io.Serializable;
 
 /**
- * Page « Vérifier un document » : on scanne le QR code d'une fiche exportée (paramètre c) ou on saisit son code.
+ * Page « Vérifier un document » : on saisit le code d'une fiche exportée (ou on ouvre un lien de vérification, paramètre c).
  * Réservée aux utilisateurs connectés ; chaque vérification est journalisée.
  */
 @Named

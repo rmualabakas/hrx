@@ -235,7 +235,7 @@ public class FicheObjectifsExportService implements Serializable {
                 else cv.showTextAligned(new Paragraph("BGFIBank").setFont(bold).setFontSize(14).setFontColor(rgb(NAVY)), ps.getLeft() + 44, ps.getTop() - 62, TextAlignment.LEFT);
                 cv.showTextAligned(new Paragraph(direction).setFont(reg).setFontSize(6.5f).setFontColor(ColorConstants.BLACK), ps.getLeft() + 46, ps.getTop() - 82, TextAlignment.LEFT);
                 cv.showTextAligned(new Paragraph(pied).setFont(bold).setFontSize(pied.length() > 80 ? 6.5f : 8).setFontColor(ColorConstants.BLACK), ps.getWidth() / 2 - 20, ps.getBottom() + 34, TextAlignment.CENTER);
-                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(rgb("0070C0")), ps.getRight() - (sceau == null ? 56 : cd.mura.hrx.service.auth.SceauPdf.X_NUMERO_PAGE), ps.getBottom() + 34, TextAlignment.RIGHT);
+                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(rgb("0070C0")), ps.getRight() - 56, ps.getBottom() + 34, TextAlignment.RIGHT);
                 if (sceau != null) sceau.dessiner(cv, ps, reg, bold);
             }
         }
@@ -271,7 +271,7 @@ public class FicheObjectifsExportService implements Serializable {
             run(fp, PIED + "      ", true, 8, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE ");
             CTR fr = fld.addNewR(); CTRPr frp = fr.addNewRPr(); frp.addNewColor().setVal("0070C0"); frp.addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
-            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau, W);
+            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau);
 
             // Cartouche titre à droite
             XWPFTable tt = doc.createTable(1, 2); noBorders(tt); widths(tt, 3700, 6606);
