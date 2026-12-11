@@ -54,6 +54,11 @@ public class FicheView implements Serializable {
     public boolean isCompetencesAffichees() { return competencesAffichees; }
     public void afficherCompetences() { competencesAffichees = true; }
     public void masquerCompetences() { if (!competencesObligatoires) competencesAffichees = false; }
+    /** Section III (valeurs du Groupe) affichée : obligatoire, déjà renseignée, ou dépliée à la demande. */
+    private boolean valeursAffichees;
+    public boolean isValeursAffichees() { return valeursAffichees; }
+    public void afficherValeurs() { valeursAffichees = true; }
+    public void masquerValeurs() { if (!competencesObligatoires) valeursAffichees = false; }
 
     private boolean calculerCompetencesObligatoires() {
         Users s = userDAO.findAccountById(e.getSalarie().getId());
@@ -65,10 +70,9 @@ public class FicheView implements Serializable {
         return !fin.isBefore(java.time.LocalDate.of(exercice, 1, 1));
     }
     private static boolean renseigne(EvaluationCritere c) { return c.getNiveau() != null && !c.getNiveau().isBlank() || c.getAutoNiveau() != null && !c.getAutoNiveau().isBlank(); }
-    /** Critères à noter obligatoirement : valeurs (III) toujours, compétences (II) seulement en fin de période d'essai. */
+    /** Compétences (II) et valeurs du Groupe (III) : à noter obligatoirement en fin de période d'essai seulement. */
     private boolean criteresComplets() {
-        return e.getCriteres().stream().filter(c -> competencesObligatoires || !"II".equals(c.getCritere().getSection()))
-                .allMatch(c -> c.getNiveau() != null && !c.getNiveau().isBlank());
+        return !competencesObligatoires || e.getCriteres().stream().allMatch(c -> c.getNiveau() != null && !c.getNiveau().isBlank());
     }
     /** Directeur désigné de la direction du collaborateur (null si la direction n'en a pas). */
     private Users directeurAttendu;
@@ -160,6 +164,7 @@ public class FicheView implements Serializable {
         if (!moi && !n1 && !n2 && !directeur && !superieur && !dcht) { redirect("/ui/home"); return; }
         competencesObligatoires = calculerCompetencesObligatoires();
         competencesAffichees = competencesObligatoires || e.getCriteres().stream().anyMatch(c -> "II".equals(c.getCritere().getSection()) && renseigne(c));
+        valeursAffichees = competencesObligatoires || e.getCriteres().stream().anyMatch(c -> "III".equals(c.getCritere().getSection()) && renseigne(c));
         if (isRevisionDirecteur()) photographierN1();
         photographierCommentaires();
         // Ligne non atteinte à 100 % (ou NA) : le commentaire du collaborateur pré-remplit celui du N+1 / du directeur, qui le garde ou le modifie.
@@ -332,7 +337,7 @@ public class FicheView implements Serializable {
         if (!isSaisieN1()) return;
         List<String> manquants = e.getObjectifs().stream().filter(o -> !o.isEvalN1Complete()).map(o -> o.getObjectif().getLibelle()).toList();
         if (!manquants.isEmpty()) { error("Évaluation incomplète", "Renseignez un % (ou « Non applicable ») sur chaque objectif, avec un commentaire s'il n'est pas à 100 %, s'il est NA ou si vous n'êtes pas d'accord avec le collaborateur. À compléter : " + String.join(" ; ", manquants.stream().map(l -> l.length() > 60 ? l.substring(0, 60) + "…" : l).toList())); return; }
-        if (!criteresComplets()) { error("Compétences non notées", competencesObligatoires ? "Positionnez chaque compétence et chaque valeur (A, EA, NA) : l'évaluation des compétences est obligatoire en fin de période d'essai." : "Positionnez chaque valeur du Groupe (A, EA, NA)."); return; }
+        if (!criteresComplets()) { error("Compétences non notées", "Positionnez chaque compétence et chaque valeur (A, EA, NA) : elles sont obligatoires en fin de période d'essai."); return; }
         if (s(e.getCommentaireEvaluateur()).isBlank()) { error("Appréciation manquante", "Rédigez l'appréciation générale du supérieur hiérarchique direct."); return; }
         historiserCommentaires();
         boolean aLaPlace = superieur && !n1;
@@ -385,7 +390,7 @@ public class FicheView implements Serializable {
         if (isRevisionDirecteur()) {
             List<String> manquants = e.getObjectifs().stream().filter(o -> !o.isEvalN1Complete()).map(o -> court(o.getObjectif().getLibelle())).toList();
             if (!manquants.isEmpty()) { error("Évaluation incomplète", "Renseignez un % (ou « Non applicable ») sur chaque objectif, avec un commentaire s'il n'est pas à 100 %, s'il est NA ou s'il diffère de l'auto-évaluation. À compléter : " + String.join(" ; ", manquants)); return; }
-            if (!criteresComplets()) { error("Compétences non notées", competencesObligatoires ? "Positionnez chaque compétence et chaque valeur (A, EA, NA)." : "Positionnez chaque valeur du Groupe (A, EA, NA)."); return; }
+            if (!criteresComplets()) { error("Compétences non notées", "Positionnez chaque compétence et chaque valeur (A, EA, NA) : elles sont obligatoires en fin de période d'essai."); return; }
             corrections = correctionsDirecteur();
             if (!corrections.isEmpty()) service.calculer(e);   // la note /20 suit les pourcentages révisés
         }

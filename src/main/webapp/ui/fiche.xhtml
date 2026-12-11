@@ -184,7 +184,7 @@
                             <p class="hx-field__help" style="margin:10px 0 0"><i class="pi pi-info-circle"></i> Facultative pour ce collaborateur : elle n'est obligatoire qu'en fin de période d'essai. Affichez-la si vous souhaitez la renseigner.</p>
                         </ui:fragment>
                         <ui:fragment rendered="#{ficheView.competencesAffichees}">
-                        <p class="hx-field__help" style="margin:10px 0"><i class="pi pi-info-circle"></i> A = acquis · EA = en cours d'acquisition · NA = non acquis · NM = non mesuré. Le collaborateur se positionne, puis le N+1 fixe le niveau et propose des axes de progrès.#{ficheView.competencesObligatoires ? '' : ' Facultative : seules les valeurs du Groupe (III) sont exigées.'}</p>
+                        <p class="hx-field__help" style="margin:10px 0"><i class="pi pi-info-circle"></i> A = acquis · EA = en cours d'acquisition · NA = non acquis · NM = non mesuré. Le collaborateur se positionne, puis le N+1 fixe le niveau et propose des axes de progrès.#{ficheView.competencesObligatoires ? '' : ' Facultative pour ce collaborateur (obligatoire en fin de période d’essai seulement).'}</p>
                         <ui:fragment rendered="#{empty ficheView.famillesII}"><div class="hx-empty hx-empty--sm"><i class="pi pi-list"></i><strong>Aucune compétence dans le modèle de fiche</strong></div></ui:fragment>
                         <ui:repeat value="#{ficheView.famillesII}" var="fam">
                             <ui:include src="/WEB-INF/includes/fiche-eval-competences.xhtml"><ui:param name="fam" value="#{fam}"/><ui:param name="niveaux" value="#{ficheView.niveaux}"/></ui:include>
@@ -194,13 +194,27 @@
                     </h:panelGroup>
 
                     <!-- III. Valeurs -->
+                    <h:panelGroup id="secValeurs" layout="block">
                     <div class="hx-card hx-fiche__block">
-                        <h3 class="hx-fiche__h hx-fiche__h--groupe">III. Évaluation de l'adhésion aux valeurs du Groupe</h3>
-                        <p class="hx-field__help" style="margin-bottom:10px"><i class="pi pi-info-circle"></i> Le salarié fait-il preuve de transparence, d'intégrité, de travail, de responsabilité et d'esprit d'équipe ? Respecte-t-il le Règlement intérieur et le Code de déontologie ?</p>
+                        <div class="hx-fiche__h-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                            <h3 class="hx-fiche__h hx-fiche__h--groupe" style="margin:0">III. Évaluation de l'adhésion aux valeurs du Groupe
+                                <span class="hx-tag" style="margin-left:8px">#{ficheView.competencesObligatoires ? 'obligatoire : fin de période d’essai' : 'facultative'}</span></h3>
+                            <p:commandButton value="Afficher les valeurs du Groupe" icon="pi pi-eye" styleClass="hx-btn-secondary hx-btn-sm" process="@form" update="secValeurs"
+                                             rendered="#{not ficheView.valeursAffichees}" actionListener="#{ficheView.afficherValeurs}"/>
+                            <p:commandButton value="Masquer" icon="pi pi-eye-slash" styleClass="hx-btn-secondary hx-btn-sm" process="@form" update="secValeurs"
+                                             rendered="#{ficheView.valeursAffichees and not ficheView.competencesObligatoires}" actionListener="#{ficheView.masquerValeurs}"/>
+                        </div>
+                        <ui:fragment rendered="#{not ficheView.valeursAffichees}">
+                            <p class="hx-field__help" style="margin:10px 0 0"><i class="pi pi-info-circle"></i> Facultative pour ce collaborateur : elle n'est obligatoire qu'en fin de période d'essai. Affichez-la si vous souhaitez la renseigner.</p>
+                        </ui:fragment>
+                        <ui:fragment rendered="#{ficheView.valeursAffichees}">
+                        <p class="hx-field__help" style="margin:10px 0"><i class="pi pi-info-circle"></i> Le salarié fait-il preuve de transparence, d'intégrité, de travail, de responsabilité et d'esprit d'équipe ? Respecte-t-il le Règlement intérieur et le Code de déontologie ?</p>
                         <ui:repeat value="#{ficheView.famillesIII}" var="fam">
                             <ui:include src="/WEB-INF/includes/fiche-eval-competences.xhtml"><ui:param name="fam" value="#{fam}"/><ui:param name="niveaux" value="#{ficheView.niveauxIII}"/></ui:include>
                         </ui:repeat>
+                        </ui:fragment>
                     </div>
+                    </h:panelGroup>
 
                     </ui:fragment>
 
