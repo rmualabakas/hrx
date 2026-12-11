@@ -15,6 +15,8 @@ public class HrxServletInitializer implements ServletContainerInitializer {
         boolean secure = Boolean.parseBoolean(configured);
         context.getSessionCookieConfig().setHttpOnly(true);
         context.getSessionCookieConfig().setSecure(secure);
+        // SameSite=Lax est appliqué par Undertow via WEB-INF/undertow-handlers.conf
+        // (SessionCookieConfig.setAttribute n'est pas propagé par Undertow sur WildFly 30).
         context.log("HRX : cookie de session Secure=" + secure
                 + (secure ? "" : " (activer avec -Dhrx.cookie.secure=true en production)"));
     }

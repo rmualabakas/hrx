@@ -115,7 +115,7 @@ public class MenuView implements Serializable {
         if (!node.hasChildren()) {
             // Feuille -> lien simple
             sb.append("<li><a class=\"ajax-link\" href=\"")
-                    .append(resolveUrl(m.getUrl()))
+                    .append(escape(resolveUrl(m.getUrl())))
                     .append("\"><i class=\"").append(escape(icon)).append("\"></i>")
                     .append("<span> ").append(escape(m.getNom())).append("</span></a></li>");
         } else {
@@ -164,7 +164,7 @@ public class MenuView implements Serializable {
         String icon = toPrimeIcon(m.getIcone());
         String id = prefix + "-" + m.getId();
         if (!node.hasChildren()) {
-            sb.append("<li><a class=\"hx-nav__link\" href=\"").append(resolveUrl(m.getUrl())).append("\">")
+            sb.append("<li><a class=\"hx-nav__link\" href=\"").append(escape(resolveUrl(m.getUrl()))).append("\">")
                     .append("<i class=\"hx-nav__icon ").append(escape(icon)).append("\"></i>")
                     .append("<span class=\"hx-nav__text\">").append(escape(m.getNom())).append("</span></a></li>");
         } else {
@@ -248,7 +248,8 @@ public class MenuView implements Serializable {
         return s.replace("&", "&amp;")
                 .replace("<","&lt;")
                 .replace(">","&gt;")
-                .replace("\"","&quot;");
+                .replace("\"","&quot;")
+                .replace("'","&#39;");
     }
 
     // Option : MenuModel PrimeFaces
