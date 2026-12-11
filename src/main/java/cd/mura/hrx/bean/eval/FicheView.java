@@ -59,6 +59,11 @@ public class FicheView implements Serializable {
     public boolean isValeursAffichees() { return valeursAffichees; }
     public void afficherValeurs() { valeursAffichees = true; }
     public void masquerValeurs() { if (!competencesObligatoires) valeursAffichees = false; }
+    /** Libellé du bouton d'affichage : signale une section repliée qui contient déjà des niveaux. */
+    public String libelleAfficher(String section, String base) {
+        long n = e.getCriteres().stream().filter(c -> section.equals(c.getCritere().getSection()) && renseigne(c)).count();
+        return n == 0 ? base : base + " (" + n + " renseigné" + (n > 1 ? "s" : "") + ")";
+    }
 
     private boolean calculerCompetencesObligatoires() {
         Users s = userDAO.findAccountById(e.getSalarie().getId());
@@ -163,8 +168,9 @@ public class FicheView implements Serializable {
         superieur = !moi && !n1 && (n2 || directeur || service.estSuperieur(e, me.getId()));
         if (!moi && !n1 && !n2 && !directeur && !superieur && !dcht) { redirect("/ui/home"); return; }
         competencesObligatoires = calculerCompetencesObligatoires();
-        competencesAffichees = competencesObligatoires || e.getCriteres().stream().anyMatch(c -> "II".equals(c.getCritere().getSection()) && renseigne(c));
-        valeursAffichees = competencesObligatoires || e.getCriteres().stream().anyMatch(c -> "III".equals(c.getCritere().getSection()) && renseigne(c));
+        // Sections II et III facultatives : toujours repliées à l'ouverture, même renseignées ; le bouton les affiche au besoin.
+        competencesAffichees = competencesObligatoires;
+        valeursAffichees = competencesObligatoires;
         if (isRevisionDirecteur()) photographierN1();
         photographierCommentaires();
         // Revue du N+1 après soumission : chaque ligne encore vide côté N+1 (ni %, ni NA) reprend l'auto-évaluation, à confirmer ou
