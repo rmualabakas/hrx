@@ -669,7 +669,9 @@ body .ui-selectonebutton.hx-segment--lvl .ui-button { min-width: 42px; height: 3
 .hx-appr:first-of-type { border-top: 0; padding-top: 4px; }
 .hx-appr header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .hx-appr header strong { color: var(--hx-text-strong); }
-.hx-appr header small { color: var(--hx-text-muted); font-size: 12px; }
+.hx-appr header { align-items: center; }
+.hx-appr header small { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: var(--hx-info-soft, #eef3f9); border: 1px solid var(--hx-info-line, #d6e2f0); color: var(--hx-primary-strong, #1f3a5f); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.hx-appr header small:empty { display: none; }
 .hx-appr__ta.ui-inputtextarea { width: 100%; box-sizing: border-box; padding: 10px 12px; line-height: 1.5; margin-bottom: 8px; }
 .hx-appr__lbl { display: block; font-size: 12px; font-weight: 600; color: var(--hx-text-muted); margin: 4px 0 4px; }
 .hx-appr__txt { margin: 0; white-space: pre-line; line-height: 1.6; color: var(--hx-text); font-size: var(--hx-fs-sm); }
