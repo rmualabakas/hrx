@@ -67,7 +67,7 @@
                         };
                         a.saved = function () { a.saving = false; var h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); show('Brouillon enregistré à ' + h, 'is-ok'); };
                         a.failed = function () { a.saving = false; a.dirty = true; show('Enregistrement différé…', 'is-err'); };
-                        a._timer = setInterval(a.trigger, 20000);
+                        a._timer = setInterval(a.trigger, 10000);
                         if (!a._vis) { a._vis = true; document.addEventListener('visibilitychange', function () { if (document.hidden &amp;&amp; window.hxAutosave.trigger) window.hxAutosave.trigger(); }); }
                         show('', '');
                     })(window.hxAutosave);
