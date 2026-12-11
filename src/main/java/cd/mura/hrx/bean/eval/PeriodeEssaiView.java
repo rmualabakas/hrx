@@ -42,6 +42,7 @@ public class PeriodeEssaiView implements Serializable {
     public static final List<String> NIVEAUX_MAF070 = List.of("TB", "B", "P", "I", "PC");
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private AuditService auditService;
     @Inject private AuthorizationService authorization;
     @EJB private PeriodeEssaiService service;
@@ -226,19 +227,28 @@ public class PeriodeEssaiView implements Serializable {
     /** La fiche exportée est rechargée pour refléter l'état enregistré, pas une saisie en cours. */
     public org.primefaces.model.StreamedContent getExportPdf() {
         if (courant == null) return null;
-        byte[] data = exportService.pdf(service.charger(courant.getId()));
-        auditService.log("EXPORT", "Évaluations", "EvaluationEssai", courant.getId(), "Export PDF de la fiche MAF 070", courant.getSalarie().getNomComplet(), true);
+        cd.mura.hrx.service.auth.Sceau s = sceau(cd.mura.hrx.entity.eval.DocumentAuthentifie.ESSAI, courant.getId(), "PDF");
+        byte[] data = exportService.pdf(service.charger(courant.getId()), s);
+        auditService.log("EXPORT", "Évaluations", "EvaluationEssai", courant.getId(), "Export PDF de la fiche MAF 070" + avecCode(s), courant.getSalarie().getNomComplet(), true);
         return org.primefaces.model.DefaultStreamedContent.builder().name(nomFichier("pdf")).contentType("application/pdf")
                 .stream(() -> new java.io.ByteArrayInputStream(data)).build();
     }
     public org.primefaces.model.StreamedContent getExportDocx() {
         if (courant == null) return null;
-        byte[] data = exportService.docx(service.charger(courant.getId()));
-        auditService.log("EXPORT", "Évaluations", "EvaluationEssai", courant.getId(), "Export Word de la fiche MAF 070", courant.getSalarie().getNomComplet(), true);
+        cd.mura.hrx.service.auth.Sceau s = sceau(cd.mura.hrx.entity.eval.DocumentAuthentifie.ESSAI, courant.getId(), "DOCX");
+        byte[] data = exportService.docx(service.charger(courant.getId()), s);
+        auditService.log("EXPORT", "Évaluations", "EvaluationEssai", courant.getId(), "Export Word de la fiche MAF 070" + avecCode(s), courant.getSalarie().getNomComplet(), true);
         return org.primefaces.model.DefaultStreamedContent.builder().name(nomFichier("docx"))
                 .contentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
                 .stream(() -> new java.io.ByteArrayInputStream(data)).build();
     }
+    /** Émet le sceau d'authentification de l'export ; en cas d'échec, l'export part sans sceau (incident journalisé). */
+    private cd.mura.hrx.service.auth.Sceau sceau(String type, int id, String format) {
+        if (id == 0) return null;
+        try { return sceaux.emettre(type, id, format, loginBean.getUsers()); }
+        catch (Exception ex) { java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Sceau d'authentification non émis pour " + type + " " + id, ex); return null; }
+    }
+    private static String avecCode(cd.mura.hrx.service.auth.Sceau s) { return s == null ? "" : " - code " + s.code(); }
     private String nomFichier(String ext) {
         Users u = courant.getSalarie();
         String n = java.text.Normalizer.normalize((u.getNom() == null ? "" : u.getNom()) + "_" + (u.getPrenom() == null ? "" : u.getPrenom()), java.text.Normalizer.Form.NFD)

@@ -93,17 +93,20 @@ public class FicheEvaluationExportService implements Serializable {
     private static String signature(String qui, Date quand) { return quand == null ? "" : "Signé électroniquement le " + DT.format(quand) + (qui == null || qui.isBlank() ? "" : " : " + qui); }
 
     // PDF
-    public byte[] pdf(Evaluation e) {
+    public byte[] pdf(Evaluation e) { return pdf(e, null); }
+
+    /** @param sceau sceau d'authentification à apposer en pied de chaque page (null : aucun) */
+    public byte[] pdf(Evaluation e, cd.mura.hrx.service.auth.Sceau sceau) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             PdfDocument pdf = new PdfDocument(new PdfWriter(out));
             Document doc = new Document(pdf, PageSize.A4);
-            doc.setMargins(40, 40, 60, 40);
+            doc.setMargins(40, 40, sceau == null ? 60 : 72, 40);
             PdfFont reg = PdfFontFactory.createFont(StandardFonts.HELVETICA), bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD), ital = PdfFontFactory.createFont(StandardFonts.HELVETICA_OBLIQUE), boldItal = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLDOBLIQUE);
             Color navy = rgb(NAVY), grey = rgb(GREY), band = rgb(BAND), frame = rgb(FRAME), label = rgb(LABEL), black = rgb(BLACK);
             doc.setFont(reg).setFontSize(8).setFontColor(navy);
             byte[] lg = logo();
-            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new PageDecor(bold, reg, frame));
+            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new PageDecor(bold, reg, frame, sceau == null ? null : new cd.mura.hrx.service.auth.SceauPdf(sceau)));
             SolidBorder b = new SolidBorder(frame, 0.75f);
 
             // En-tête : logo + direction à gauche, cartouche bleu arrondi à droite
@@ -307,21 +310,25 @@ public class FicheEvaluationExportService implements Serializable {
 
     /** Cadre de page + pied « MAF 159 DCHT 02 … » et numéro de page. */
     private static final class PageDecor implements IEventHandler {
-        private final PdfFont bold, reg; private final Color frame;
-        PageDecor(PdfFont bold, PdfFont reg, Color frame) { this.bold = bold; this.reg = reg; this.frame = frame; }
+        private final PdfFont bold, reg; private final Color frame; private final cd.mura.hrx.service.auth.SceauPdf sceau;
+        PageDecor(PdfFont bold, PdfFont reg, Color frame, cd.mura.hrx.service.auth.SceauPdf sceau) { this.bold = bold; this.reg = reg; this.frame = frame; this.sceau = sceau; }
         @Override public void handleEvent(Event event) {
             PdfDocumentEvent ev = (PdfDocumentEvent) event; PdfPage page = ev.getPage(); PdfDocument pdf = ev.getDocument(); Rectangle ps = page.getPageSize();
             PdfCanvas pc = new PdfCanvas(page.newContentStreamBefore(), page.getResources(), pdf);
             pc.saveState().setStrokeColor(frame).setLineWidth(0.8f).rectangle(ps.getLeft() + 18, ps.getBottom() + 18, ps.getWidth() - 36, ps.getHeight() - 36).stroke().restoreState();
             try (Canvas cv = new Canvas(pc, ps)) {
                 cv.showTextAligned(new Paragraph(PIED).setFont(bold).setFontSize(8).setFontColor(ColorConstants.BLACK), ps.getLeft() + 60, ps.getBottom() + 34, TextAlignment.LEFT);
-                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(ColorConstants.BLACK), ps.getRight() - 60, ps.getBottom() + 34, TextAlignment.RIGHT);
+                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(ColorConstants.BLACK), ps.getRight() - (sceau == null ? 60 : cd.mura.hrx.service.auth.SceauPdf.X_NUMERO_PAGE), ps.getBottom() + 34, TextAlignment.RIGHT);
+                if (sceau != null) sceau.dessiner(cv, ps, reg, bold);
             }
         }
     }
 
     // Word
-    public byte[] docx(Evaluation e) {
+    public byte[] docx(Evaluation e) { return docx(e, null); }
+
+    /** @param sceau sceau d'authentification à apposer dans le pied de page (null : aucun) */
+    public byte[] docx(Evaluation e, cd.mura.hrx.service.auth.Sceau sceau) {
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CTSectPr sect = doc.getDocument().getBody().addNewSectPr();
             CTPageSz sz = sect.addNewPgSz(); sz.setW(BigInteger.valueOf(11906)); sz.setH(BigInteger.valueOf(16838));
@@ -332,6 +339,7 @@ public class FicheEvaluationExportService implements Serializable {
             XWPFFooter footer = doc.createFooter(HeaderFooterType.DEFAULT);
             XWPFParagraph fp = footer.createParagraph(); run(fp, PIED, true, 8, BLACK); run(fp, "\t\t\t", false, 8, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE "); CTR fr = fld.addNewR(); fr.addNewRPr().addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
+            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau, W);
 
             // En-tête
             XWPFTable head = doc.createTable(1, 2); noBorders(head); widths(head, 3700, 6606);

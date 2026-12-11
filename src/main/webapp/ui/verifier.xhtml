@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:p="http://primefaces.org/ui"
+                template="/WEB-INF/template.xhtml">
+
+    <ui:param name="pageTitle" value="Vérifier un document"/>
+    <ui:param name="pageSubtitle" value="Authenticité d'une fiche exportée"/>
+    <ui:define name="title">Vérifier un document</ui:define>
+
+    <ui:define name="content">
+        <h:form id="frmVerif" prependId="false">
+            <div class="hx-page-head">
+                <div>
+                    <h2>Vérifier un document</h2>
+                    <p>Les fiches exportées par HRX (évaluation, objectifs, période d'essai) portent en bas de page un <b>QR code</b> et un <b>code d'authentification</b>.
+                        Scannez le QR code ou saisissez le code pour vérifier que le document présenté correspond bien à la fiche enregistrée.</p>
+                </div>
+            </div>
+
+            <section class="hx-card hx-verif__saisie">
+                <label for="code" class="hx-field__label">Code d'authentification</label>
+                <div class="hx-verif__ligne">
+                    <p:inputText id="code" value="#{verifierDocumentView.code}" placeholder="HRX-XXXX-XXXX" maxlength="80" styleClass="hx-verif__input" autocomplete="off"/>
+                    <p:commandButton id="btnVerif" value="Vérifier" icon="pi pi-shield" process="@form" update="@form" actionListener="#{verifierDocumentView.verifier}"/>
+                    <p:defaultCommand target="btnVerif"/>
+                </div>
+                <p class="hx-field__help"><i class="pi pi-info-circle"></i> Le code figure en bas de chaque page du document, à côté du QR code (ex. HRX-7K3M-9QF2).</p>
+            </section>
+
+            <ui:fragment rendered="#{not empty verifierDocumentView.resultat}">
+                <ui:fragment rendered="#{verifierDocumentView.inconnu}">
+                    <div class="hx-verif hx-verif--ko">
+                        <i class="pi pi-times-circle"></i>
+                        <div><strong>Code inconnu</strong><span>Aucun document émis par HRX ne porte le code #{verifierDocumentView.code}. Vérifiez la saisie ; si le code est correct, le document n'est pas authentique.</span></div>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{not verifierDocumentView.inconnu}">
+                    <ui:fragment rendered="#{verifierDocumentView.authentique}">
+                        <div class="hx-verif hx-verif--ok">
+                            <i class="pi pi-verified"></i>
+                            <div><strong>Document authentique et à jour</strong><span>Ce document a bien été émis par HRX et correspond à la fiche telle qu'elle est enregistrée aujourd'hui.</span></div>
+                        </div>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{verifierDocumentView.perime}">
+                        <div class="hx-verif hx-verif--warn">
+                            <i class="pi pi-exclamation-triangle"></i>
+                            <div><strong>Document authentique mais plus à jour</strong>
+                                <span>#{verifierDocumentView.resultat.ficheSupprimee() ? 'Ce document a bien été émis par HRX, mais la fiche correspondante n\'existe plus.' : 'Ce document a bien été émis par HRX, mais la fiche a été modifiée depuis son émission. Fiez-vous à la version actuelle, consultable dans HRX.'}</span></div>
+                        </div>
+                    </ui:fragment>
+
+                    <section class="hx-card hx-verif__detail">
+                        <h3 class="hx-section-title"><i class="pi pi-file"></i> #{verifierDocumentView.resultat.document().titre}</h3>
+                        <dl class="hx-verif__meta">
+                            <div><dt>Salarié</dt><dd>#{verifierDocumentView.resultat.document().salarieNom}</dd></div>
+                            <div><dt>Code</dt><dd><code>#{verifierDocumentView.resultat.document().code}</code></dd></div>
+                            <div><dt>Format</dt><dd>#{verifierDocumentView.formatLabel}</dd></div>
+                            <div><dt>Émis le</dt><dd><h:outputText value="#{verifierDocumentView.resultat.document().dateEmission}"><f:convertDateTime pattern="dd/MM/yyyy 'à' HH:mm"/></h:outputText>#{empty verifierDocumentView.resultat.emisParNom() ? '' : ' par '.concat(verifierDocumentView.resultat.emisParNom())}</dd></div>
+                        </dl>
+
+                        <div class="hx-verif__cols #{verifierDocumentView.perime and not empty verifierDocumentView.resultat.resumeActuel() ? 'is-double' : ''}">
+                            <div>
+                                <h4>#{verifierDocumentView.perime ? 'Sur le document (à l\'émission)' : 'Données certifiées'}</h4>
+                                <ul class="hx-verif__liste">
+                                    <ui:repeat value="#{verifierDocumentView.resultat.resumeEmission()}" var="l"><li>#{l}</li></ui:repeat>
+                                </ul>
+                            </div>
+                            <ui:fragment rendered="#{verifierDocumentView.perime and not empty verifierDocumentView.resultat.resumeActuel()}">
+                                <div>
+                                    <h4>Dans HRX aujourd'hui</h4>
+                                    <ul class="hx-verif__liste">
+                                        <ui:repeat value="#{verifierDocumentView.resultat.resumeActuel()}" var="l"><li>#{l}</li></ui:repeat>
+                                    </ul>
+                                </div>
+                            </ui:fragment>
+                        </div>
+                    </section>
+                </ui:fragment>
+            </ui:fragment>
+        </h:form>
+    </ui:define>
+</ui:composition>

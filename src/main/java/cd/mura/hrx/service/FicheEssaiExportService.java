@@ -116,18 +116,21 @@ public class FicheEssaiExportService implements Serializable {
 
     // PDF
 
-    public byte[] pdf(EvaluationEssai e) {
+    public byte[] pdf(EvaluationEssai e) { return pdf(e, null); }
+
+    /** @param sceau sceau d'authentification à apposer en pied de chaque page (null : aucun) */
+    public byte[] pdf(EvaluationEssai e, cd.mura.hrx.service.auth.Sceau sceau) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             PdfDocument pdf = new PdfDocument(new PdfWriter(out));
             Document doc = new Document(pdf, PageSize.A4);
-            doc.setMargins(92, 40, 60, 40);
+            doc.setMargins(92, 40, sceau == null ? 60 : 72, 40);
             PdfFont reg = PdfFontFactory.createFont(StandardFonts.HELVETICA), bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD),
                     ital = PdfFontFactory.createFont(StandardFonts.HELVETICA_OBLIQUE);
             Color navy = rgb(NAVY), head = rgb(HEAD), band = rgb(BAND), frame = rgb(FRAME), black = rgb(BLACK);
             doc.setFont(reg).setFontSize(8).setFontColor(navy);
             byte[] lg = logo();
-            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new FicheObjectifsExportService.PageDecor(lg == null ? null : ImageDataFactory.create(lg), bold, reg, frame, pied(e), DIRECTION));
+            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new FicheObjectifsExportService.PageDecor(lg == null ? null : ImageDataFactory.create(lg), bold, reg, frame, pied(e), DIRECTION, sceau == null ? null : new cd.mura.hrx.service.auth.SceauPdf(sceau)));
             SolidBorder b = new SolidBorder(frame, 0.75f);
 
             // Titre
@@ -250,7 +253,10 @@ public class FicheEssaiExportService implements Serializable {
 
     // Word
 
-    public byte[] docx(EvaluationEssai e) {
+    public byte[] docx(EvaluationEssai e) { return docx(e, null); }
+
+    /** @param sceau sceau d'authentification à apposer dans le pied de page (null : aucun) */
+    public byte[] docx(EvaluationEssai e, cd.mura.hrx.service.auth.Sceau sceau) {
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CTSectPr sect = doc.getDocument().getBody().addNewSectPr();
             CTPageSz sz = sect.addNewPgSz(); sz.setW(BigInteger.valueOf(11906)); sz.setH(BigInteger.valueOf(16838));
@@ -268,6 +274,7 @@ public class FicheEssaiExportService implements Serializable {
             run(fp, pied(e) + "      ", true, 6.5, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE ");
             CTR fr = fld.addNewR(); CTRPr frp = fr.addNewRPr(); frp.addNewColor().setVal("0070C0"); frp.addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
+            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau, 10306);
 
             // Titre
             XWPFTable tt = doc.createTable(1, 2); noBorders(tt); widths(tt, 3700, 6606);

@@ -29,6 +29,7 @@
             <p:menu id="userMenu" widgetVar="userMenu" overlay="true" trigger="btnUser" my="right top" at="right bottom" styleClass="hx-user-menu">
                 <p:menuitem value="Mon compte" icon="pi pi-user" action="#{accountBean.openProfile}" ajax="false"/>
                 <p:menuitem value="Mon équipe et mon N+1" icon="pi pi-sitemap" outcome="/ui/constituerEquipe"/>
+                <p:menuitem value="Vérifier un document" icon="pi pi-qrcode" outcome="/ui/verifier"/>
                 <p:menuitem value="Préférences" icon="pi pi-sliders-h" action="#{accountBean.openSettings}" ajax="false"/>
                 <p:separator/>
                 <p:menuitem value="Se déconnecter" icon="pi pi-sign-out" action="#{loginBean.deconnection}" ajax="false"/>

@@ -38,6 +38,7 @@ public class FicheView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private PrivilegeBean privilegeBean;
     @Inject private AuditService auditService;
     @Inject private FicheEvaluationExportService exportService;
@@ -670,16 +671,29 @@ public class FicheView implements Serializable {
     }
 
     // exports
+    // L'export enregistre d'abord la saisie en cours (fiche modifiable) puis part de l'état enregistré : le document
+    // imprimé correspond exactement à la fiche certifiée par le sceau d'authentification.
     public StreamedContent getExportDocx() {
-        byte[] data = exportService.docx(e);
-        auditService.log("EXPORT", "Évaluations", "Evaluation", e.getId(), "Export Word de la fiche d'évaluation", e.getSalarie().getNomComplet(), true);
+        enregistrerAuto();
+        cd.mura.hrx.service.auth.Sceau s = sceau(cd.mura.hrx.entity.eval.DocumentAuthentifie.EVALUATION, e.getId(), "DOCX");
+        byte[] data = exportService.docx(e, s);
+        auditService.log("EXPORT", "Évaluations", "Evaluation", e.getId(), "Export Word de la fiche d'évaluation" + avecCode(s), e.getSalarie().getNomComplet(), true);
         return DefaultStreamedContent.builder().name(nomFichier("docx")).contentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document").stream(() -> new ByteArrayInputStream(data)).build();
     }
     public StreamedContent getExportPdf() {
-        byte[] data = exportService.pdf(e);
-        auditService.log("EXPORT", "Évaluations", "Evaluation", e.getId(), "Export PDF de la fiche d'évaluation", e.getSalarie().getNomComplet(), true);
+        enregistrerAuto();
+        cd.mura.hrx.service.auth.Sceau s = sceau(cd.mura.hrx.entity.eval.DocumentAuthentifie.EVALUATION, e.getId(), "PDF");
+        byte[] data = exportService.pdf(e, s);
+        auditService.log("EXPORT", "Évaluations", "Evaluation", e.getId(), "Export PDF de la fiche d'évaluation" + avecCode(s), e.getSalarie().getNomComplet(), true);
         return DefaultStreamedContent.builder().name(nomFichier("pdf")).contentType("application/pdf").stream(() -> new ByteArrayInputStream(data)).build();
     }
+    /** Émet le sceau d'authentification de l'export ; en cas d'échec, l'export part sans sceau (incident journalisé). */
+    private cd.mura.hrx.service.auth.Sceau sceau(String type, int id, String format) {
+        if (id == 0) return null;
+        try { return sceaux.emettre(type, id, format, loginBean.getUsers()); }
+        catch (Exception ex) { java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Sceau d'authentification non émis pour " + type + " " + id, ex); return null; }
+    }
+    private static String avecCode(cd.mura.hrx.service.auth.Sceau s) { return s == null ? "" : " - code " + s.code(); }
     private String nomFichier(String ext) {
         String n = java.text.Normalizer.normalize(s(e.getSalarie().getNom()) + "_" + s(e.getSalarie().getPrenom()), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^A-Za-z0-9_]+", "_");
         return "MAF159_Evaluation_" + (Campagne.FIN_ANNEE.equals(e.getCampagne().getType()) ? "FA" : "MP") + "_" + e.getCampagne().getExercice() + "_" + n + "." + ext;

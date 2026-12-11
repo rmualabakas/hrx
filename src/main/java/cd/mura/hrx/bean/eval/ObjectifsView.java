@@ -41,6 +41,7 @@ public class ObjectifsView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private PrivilegeBean privilegeBean;
     @Inject private AuditService auditService;
     @EJB private UserDAO userDAO;
@@ -630,19 +631,28 @@ public class ObjectifsView implements Serializable {
     // exports
     public org.primefaces.model.StreamedContent getExportDocx() {
         if (fiche == null) return null;
-        byte[] data = exportService.docx(fiche, salarie, objectifs, natures);
-        auditService.log("EXPORT", "Objectifs", "FicheObjectifs", fiche.getId(), "Export Word de la fiche d'objectifs", salarie.getNomComplet() + " : " + exercice, true);
+        cd.mura.hrx.service.auth.Sceau s = sceau(cd.mura.hrx.entity.eval.DocumentAuthentifie.OBJECTIFS, fiche.getId(), "DOCX");
+        byte[] data = exportService.docx(fiche, salarie, objectifs, natures, s);
+        auditService.log("EXPORT", "Objectifs", "FicheObjectifs", fiche.getId(), "Export Word de la fiche d'objectifs" + avecCode(s), salarie.getNomComplet() + " : " + exercice, true);
         return org.primefaces.model.DefaultStreamedContent.builder().name(nomFichier("docx"))
                 .contentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
                 .stream(() -> new java.io.ByteArrayInputStream(data)).build();
     }
     public org.primefaces.model.StreamedContent getExportPdf() {
         if (fiche == null) return null;
-        byte[] data = exportService.pdf(fiche, salarie, objectifs, natures);
-        auditService.log("EXPORT", "Objectifs", "FicheObjectifs", fiche.getId(), "Export PDF de la fiche d'objectifs", salarie.getNomComplet() + " : " + exercice, true);
+        cd.mura.hrx.service.auth.Sceau s = sceau(cd.mura.hrx.entity.eval.DocumentAuthentifie.OBJECTIFS, fiche.getId(), "PDF");
+        byte[] data = exportService.pdf(fiche, salarie, objectifs, natures, s);
+        auditService.log("EXPORT", "Objectifs", "FicheObjectifs", fiche.getId(), "Export PDF de la fiche d'objectifs" + avecCode(s), salarie.getNomComplet() + " : " + exercice, true);
         return org.primefaces.model.DefaultStreamedContent.builder().name(nomFichier("pdf")).contentType("application/pdf")
                 .stream(() -> new java.io.ByteArrayInputStream(data)).build();
     }
+    /** Émet le sceau d'authentification de l'export ; en cas d'échec, l'export part sans sceau (incident journalisé). */
+    private cd.mura.hrx.service.auth.Sceau sceau(String type, int id, String format) {
+        if (id == 0) return null;
+        try { return sceaux.emettre(type, id, format, loginBean.getUsers()); }
+        catch (Exception ex) { java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Sceau d'authentification non émis pour " + type + " " + id, ex); return null; }
+    }
+    private static String avecCode(cd.mura.hrx.service.auth.Sceau s) { return s == null ? "" : " - code " + s.code(); }
     private String nomFichier(String ext) {
         String n = java.text.Normalizer.normalize(s(salarie.getNom()) + "_" + s(salarie.getPrenom()), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^A-Za-z0-9_]+", "_");
         return "MAF066_Fixation_Objectifs_" + exercice + "_" + n + "." + ext;

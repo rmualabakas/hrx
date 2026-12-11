@@ -89,19 +89,22 @@ public class FicheObjectifsExportService implements Serializable {
     private static List<String> activites(List<Objectif> l) { List<String> a = new ArrayList<>(); for (Objectif o : l) { String k = s(o.getActivite()).trim(); if (!a.contains(k)) a.add(k); } return a; }
 
     // PDF
-    public byte[] pdf(FicheObjectifs fiche, Users u, List<Objectif> objectifs, List<NatureObjectif> natures) {
+    public byte[] pdf(FicheObjectifs fiche, Users u, List<Objectif> objectifs, List<NatureObjectif> natures) { return pdf(fiche, u, objectifs, natures, null); }
+
+    /** @param sceau sceau d'authentification à apposer en pied de chaque page (null : aucun) */
+    public byte[] pdf(FicheObjectifs fiche, Users u, List<Objectif> objectifs, List<NatureObjectif> natures, cd.mura.hrx.service.auth.Sceau sceau) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             PdfDocument pdf = new PdfDocument(new PdfWriter(out));
             Document doc = new Document(pdf, PageSize.A4);
-            doc.setMargins(92, 40, 60, 40);
+            doc.setMargins(92, 40, sceau == null ? 60 : 72, 40);
             PdfFont reg = PdfFontFactory.createFont(StandardFonts.HELVETICA), bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD),
                     ital = PdfFontFactory.createFont(StandardFonts.HELVETICA_OBLIQUE), boldItal = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLDOBLIQUE);
             Color navy = rgb(NAVY), red = rgb(RED), orange = rgb(ORANGE), head = rgb(HEAD), band = rgb(BAND), frame = rgb(FRAME), black = rgb(BLACK);
             doc.setFont(reg).setFontSize(8).setFontColor(navy);
             byte[] lg = logo();
             ImageData logoData = lg == null ? null : ImageDataFactory.create(lg);
-            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new PageDecor(logoData, bold, reg, frame));
+            pdf.addEventHandler(PdfDocumentEvent.END_PAGE, new PageDecor(logoData, bold, reg, frame, PIED, "Direction du Capital Humain et de la Transformation", sceau == null ? null : new cd.mura.hrx.service.auth.SceauPdf(sceau)));
 
             // Cartouche de titre (à droite du logo, zone d'en-tête)
             Table tt = new Table(UnitValue.createPercentArray(new float[]{36, 64})).useAllAvailableWidth().setMarginTop(-48).setMarginBottom(16);
@@ -217,9 +220,10 @@ public class FicheObjectifsExportService implements Serializable {
 
     /** Cadre de page, logo + direction en haut à gauche, pied MAF 066 + numéro de page, sur chaque page. */
     static final class PageDecor implements IEventHandler {
-        private final ImageData logo; private final PdfFont bold, reg; private final Color frame; private final String pied, direction;
+        private final ImageData logo; private final PdfFont bold, reg; private final Color frame; private final String pied, direction; private final cd.mura.hrx.service.auth.SceauPdf sceau;
         PageDecor(ImageData logo, PdfFont bold, PdfFont reg, Color frame) { this(logo, bold, reg, frame, PIED, "Direction du Capital Humain et de la Transformation"); }
-        PageDecor(ImageData logo, PdfFont bold, PdfFont reg, Color frame, String pied, String direction) { this.logo = logo; this.bold = bold; this.reg = reg; this.frame = frame; this.pied = pied; this.direction = direction; }
+        PageDecor(ImageData logo, PdfFont bold, PdfFont reg, Color frame, String pied, String direction) { this(logo, bold, reg, frame, pied, direction, null); }
+        PageDecor(ImageData logo, PdfFont bold, PdfFont reg, Color frame, String pied, String direction, cd.mura.hrx.service.auth.SceauPdf sceau) { this.logo = logo; this.bold = bold; this.reg = reg; this.frame = frame; this.pied = pied; this.direction = direction; this.sceau = sceau; }
         @Override public void handleEvent(Event event) {
             PdfDocumentEvent ev = (PdfDocumentEvent) event; PdfPage page = ev.getPage(); PdfDocument pdf = ev.getDocument();
             Rectangle ps = page.getPageSize();
@@ -231,7 +235,8 @@ public class FicheObjectifsExportService implements Serializable {
                 else cv.showTextAligned(new Paragraph("BGFIBank").setFont(bold).setFontSize(14).setFontColor(rgb(NAVY)), ps.getLeft() + 44, ps.getTop() - 62, TextAlignment.LEFT);
                 cv.showTextAligned(new Paragraph(direction).setFont(reg).setFontSize(6.5f).setFontColor(ColorConstants.BLACK), ps.getLeft() + 46, ps.getTop() - 82, TextAlignment.LEFT);
                 cv.showTextAligned(new Paragraph(pied).setFont(bold).setFontSize(pied.length() > 80 ? 6.5f : 8).setFontColor(ColorConstants.BLACK), ps.getWidth() / 2 - 20, ps.getBottom() + 34, TextAlignment.CENTER);
-                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(rgb("0070C0")), ps.getRight() - 56, ps.getBottom() + 34, TextAlignment.RIGHT);
+                cv.showTextAligned(new Paragraph(String.valueOf(pdf.getPageNumber(page))).setFont(reg).setFontSize(10).setFontColor(rgb("0070C0")), ps.getRight() - (sceau == null ? 56 : cd.mura.hrx.service.auth.SceauPdf.X_NUMERO_PAGE), ps.getBottom() + 34, TextAlignment.RIGHT);
+                if (sceau != null) sceau.dessiner(cv, ps, reg, bold);
             }
         }
     }
@@ -241,7 +246,10 @@ public class FicheObjectifsExportService implements Serializable {
     static Color rgb(String hex) { return new DeviceRgb(Integer.valueOf(hex.substring(0, 2), 16), Integer.valueOf(hex.substring(2, 4), 16), Integer.valueOf(hex.substring(4, 6), 16)); }
 
     // Word
-    public byte[] docx(FicheObjectifs fiche, Users u, List<Objectif> objectifs, List<NatureObjectif> natures) {
+    public byte[] docx(FicheObjectifs fiche, Users u, List<Objectif> objectifs, List<NatureObjectif> natures) { return docx(fiche, u, objectifs, natures, null); }
+
+    /** @param sceau sceau d'authentification à apposer dans le pied de page (null : aucun) */
+    public byte[] docx(FicheObjectifs fiche, Users u, List<Objectif> objectifs, List<NatureObjectif> natures, cd.mura.hrx.service.auth.Sceau sceau) {
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CTSectPr sect = doc.getDocument().getBody().addNewSectPr();
             CTPageSz sz = sect.addNewPgSz(); sz.setW(BigInteger.valueOf(11906)); sz.setH(BigInteger.valueOf(16838));
@@ -263,6 +271,7 @@ public class FicheObjectifsExportService implements Serializable {
             run(fp, PIED + "      ", true, 8, BLACK);
             CTSimpleField fld = fp.getCTP().addNewFldSimple(); fld.setInstr(" PAGE ");
             CTR fr = fld.addNewR(); CTRPr frp = fr.addNewRPr(); frp.addNewColor().setVal("0070C0"); frp.addNewSz().setVal(BigInteger.valueOf(20)); fr.addNewT().setStringValue("1");
+            if (sceau != null) cd.mura.hrx.service.auth.SceauWord.apposer(footer, sceau, W);
 
             // Cartouche titre à droite
             XWPFTable tt = doc.createTable(1, 2); noBorders(tt); widths(tt, 3700, 6606);
