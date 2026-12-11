@@ -253,6 +253,9 @@
                             <ui:fragment rendered="#{not objectifsView.moi and not empty objectifsView.fiche and objectifsView.fiche.signeeN1 and not objectifsView.fiche.signeeSalarie and not objectifsView.fiche.signee and objectifsView.nbContestations eq 0}">
                                 <p class="hx-sign__hint"><i class="pi pi-hourglass"></i> Signée et transmise le <h:outputText value="#{objectifsView.fiche.dateSignatureN1}"><f:convertDateTime pattern="dd/MM/yyyy"/></h:outputText> : en attente de la signature du collaborateur, qui rendra la fiche définitive.</p>
                             </ui:fragment>
+                            <ui:fragment rendered="#{objectifsView.ALaPlaceDuN1 and (objectifsView.peutSignerN1 or objectifsView.peutFixer)}">
+                                <p class="hx-sign__hint"><i class="pi pi-sitemap"></i> Vous intervenez au-dessus du N+1 (#{empty objectifsView.salarie.superieurHierarchique ? '—' : objectifsView.salarie.superieurHierarchique.nomComplet}) : vous pouvez fixer, valider et signer ces objectifs à sa place. Votre nom figurera comme signataire.</p>
+                            </ui:fragment>
                             <ui:fragment rendered="#{objectifsView.peutSignerN1}">
                                 <p class="hx-sign__hint"><i class="pi pi-info-circle"></i> #{objectifsView.nbProposes gt 0 ? 'Le collaborateur a signé avec ' += objectifsView.nbProposes += ' proposition(s) ou modification(s), surlignées ci-dessus. Validez et signez en une fois si elles vous conviennent ; sinon, refusez ou corrigez : il devra alors signer de nouveau.' : 'Le collaborateur a signé. Votre signature rend la fiche définitive.'}</p>
                             </ui:fragment>

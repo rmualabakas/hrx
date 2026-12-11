@@ -53,7 +53,7 @@ public class FicheView implements Serializable {
 
     private Integer id;
     private Evaluation e;
-    private boolean moi, n1, n2, directeur, dcht;
+    private boolean moi, n1, n2, directeur, dcht, superieur;
     private String motif;
 
     /** Lignes en édition (dialogues). */
@@ -94,7 +94,7 @@ public class FicheView implements Serializable {
     private void historiserCommentaires() {
         if (!isRevisionN1()) return;   // seules les modifications de la hiérarchie sont versionnées (le brouillon du salarié ne l'est pas)
         Users me = loginBean.getUsers();
-        String role = moi ? "salarié" : directeur && isRevisionDirecteur() ? "directeur" : n1 ? "N+1" : dcht ? "DCHT" : "";
+        String role = moi ? "salarié" : directeur ? "directeur" : n1 ? "N+1" : superieur ? "N+2" : dcht ? "DCHT" : "";
         String auteur = (me == null ? "" : me.getNomComplet()) + (role.isEmpty() ? "" : " (" + role + ")");
         for (ObjectifEvaluation o : e.getObjectifs()) {
             String avant = instantaneCommentaires.getOrDefault(o.getId(), ""), apres = s(o.getCommentaireRetenu()).trim();
@@ -130,7 +130,9 @@ public class FicheView implements Serializable {
                 + " n1=" + (e.getEvaluateur() != null && e.getEvaluateur().getId() == me.getId()) + " directeur=" + directeur
                 + " (direction salarié=" + directionSalarie + ", dirigée par=" + (directeurAttendu == null ? "personne" : directeurAttendu.getLogin()) + ")");
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("EVAL_ANOM");
-        if (!moi && !n1 && !n2 && !directeur && !dcht) { redirect("/ui/home"); return; }
+        // N+2, N+n ou responsable de l'entité : pouvoir plus fort que celui du N+1 (évalue ou valide l'auto-évaluation à sa place)
+        superieur = !moi && !n1 && (n2 || directeur || service.estSuperieur(e, me.getId()));
+        if (!moi && !n1 && !n2 && !directeur && !superieur && !dcht) { redirect("/ui/home"); return; }
         if (isRevisionDirecteur()) photographierN1();
         photographierCommentaires();
         // Ligne non atteinte à 100 % (ou NA) : le commentaire du collaborateur pré-remplit celui du N+1 / du directeur, qui le garde ou le modifie.
@@ -201,7 +203,11 @@ public class FicheView implements Serializable {
     /** Le salarié peut commenter (« commentaires et propositions du salarié ») jusqu'à validation. */
     public boolean isCommentaireSalarie() { return moi && !isStatut(Evaluation.VALIDEE); }
     /** Le N+1 évalue après soumission ; il peut aussi évaluer une fiche non soumise (collaborateur absent). */
-    public boolean isSaisieN1() { return (n1 || dcht) && (isStatut(Evaluation.SOUMISE) || isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE)); }
+    /** Le supérieur évalue (ou valide l'auto-évaluation) à la place du N+1. */
+    public boolean isALaPlaceDuN1() { return superieur && !n1 && isSaisieN1(); }
+    public boolean isSuperieur() { return superieur; }
+    public boolean isDirecteur() { return directeur; }
+    public boolean isSaisieN1() { return (n1 || superieur || dcht) && (isStatut(Evaluation.SOUMISE) || isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE)); }
     /**
      * Visa N+2 : étape distincte seulement si le N+2 n'est pas le directeur. Quand le N+1 rapporte directement au directeur,
      * l'avis du directeur tient lieu de visa N+2 (pas de double signature). Seul le N+2 réel vise : ni le N+1, ni la DCHT.
@@ -303,18 +309,28 @@ public class FicheView implements Serializable {
         if (!critOk) { error("Compétences non notées", "Positionnez chaque compétence et chaque valeur (A, EA, NA)."); return; }
         if (s(e.getCommentaireEvaluateur()).isBlank()) { error("Appréciation manquante", "Rédigez l'appréciation générale du supérieur hiérarchique direct."); return; }
         historiserCommentaires();
-        e = service.evaluer(e); e = service.charger(e.getId()); photographierCommentaires();
-        auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation du N+1 transmise", e.getSalarie().getNomComplet() + " - note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")");
+        boolean aLaPlace = superieur && !n1;
+        e = service.evaluer(e, aLaPlace ? loginBean.getUsers() : null); e = service.charger(e.getId()); photographierCommentaires();
+        auditService.updated("Évaluations", "Evaluation", e.getId(), aLaPlace ? "Évaluation transmise par " + loginBean.getUsers().getNomComplet() + " à la place du N+1" : "Évaluation du N+1 transmise", e.getSalarie().getNomComplet() + " - note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")");
         try {
             Users chefN1 = e.getEvaluateur() == null ? null : userDAO.findAccountById(e.getEvaluateur().getId()).getSuperieurHierarchique();
             int dirId = service.directeurAttendu(e);
             Users dir = dirId <= 0 ? null : userDAO.findAccountById(dirId);
             if (dir != null && chefN1 != null && dir.getId() == chefN1.getId()) chefN1 = null;
+            int auteur = loginBean.getUsers().getId();
+            if (dir != null && dir.getId() == auteur) dir = null;          // le directeur a lui-même évalué : son avis est donné
+            if (chefN1 != null && chefN1.getId() == auteur) chefN1 = null;
             notifications.evaluationTransmise(e, chefN1, dir);
         } catch (Exception ex) { /* notification best-effort */ }
         if (e.isFinalisee()) {
             try { notifications.ficheValidee(e); } catch (Exception ex) { }
             cd.mura.hrx.utils.Dialogue.succes("Évaluation finalisée", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". Le circuit de ce collaborateur s'arrête ici : la fiche est définitive.");
+            return;
+        }
+        if (aLaPlace) {
+            cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". Vous avez évalué à la place du N+1"
+                    + (e.getDateAvisDirecteur() != null && e.getDirecteur() != null && e.getDirecteur().getId() == loginBean.getUsers().getId() ? " : votre évaluation vaut avis du directeur." : ".")
+                    + " Le collaborateur, son N+1 et la DCHT sont notifiés par e-mail.");
             return;
         }
         cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". "
@@ -387,7 +403,11 @@ public class FicheView implements Serializable {
     }
 
     /** Le N+1 reprend la main sur une fiche déjà transmise (avant validation DCHT). */
-    public boolean isPeutRouvrirN1() { return (n1 || dcht) && isStatut(Evaluation.EVALUEE); }
+    public boolean isPeutRouvrirN1() {
+        if (!isStatut(Evaluation.EVALUEE)) return false;
+        boolean auteur = superieur && e.getEvaluePar() != null && e.getEvaluePar().getId() == loginBean.getUsers().getId();
+        return n1 || dcht || auteur;
+    }
     public void rouvrirN1() {
         if (!isPeutRouvrirN1()) return;
         e = service.rouvrirParN1(e); e = service.charger(e.getId());

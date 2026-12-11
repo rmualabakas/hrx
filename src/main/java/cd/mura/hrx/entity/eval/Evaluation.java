@@ -94,6 +94,8 @@ public class Evaluation implements Serializable {
 
     /** Propositions et recommandations du N+1 (mutation, formation, avancement…). */
     @Column(columnDefinition = "TEXT") private String propositions;
+    /** Supérieur (N+2 ou plus, directeur) qui a évalué à la place du N+1 ; null si c'est le N+1 lui-même. */
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "evalue_par_id") private Users evaluePar;
     /** Visa du supérieur hiérarchique intermédiaire (N+2). */
     @Column(name = "visa_n2", columnDefinition = "TEXT") private String visaN2;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "n2_id") private Users n2;

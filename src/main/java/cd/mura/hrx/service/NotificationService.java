@@ -107,16 +107,20 @@ public class NotificationService {
     /** Le N+1 a transmis : information du collaborateur, alertes N+2 / directeur / DCHT. */
     public void evaluationTransmise(Evaluation e, Users n2, Users directeur) {
         String note = e.getNoteGlobale() == null ? "—" : e.getNoteGlobale() + " / 20 : " + esc(e.getAppreciation());
+        Users auteur = e.getEvaluePar() != null ? e.getEvaluePar() : e.getEvaluateur();
+        boolean aLaPlace = e.getEvaluePar() != null;
         envoyer(e.getSalarie(), "Votre évaluation a été réalisée : " + e.getCampagne().getLibelle(),
-                gabarit("Votre évaluation a été réalisée par votre N+1", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(e.getEvaluateur()) + "</b> a terminé votre évaluation. Elle part maintenant chez le directeur puis à la DCHT. Vous pouvez la consulter et y ajouter vos commentaires.",
+                gabarit(aLaPlace ? "Votre évaluation a été réalisée" : "Votre évaluation a été réalisée par votre N+1", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(auteur) + "</b> a terminé votre évaluation. Elle part maintenant chez le directeur puis à la DCHT. Vous pouvez la consulter et y ajouter vos commentaires.",
                         contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note provisoire : <b>" + note + "</b></p>", "Consulter et commenter", lienFiche(e), "Évaluation réalisée"));
         String corpsResp = contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note : <b>" + note + "</b></p>";
+        if (aLaPlace && e.getEvaluateur() != null) envoyer(e.getEvaluateur(), "Évaluation réalisée à votre place : " + e.getSalarie().getNomComplet(),
+                gabarit("Votre supérieur a évalué votre collaborateur", "Bonjour " + prenom(e.getEvaluateur()) + ", <b>" + nom(auteur) + "</b> a réalisé l'évaluation de <b>" + nom(e.getSalarie()) + "</b> à votre place. Vous pouvez la consulter.", corpsResp, "Consulter la fiche", lienFiche(e), "Pour information"));
         if (n2 != null) envoyer(n2, "Visa à apposer - évaluation de " + e.getSalarie().getNomComplet(),
-                gabarit("Une évaluation attend votre visa (N+2)", "Bonjour " + prenom(n2) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> réalisée par <b>" + nom(e.getEvaluateur()) + "</b> vous est transmise pour visa.", corpsResp, "Apposer mon visa", lienFiche(e), "À viser"));
+                gabarit("Une évaluation attend votre visa (N+2)", "Bonjour " + prenom(n2) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> réalisée par <b>" + nom(auteur) + "</b> vous est transmise pour visa.", corpsResp, "Apposer mon visa", lienFiche(e), "À viser"));
         if (directeur != null) envoyer(directeur, "Avis du directeur à donner : " + e.getSalarie().getNomComplet(),
                 gabarit("Une évaluation attend votre avis", "Bonjour " + prenom(directeur) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> attend votre avis.", corpsResp, "Donner mon avis", lienFiche(e), "Avis du directeur"));
         for (Users rh : dcht()) envoyer(rh, "Évaluation à valider : " + e.getSalarie().getNomComplet(),
-                gabarit("Une évaluation est prête pour validation", "Bonjour " + prenom(rh) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> (" + esc(e.getCampagne().getLibelle()) + ") a été réalisée par le N+1 et attend le contrôle de conformité et la validation de la DCHT.", corpsResp, "Contrôler et valider", lienFiche(e), "À valider"));
+                gabarit("Une évaluation est prête pour validation", "Bonjour " + prenom(rh) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> (" + esc(e.getCampagne().getLibelle()) + ") a été réalisée par " + (aLaPlace ? nom(auteur) + " (à la place du N+1)" : "le N+1") + " et attend le contrôle de conformité et la validation de la DCHT.", corpsResp, "Contrôler et valider", lienFiche(e), "À valider"));
     }
 
     public void ficheRetournee(Evaluation e, boolean versSalarie, String motif) {

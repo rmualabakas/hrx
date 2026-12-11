@@ -34,6 +34,9 @@
             <!-- Processus d'évaluation -->
             <ui:include src="/WEB-INF/includes/processus-eval.xhtml"><ui:param name="etapes" value="#{ficheView.processus}"/><ui:param name="compact" value="#{false}"/></ui:include>
 
+            <ui:fragment rendered="#{ficheView.ALaPlaceDuN1}">
+                <div class="hx-alert hx-alert--info"><i class="pi pi-info-circle"></i><div><strong>Vous évaluez à la place du N+1 (#{ficheView.e.evaluateur.nomComplet})</strong><span>En tant que supérieur hiérarchique ou responsable de l'entité, vous pouvez évaluer directement ce collaborateur ou valider son auto-évaluation. Votre nom figurera comme évaluateur sur la fiche#{ficheView.directeur ? ' et votre évaluation vaudra avis du directeur' : ''}.</span></div></div>
+            </ui:fragment>
             <ui:fragment rendered="#{ficheView.e.statut eq 'RETOURNEE' and not empty ficheView.e.motifRetour}">
                 <div class="hx-alert hx-alert--warn"><i class="pi pi-exclamation-triangle"></i><div><strong>Fiche retournée pour correction</strong><span>#{ficheView.e.motifRetour}</span></div></div>
             </ui:fragment>

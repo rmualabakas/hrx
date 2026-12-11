@@ -88,6 +88,7 @@ public class EvaluationService {
         if (e.getFicheObjectifs() != null) e.getFicheObjectifs().getMission();
         if (e.getN2() != null) e.getN2().getNom();
         if (e.getDirecteur() != null) e.getDirecteur().getNom();
+        if (e.getEvaluePar() != null) e.getEvaluePar().getNom();
         e.getObjectifs().forEach(o -> { o.getObjectif().getLibelle(); if (o.getObjectif().getNature() != null) o.getObjectif().getNature().getLibelle(); });
         e.getCriteres().forEach(c -> c.getCritere().getLibelle());
         e.getBesoinsFormation().size(); e.getTravauxHorsObjectifs().size();
@@ -120,8 +121,27 @@ public class EvaluationService {
     }
 
     /** Le N+1 clôt son évaluation : calcul du score objectifs → note /20 → appréciation. */
-    public Evaluation evaluer(Evaluation e) {
+    public Evaluation evaluer(Evaluation e) { return evaluer(e, null); }
+
+    /**
+     * Évaluation transmise par {@code auteur}. La hiérarchie au-dessus du N+1 (N+2, N+n, directeur) a plus de pouvoir que lui :
+     * elle peut évaluer directement ou valider l'auto-évaluation à sa place. Si l'auteur est le directeur attendu, son avis est
+     * réputé donné ; s'il est au-dessus du N+1 sans être le directeur, il vaut visa N+2.
+     */
+    public Evaluation evaluer(Evaluation e, Users auteur) {
         requireState(e, Evaluation.SOUMISE, Evaluation.INITIEE, Evaluation.RETOURNEE);
+        boolean aLaPlace = auteur != null && (e.getEvaluateur() == null || e.getEvaluateur().getId() != auteur.getId());
+        e.setEvaluePar(aLaPlace ? em.getReference(Users.class, auteur.getId()) : null);
+        if (aLaPlace) {
+            int dir = directeurAttendu(e);
+            if (dir == auteur.getId()) {
+                e.setDirecteur(em.getReference(Users.class, auteur.getId())); e.setDateAvisDirecteur(new Date());
+                if (e.getAvisDirecteur() == null || e.getAvisDirecteur().isBlank()) e.setAvisDirecteur(AVIS_PAR_EVALUATION);
+            } else if (e.getDateVisaN2() == null && estAuDessus(e.getEvaluateur(), auteur.getId())) {
+                e.setN2(em.getReference(Users.class, auteur.getId())); e.setDateVisaN2(new Date());
+                if (e.getVisaN2() == null || e.getVisaN2().isBlank()) e.setVisaN2(VISA_PAR_EVALUATION);
+            }
+        }
         calculer(e);
         if (e.getNiveauAtteinte() == null && e.getScoreObjectifs() != null) e.setNiveauAtteinte(Evaluation.niveauAtteintePour(e.getScoreObjectifs()));
         e.setStatut(Evaluation.EVALUEE); e.setDateEvaluation(new Date()); e.setDateTransmissionDirecteur(new Date());
@@ -133,6 +153,13 @@ public class EvaluationService {
     /** Le N+1 rouvre son évaluation (tant que la DCHT n'a pas validé) pour la rééditer ou la corriger. */
     public Evaluation rouvrirParN1(Evaluation e) {
         requireState(e, Evaluation.EVALUEE);
+        // l'avis ou le visa réputés donnés par le supérieur qui avait évalué tombent avec la réouverture
+        if (e.getEvaluePar() != null) {
+            int auteur = e.getEvaluePar().getId();
+            if (e.getDirecteur() != null && e.getDirecteur().getId() == auteur) { e.setDirecteur(null); e.setDateAvisDirecteur(null); if (AVIS_PAR_EVALUATION.equals(e.getAvisDirecteur())) e.setAvisDirecteur(null); }
+            if (e.getN2() != null && e.getN2().getId() == auteur) { e.setN2(null); e.setDateVisaN2(null); if (VISA_PAR_EVALUATION.equals(e.getVisaN2())) e.setVisaN2(null); }
+            e.setEvaluePar(null);
+        }
         e.setStatut(Evaluation.SOUMISE); e.setDateEvaluation(null); e.setDateTransmissionDirecteur(null);
         return mergeEvaluation(e);
     }
@@ -152,6 +179,43 @@ public class EvaluationService {
         double note = Math.round(Evaluation.noteSur20(pct) * 10) / 10.0;
         e.setNoteGlobale(note);
         e.setAppreciation(Evaluation.appreciationPour(note));
+    }
+
+    public static final String AVIS_PAR_EVALUATION = "Évaluation réalisée directement par le directeur.";
+    public static final String VISA_PAR_EVALUATION = "Évaluation réalisée directement par le N+2.";
+
+    /** {@code chefId} est au-dessus de {@code u} dans la ligne hiérarchique (N+1, N+2, …). */
+    public boolean estAuDessus(Users u, int chefId) {
+        if (u == null) return false;
+        java.util.Set<Integer> vus = new java.util.HashSet<>();
+        Users x = em.find(Users.class, u.getId());
+        Users cur = x == null ? null : x.getSuperieurHierarchique();
+        while (cur != null && vus.add(cur.getId())) {
+            if (cur.getId() == chefId) return true;
+            Users c = em.find(Users.class, cur.getId());
+            cur = c == null ? null : c.getSuperieurHierarchique();
+        }
+        return false;
+    }
+
+    /** {@code chefId} dirige l'entité du collaborateur ou une entité à laquelle elle est rattachée. */
+    public boolean dirigeEntiteDe(Users salarie, int chefId) {
+        Users s = salarie == null ? null : em.find(Users.class, salarie.getId());
+        if (s == null || s.getDirection() == null) return false;
+        java.util.Set<Integer> vus = new java.util.HashSet<>();
+        Direction d = em.find(Direction.class, s.getDirection().getId());
+        while (d != null && vus.add(d.getId())) {
+            if (d.getDirigePar() > 0 && d.getDirigePar() == chefId) return true;
+            d = d.getParentId() == null ? null : em.find(Direction.class, d.getParentId());
+        }
+        return false;
+    }
+
+    /** Supérieur au N+1 du collaborateur : au-dessus de lui dans la ligne hiérarchique, ou responsable de son entité (ou d'une entité parente). */
+    public boolean estSuperieur(Evaluation e, int userId) {
+        if (e == null || e.getSalarie() == null || e.getSalarie().getId() == userId) return false;
+        if (e.getEvaluateur() != null && e.getEvaluateur().getId() == userId) return false;
+        return estAuDessus(e.getSalarie(), userId) || dirigeEntiteDe(e.getSalarie(), userId);
     }
 
     public Evaluation viser(Evaluation e, Users n2, String visa) {
@@ -264,8 +328,9 @@ public class EvaluationService {
         }
         boolean parN1 = s == null || s.etape(Users.ETAPE_N1);
         l.add(new cd.mura.hrx.entity.eval.EtapeProcessus(parN1 ? "Évaluation N+1" : "Évaluation par le directeur", "pi-star",
-                nom(e.getEvaluateur()),
-                evaluee || validee ? FAIT : Evaluation.SOUMISE.equals(st) ? COURS : AVENIR, e.getDateEvaluation(), null, false));
+                e.getEvaluePar() != null ? nom(e.getEvaluePar()) : nom(e.getEvaluateur()),
+                evaluee || validee ? FAIT : Evaluation.SOUMISE.equals(st) ? COURS : AVENIR, e.getDateEvaluation(),
+                e.getEvaluePar() != null ? "À la place du N+1 (" + nom(e.getEvaluateur()) + ")" : null, false));
         if (e.getDateVisaN2() != null || n2Visa != null) {
             l.add(new cd.mura.hrx.entity.eval.EtapeProcessus("Visa N+2", "pi-eye", e.getN2() != null ? nom(e.getN2()) : nom(n2Visa),
                     e.getDateVisaN2() != null ? FAIT : AVENIR, e.getDateVisaN2(), e.getDateVisaN2() == null ? "Facultatif, ne bloque pas la fiche" : null, true));

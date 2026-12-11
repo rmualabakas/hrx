@@ -96,6 +96,7 @@ public class EquipeView implements Serializable {
         membres = new ArrayList<>();
         niveaux.clear();
         collecter(moi.getId(), 1, new HashSet<>());
+        ajouterEntitesDirigees(moi.getId());
         fiches.clear();
         exercice = campagne != null ? campagne.getExercice() : java.time.Year.now().getValue();
         moisEssai = periodeEssai.dureeMois();
@@ -116,7 +117,10 @@ public class EquipeView implements Serializable {
         actionsHierarchiques.clear();
         for (Users u : membres) {
             Evaluation f = fiches.get(u.getId());
-            if (f == null || !Evaluation.EVALUEE.equals(f.getStatut()) || isDirect(u)) continue;
+            if (f == null || isDirect(u)) continue;
+            // la hiérarchie au-dessus du N+1 peut évaluer ou valider l'auto-évaluation à sa place
+            if (Evaluation.SOUMISE.equals(f.getStatut())) { actionsHierarchiques.put(u.getId(), "Évaluer"); continue; }
+            if (!Evaluation.EVALUEE.equals(f.getStatut())) continue;
             int dir = evaluationService.directeurAttendu(f);   // selon le circuit propre au collaborateur
             if (dir == moi.getId()) { if (f.getDateAvisDirecteur() == null) actionsHierarchiques.put(u.getId(), "Donner mon avis"); }
             else if (niveau(u) == 2 && f.getDateVisaN2() == null) actionsHierarchiques.put(u.getId(), "Apposer mon visa");
@@ -131,6 +135,29 @@ public class EquipeView implements Serializable {
             if (dir != null && dir.getId() == moi.getId()) { if (ee.getDateAvisDirecteur() == null) essaisHierarchiques.put(u.getId(), new String[]{"Donner mon avis", String.valueOf(ee.getId())}); }
             else if (ee.getDateVisaN2() == null && periodeEssai.estAuDessusEvaluateur(moi, ee)) essaisHierarchiques.put(u.getId(), new String[]{"Apposer mon visa", String.valueOf(ee.getId())});
         }
+    }
+
+    /**
+     * Collaborateurs des entités que je dirige (et de celles qui y sont rattachées) hors de ma ligne hiérarchique :
+     * le responsable de l'entité a sur eux le même pouvoir que leur N+1 (objectifs, évaluation).
+     */
+    private void ajouterEntitesDirigees(int moiId) {
+        Set<Integer> entites = new HashSet<>();
+        for (cd.mura.hrx.entity.config.Direction d : directionDAO.findPerimetreDirige(moiId)) entites.add(d.getId());
+        if (entites.isEmpty()) return;
+        Set<Integer> deja = new HashSet<>();
+        for (Users u : membres) deja.add(u.getId());
+        for (Users u : userDAO.findActifsAvecDirection()) {
+            if (u.getId() == moiId || deja.contains(u.getId()) || u.getDirection() == null || !entites.contains(u.getDirection().getId())) continue;
+            membres.add(u);
+            niveaux.put(u.getId(), 2);
+        }
+    }
+
+    /** Objectifs d'un collaborateur indirect signés par lui et en attente de la signature côté N+1 : je peux les valider à sa place. */
+    public boolean objectifsAValider(Users u) {
+        FicheObjectifs f = fichesObjectifs.get(u.getId());
+        return f != null && f.isSigneeSalarie() && !f.isSigneeN1() && !f.isSignee();
     }
 
     private void collecter(int n1, int niveau, Set<Integer> vus) {
@@ -149,7 +176,7 @@ public class EquipeView implements Serializable {
             if (!f.isEmpty() && !(s(u.getNomComplet()) + " " + s(u.getFonction()) + " " + s(u.getMatricule())).toLowerCase(Locale.ROOT).contains(f)) return false;
             return switch (filtre) {
                 case "aInitier" -> u.getEvaluable() == 1 && !enEssai(u) && fiche(u) == null;
-                case "aTraiter" -> fiche(u) != null && Evaluation.SOUMISE.equals(fiche(u).getStatut()) || actionHierarchique(u) != null || actionEssai(u) != null;
+                case "aTraiter" -> fiche(u) != null && Evaluation.SOUMISE.equals(fiche(u).getStatut()) || actionHierarchique(u) != null || actionEssai(u) != null || !isDirect(u) && objectifsAValider(u);
                 case "retard" -> enRetard(u);
                 case "finalisees" -> fiche(u) != null && fiche(u).isFinalisee();
                 default -> true;

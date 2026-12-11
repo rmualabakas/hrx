@@ -210,7 +210,7 @@ public class FicheEvaluationExportService implements Serializable {
             tn1.addCell(new Cell().setBorder(b).setPadding(4).add(new Paragraph(s(e.getPropositions())).setFontSize(8).setMargin(0)));
             doc.add(tn1);
             if (e.getNiveauAtteinte() == null && !s(e.getCommentaireEvaluateur()).isBlank()) doc.add(new Paragraph(e.getCommentaireEvaluateur()).setFontSize(8).setMargin(0).setMarginTop(4));
-            dateSignature(doc, signature(e.getEvaluateur() == null ? "" : e.getEvaluateur().getNomComplet(), e.getDateEvaluation()), bold, ital);
+            dateSignature(doc, signature(signataireEvaluation(e), e.getDateEvaluation()), bold, ital);
             if (e.getDateVisaN2() != null) doc.add(new Paragraph("Visa du N+2 : " + (s(e.getVisaN2()).isBlank() ? "visé sans observation" : e.getVisaN2()) + " : " + signature(e.getN2() == null ? "" : e.getN2().getNomComplet(), e.getDateVisaN2())).setFont(ital).setFontSize(7.5f).setMargin(0).setMarginBottom(8));
 
             // Grille
@@ -423,7 +423,7 @@ public class FicheEvaluationExportService implements Serializable {
             for (int i = 0; i < 4; i++) { boolean on = CASES_N1[i][0].equals(e.getNiveauAtteinte()); XWPFTableRow r = tn1.getRow(i); r.setHeight(560); r.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST); caseW(r.getCell(0), on, CASES_N1[i][1]); run(r.getCell(1).getParagraphs().get(0), on ? s(e.getCommentaireEvaluateur()) : "", false, 8, NAVY); }
             XWPFTableRow pr = tn1.getRow(4); pr.setHeight(560); pr.setHeightRule(org.apache.poi.xwpf.usermodel.TableRowHeightRule.AT_LEAST); XWPFParagraph pp = pr.getCell(0).getParagraphs().get(0); pp.setIndentationLeft(600); run(pp, "Propositions - recommandations", false, 7.5, NAVY); run(pr.getCell(1).getParagraphs().get(0), s(e.getPropositions()), false, 8, NAVY);
             if (e.getNiveauAtteinte() == null && !s(e.getCommentaireEvaluateur()).isBlank()) run(doc.createParagraph(), e.getCommentaireEvaluateur(), false, 8, NAVY);
-            dateSignatureW(doc, signature(e.getEvaluateur() == null ? "" : e.getEvaluateur().getNomComplet(), e.getDateEvaluation()));
+            dateSignatureW(doc, signature(signataireEvaluation(e), e.getDateEvaluation()));
             if (e.getDateVisaN2() != null) { XWPFRun v = run(doc.createParagraph(), "Visa du N+2 : " + (s(e.getVisaN2()).isBlank() ? "visé sans observation" : e.getVisaN2()) + " : " + signature(e.getN2() == null ? "" : e.getN2().getNomComplet(), e.getDateVisaN2()), false, 7.5, NAVY); v.setItalic(true); }
             spacer(doc, 160);
 
@@ -638,5 +638,11 @@ public class FicheEvaluationExportService implements Serializable {
     private static String premierSouhait(cd.mura.hrx.entity.eval.Evaluation e) {
         for (String[] c : CASES_N) if (e.aSouhait(c[0])) return c[0];
         return null;
+    }
+
+    /** Signataire de l'évaluation : le N+1, ou le supérieur qui a évalué à sa place. */
+    private static String signataireEvaluation(Evaluation e) {
+        if (e.getEvaluePar() != null) return e.getEvaluePar().getNomComplet() + " (à la place du N+1" + (e.getEvaluateur() == null ? "" : " " + e.getEvaluateur().getNomComplet()) + ")";
+        return e.getEvaluateur() == null ? "" : e.getEvaluateur().getNomComplet();
     }
 }

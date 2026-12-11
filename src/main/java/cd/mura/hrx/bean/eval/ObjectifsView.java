@@ -51,6 +51,7 @@ public class ObjectifsView implements Serializable {
     @EJB private NatureObjectifDAO natureObjectifDAO;
     @EJB private cd.mura.hrx.dao.eval.ModeleFicheDAO modeleFicheDAO;
     @EJB private cd.mura.hrx.service.NotificationService notifications;
+    @EJB private cd.mura.hrx.service.EvaluationService evaluationService;
     @Inject private cd.mura.hrx.service.FicheObjectifsExportService exportService;
     @Inject private cd.mura.hrx.service.recrutement.ClaudeCvService claude;
     @EJB private cd.mura.hrx.dao.config.AppDAO appDAO;
@@ -93,7 +94,8 @@ public class ObjectifsView implements Serializable {
 
         moi = salarie.getId() == courant.getId();
         n1 = salarie.getSuperieurHierarchique() != null && salarie.getSuperieurHierarchique().getId() == courant.getId();
-        hierarchie = n1 || estDansMaLigne(salarie, courant.getId());
+        // N+2, N+n ou responsable de l'entité du collaborateur (ou d'une entité parente) : même pouvoir que le N+1, et plus fort
+        hierarchie = n1 || estDansMaLigne(salarie, courant.getId()) || (!moi && evaluationService.dirigeEntiteDe(salarie, courant.getId()));
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE");
         if (!moi && !hierarchie && !dcht) { redirect("/ui/home"); return; }
 
@@ -253,7 +255,9 @@ public class ObjectifsView implements Serializable {
         if (n1 || hierarchie || dcht) return true;
         return moi && o.isParSalarie() && o.isPropose();
     }
-    public boolean isPeutRouvrir() { return isFigee() && !isVerrouEvaluation() && (n1 || dcht); }
+    public boolean isPeutRouvrir() { return isFigee() && !isVerrouEvaluation() && (n1 || hierarchie || dcht) && !moi; }
+    /** Supérieur au-dessus du N+1 (ou responsable de l'entité) qui valide et signe à sa place. */
+    public boolean isALaPlaceDuN1() { return hierarchie && !n1 && !moi; }
     public boolean isLectureSeule() { return !isPeutFixer() && !isPeutProposer(); }
 
     // lecture
