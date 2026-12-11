@@ -170,14 +170,28 @@
 
                     <!-- II. Compétences (si la campagne les évalue) -->
                     <ui:fragment rendered="#{ficheView.e.avecCompetences}">
+                    <h:panelGroup id="secCompetences" layout="block">
                     <div class="hx-card hx-fiche__block">
-                        <h3 class="hx-fiche__h hx-fiche__h--groupe">II. Évaluation des compétences</h3>
-                        <p class="hx-field__help" style="margin-bottom:10px"><i class="pi pi-info-circle"></i> A = acquis · EA = en cours d'acquisition · NA = non acquis · NM = non mesuré. Le collaborateur se positionne, puis le N+1 fixe le niveau et propose des axes de progrès.</p>
+                        <div class="hx-fiche__h-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                            <h3 class="hx-fiche__h hx-fiche__h--groupe" style="margin:0">II. Évaluation des compétences
+                                <span class="hx-tag" style="margin-left:8px">#{ficheView.competencesObligatoires ? 'obligatoire : fin de période d’essai' : 'facultative'}</span></h3>
+                            <p:commandButton value="Afficher les compétences" icon="pi pi-eye" styleClass="hx-btn-secondary hx-btn-sm" process="@form" update="secCompetences"
+                                             rendered="#{not ficheView.competencesAffichees}" actionListener="#{ficheView.afficherCompetences}"/>
+                            <p:commandButton value="Masquer" icon="pi pi-eye-slash" styleClass="hx-btn-secondary hx-btn-sm" process="@form" update="secCompetences"
+                                             rendered="#{ficheView.competencesAffichees and not ficheView.competencesObligatoires}" actionListener="#{ficheView.masquerCompetences}"/>
+                        </div>
+                        <ui:fragment rendered="#{not ficheView.competencesAffichees}">
+                            <p class="hx-field__help" style="margin:10px 0 0"><i class="pi pi-info-circle"></i> Facultative pour ce collaborateur : elle n'est obligatoire qu'en fin de période d'essai. Affichez-la si vous souhaitez la renseigner.</p>
+                        </ui:fragment>
+                        <ui:fragment rendered="#{ficheView.competencesAffichees}">
+                        <p class="hx-field__help" style="margin:10px 0"><i class="pi pi-info-circle"></i> A = acquis · EA = en cours d'acquisition · NA = non acquis · NM = non mesuré. Le collaborateur se positionne, puis le N+1 fixe le niveau et propose des axes de progrès.#{ficheView.competencesObligatoires ? '' : ' Facultative : seules les valeurs du Groupe (III) sont exigées.'}</p>
                         <ui:fragment rendered="#{empty ficheView.famillesII}"><div class="hx-empty hx-empty--sm"><i class="pi pi-list"></i><strong>Aucune compétence dans le modèle de fiche</strong></div></ui:fragment>
                         <ui:repeat value="#{ficheView.famillesII}" var="fam">
                             <ui:include src="/WEB-INF/includes/fiche-eval-competences.xhtml"><ui:param name="fam" value="#{fam}"/><ui:param name="niveaux" value="#{ficheView.niveaux}"/></ui:include>
                         </ui:repeat>
+                        </ui:fragment>
                     </div>
+                    </h:panelGroup>
 
                     <!-- III. Valeurs -->
                     <div class="hx-card hx-fiche__block">
