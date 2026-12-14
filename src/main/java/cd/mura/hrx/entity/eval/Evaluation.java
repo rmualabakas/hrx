@@ -141,8 +141,19 @@ public class Evaluation implements Serializable {
         if (v == null) return "";
         return switch (v) { case "BIEN_POSTE" -> "Bien dans son poste / poursuivre"; case "ACCOMPAGNEMENT" -> "Besoin d'accompagnement"; case "CHANGER_POSTE" -> "Souhaite changer de poste"; case "AUTRES" -> "Autres souhaits"; default -> v; };
     }
-    /** « Bien dans son poste » et « Souhaite changer de poste » s'excluent ; les autres souhaits se cumulent. */
-    public static final java.util.Map<String, String> SOUHAITS_EXCLUSIFS = java.util.Map.of("BIEN_POSTE", "CHANGER_POSTE", "CHANGER_POSTE", "BIEN_POSTE");
+    /**
+     * Souhaits incompatibles : « Bien dans son poste » ne se combine qu'avec « Besoin d'accompagnement »
+     * (ni « Souhaite changer de poste », ni « Autres souhaits ») ; les autres se cumulent librement.
+     */
+    public static final java.util.Map<String, java.util.Set<String>> SOUHAITS_EXCLUSIFS = java.util.Map.of(
+            "BIEN_POSTE", java.util.Set.of("CHANGER_POSTE", "AUTRES"),
+            "CHANGER_POSTE", java.util.Set.of("BIEN_POSTE"),
+            "AUTRES", java.util.Set.of("BIEN_POSTE"));
+    /** Premier couple de souhaits incompatibles présents dans la liste, ou null. */
+    public static String[] souhaitsIncompatibles(java.util.List<String> l) {
+        for (String a : l) for (String b : SOUHAITS_EXCLUSIFS.getOrDefault(a, java.util.Set.of())) if (l.contains(b)) return new String[]{a, b};
+        return null;
+    }
     public java.util.List<String> getSouhaits() {
         if (souhaitSalarie == null || souhaitSalarie.isBlank()) return new java.util.ArrayList<>();
         return new java.util.ArrayList<>(java.util.Arrays.stream(souhaitSalarie.split(",")).map(String::trim).filter(x -> !x.isEmpty()).distinct().toList());

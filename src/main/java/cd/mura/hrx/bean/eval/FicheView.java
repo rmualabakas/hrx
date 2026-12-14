@@ -514,6 +514,8 @@ public class FicheView implements Serializable {
         if (!isSaisieSalarie()) return;
         List<String> manquants = e.getObjectifs().stream().filter(o -> !o.isAutoEvalComplete()).map(o -> o.getObjectif().getLibelle()).toList();
         if (!manquants.isEmpty()) { error("Auto-évaluation incomplète", "Renseignez un % (ou « Non applicable ») sur chaque objectif, avec un commentaire s'il n'est pas atteint à 100 % ou s'il est NA. À compléter : " + String.join(" ; ", manquants.stream().map(l -> l.length() > 60 ? l.substring(0, 60) + "…" : l).toList())); return; }
+        String commentaires = commentairesSalarieManquants();
+        if (commentaires != null) { error("Commentaires et propositions du salarié", commentaires); return; }
         historiserCommentaires();
         e = service.soumettre(e); e = service.charger(e.getId()); photographierCommentaires();
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Auto-évaluation soumise au N+1", e.getSalarie().getNomComplet() + " : " + e.getCampagne().getLibelle());
@@ -676,24 +678,41 @@ public class FicheView implements Serializable {
     public String getSouhaitExclu() { return souhaitExclu; }
     public List<String> getSouhaitsChoisis() { return e == null ? new ArrayList<>() : e.getSouhaits(); }
     /**
-     * Souhaits cochés. « Bien dans son poste » et « Souhaite changer de poste » s'excluent :
-     * la case cochée en dernier l'emporte et l'autre est décochée.
+     * Souhaits cochés. « Bien dans son poste » exclut « Souhaite changer de poste » et « Autres souhaits » :
+     * la case cochée en dernier l'emporte et les cases incompatibles sont décochées.
      */
     public void setSouhaitsChoisis(List<String> l) {
         souhaitExclu = null;
         if (e == null) return;
         List<String> avant = e.getSouhaits();
         List<String> apres = new ArrayList<>(l == null ? List.of() : l);
-        for (Map.Entry<String, String> x : Evaluation.SOUHAITS_EXCLUSIFS.entrySet()) {
-            if (apres.contains(x.getKey()) && apres.contains(x.getValue())) {
-                String garde = avant.contains(x.getKey()) ? x.getValue() : x.getKey();
-                String retire = garde.equals(x.getKey()) ? x.getValue() : x.getKey();
-                apres.remove(retire);
-                souhaitExclu = "« " + Evaluation.souhaitLabel(retire) + " » a été décoché : il n'est pas compatible avec « " + Evaluation.souhaitLabel(garde) + " ».";
-            }
-        }
+        // cases nouvellement cochées : elles l'emportent sur les cases déjà cochées qui leur sont incompatibles
+        List<String> nouvelles = apres.stream().filter(x -> !avant.contains(x)).toList();
+        List<String> retirees = new ArrayList<>();
+        String garde = null;
+        for (String n : nouvelles)
+            for (String x : Evaluation.SOUHAITS_EXCLUSIFS.getOrDefault(n, java.util.Set.of()))
+                if (apres.contains(x) && !nouvelles.contains(x) && !retirees.contains(x)) { retirees.add(x); garde = n; }
+        apres.removeAll(retirees);
+        String[] reste;   // plusieurs cases incompatibles cochées d'un coup : on garde la première
+        while ((reste = Evaluation.souhaitsIncompatibles(apres)) != null) { apres.remove(reste[1]); retirees.add(reste[1]); garde = reste[0]; }
+        if (!retirees.isEmpty())
+            souhaitExclu = retirees.stream().map(x -> "« " + Evaluation.souhaitLabel(x) + " »").collect(java.util.stream.Collectors.joining(" et "))
+                    + (retirees.size() > 1 ? " ont été décochés : ils ne sont pas compatibles" : " a été décoché : il n'est pas compatible")
+                    + " avec « " + Evaluation.souhaitLabel(garde) + " ».";
         e.setSouhaits(apres);
     }
+    /** Partie « Commentaires et propositions du salarié » : obligatoire pour soumettre l'auto-évaluation. Null si complète. */
+    private String commentairesSalarieManquants() {
+        List<String> l = e.getSouhaits();
+        if (l.isEmpty()) return "Cochez au moins un choix (bien dans votre poste, besoin d'accompagnement, changer de poste, autres souhaits) dans la partie « Commentaires et propositions du salarié ».";
+        String[] inc = Evaluation.souhaitsIncompatibles(l);
+        if (inc != null) return "« " + Evaluation.souhaitLabel(inc[0]) + " » et « " + Evaluation.souhaitLabel(inc[1]) + " » ne peuvent pas être cochés ensemble.";
+        if (s(e.getCommentaireSalarie()).isBlank()) return "Rédigez votre commentaire dans la partie « Commentaires et propositions du salarié » : votre point de vue, vos propositions ou vos souhaits.";
+        return null;
+    }
+    public boolean isCommentairesSalarieRequis() { return isSaisieSalarie(); }
+
     public String getNiveauAtteinteSuggere() { Double p = getScoreApercu(); return p == null ? null : Evaluation.niveauAtteintePour(p); }
 
     public void retourner() { if (isValidationDcht()) retournerAuN1(); else retournerAuSalarie(); }
