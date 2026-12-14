@@ -20,6 +20,7 @@ public class EvaluationService {
     private EntityManager em;
 
     @EJB private UserDAO userDAO;
+    @EJB private CongeService conges;
 
     /** Crée la fiche d'un salarié pour une campagne : lignes d'objectifs depuis la fiche de fixation validée, critères depuis le modèle. */
     public Evaluation initier(Campagne campagne, Users salarie, Users evaluateur, ModeleFiche modele, FicheObjectifs ficheObjectifs) {
@@ -231,7 +232,7 @@ public class EvaluationService {
         requireState(e, Evaluation.EVALUEE);
         if (e.getDateAvisDirecteur() != null) throw new IllegalStateException("L'avis du directeur est déjà enregistré");
         int dir = directeurAttendu(e);
-        if (dir > 0 && (directeur == null || directeur.getId() != dir))
+        if (dir > 0 && (directeur == null || directeur.getId() != dir && !conges.remplace(directeur.getId(), dir)))   // le directeur ou son intérim
             throw new SecurityException("Seul le directeur de la direction du collaborateur peut donner cet avis");
         e.setDirecteur(em.getReference(Users.class, directeur.getId())); e.setAvisDirecteur(avis); e.setDateAvisDirecteur(new Date());
         finaliserSansDcht(e);

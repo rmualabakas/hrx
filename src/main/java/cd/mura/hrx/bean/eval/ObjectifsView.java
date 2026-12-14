@@ -41,6 +41,7 @@ public class ObjectifsView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.CongeService conges;
     @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private PrivilegeBean privilegeBean;
     @Inject private AuditService auditService;
@@ -67,7 +68,7 @@ public class ObjectifsView implements Serializable {
     private List<Integer> exercices = new ArrayList<>();
     private List<NatureObjectif> natures = new ArrayList<>();
     private Integer editNatureId;
-    private boolean moi, n1, hierarchie, dcht;
+    private boolean moi, n1, hierarchie, dcht, interimN1;
 
     /** Objectif en édition dans le dialogue. */
     private Objectif edit = new Objectif();
@@ -97,6 +98,9 @@ public class ObjectifsView implements Serializable {
         n1 = salarie.getSuperieurHierarchique() != null && salarie.getSuperieurHierarchique().getId() == courant.getId();
         // N+2, N+n ou responsable de l'entité du collaborateur (ou d'une entité parente) : même pouvoir que le N+1, et plus fort
         hierarchie = n1 || estDansMaLigne(salarie, courant.getId()) || (!moi && evaluationService.dirigeEntiteDe(salarie, courant.getId()));
+        // Intérim du N+1 en congé : mêmes droits que la hiérarchie sur la fiche d'objectifs
+        interimN1 = !moi && !n1 && salarie.getSuperieurHierarchique() != null && conges.remplace(courant.getId(), salarie.getSuperieurHierarchique().getId());
+        hierarchie |= interimN1;
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE");
         if (!moi && !hierarchie && !dcht) { redirect("/ui/home"); return; }
 

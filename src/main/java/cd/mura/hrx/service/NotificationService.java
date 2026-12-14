@@ -33,6 +33,7 @@ public class NotificationService {
     @EJB private MailService mail;
     @EJB private AppDAO appDAO;
     @EJB private UserDAO userDAO;
+    @EJB private CongeService conges;
 
     // gabarit
     private String base() {
@@ -89,7 +90,78 @@ public class NotificationService {
     private void envoyer(TypeNotification type, Users dest, String sujet, String html) {
         if (dest == null || dest.getEmail() == null || dest.getEmail().isBlank()) return;
         if (!estActive(type)) { LOG.fine(() -> "Notification " + type + " désactivée : non envoyée à " + dest.getEmail()); return; }
+        if (!type.isCongeExempt()) {
+            cd.mura.hrx.entity.config.Conge c = conges.congeEnCours(dest.getId());
+            if (c != null) { pendantConge(c, type, dest, sujet, html); return; }
+        }
         mail.envoyerHtml(dest.getEmail(), sujet, html);
+    }
+
+    /**
+     * Destinataire en congé : il ne reçoit rien. Une action délégable part à son intérim (à défaut, à son supérieur),
+     * avec un bandeau d'explication ; le reste est mis de côté pour le récapitulatif de retour.
+     */
+    private void pendantConge(cd.mura.hrx.entity.config.Conge c, TypeNotification type, Users dest, String sujet, String html) {
+        Users relai = null;
+        boolean parInterim = c.getInterim() != null;
+        if (type.isDelegable()) {
+            Users candidat = parInterim ? c.getInterim() : userDAO.findAccountById(dest.getId()).getSuperieurHierarchique();
+            if (candidat != null) candidat = userDAO.findAccountById(candidat.getId());
+            if (candidat != null && candidat.getStatut() == 1 && candidat.getEmail() != null && !candidat.getEmail().isBlank()
+                    && !conges.estEnConge(candidat.getId())) relai = candidat;
+        }
+        conges.differer(c, dest, type, sujet, relai);
+        if (relai == null) { LOG.info("HRX : " + dest.getLogin() + " en congé, notification " + type + " mise de côté pour son retour"); return; }
+        String bandeau = "<div style='margin:0 0 16px;padding:12px 14px;border-radius:8px;background:#fdf3e1;border:1px solid #f0d9a8;font-size:13.5px;line-height:1.5;color:#7a5a12'>"
+                + (parInterim ? "Vous recevez ce message <b>en tant qu'intérim de " + nom(dest) + "</b>"
+                              : "Vous recevez ce message <b>en tant que supérieur de " + nom(dest) + "</b>, en congé sans intérim désigné")
+                + ", absent(e) jusqu'au " + c.getFin().format(D) + " inclus. Vous pouvez traiter la fiche à sa place ; votre intervention est tracée.</div>";
+        String marque = "<td style='background:#ffffff;padding:28px 28px 22px'>";
+        String contenu = html.contains(marque) ? html.replaceFirst(java.util.regex.Pattern.quote(marque), java.util.regex.Matcher.quoteReplacement(marque + bandeau)) : bandeau + html;
+        mail.envoyerHtml(relai.getEmail(), (parInterim ? "[Intérim de " : "[Absence de ") + dest.getNomComplet() + "] " + sujet, contenu);
+    }
+
+    // congés et intérims
+    private String lienConges() { return base() + "/ui/conges"; }
+
+    /** L'intérimaire est prévenu de sa désignation. */
+    public void congeInterimDesigne(cd.mura.hrx.entity.config.Conge c) {
+        Users a = c.getSalarie(), i = c.getInterim();
+        envoyer(TypeNotification.CONGE_INTERIM_DESIGNE, i, "Intérim de " + a.getNomComplet() + " du " + c.getDebut().format(D) + " au " + c.getFin().format(D),
+                gabarit("Vous assurez un intérim", "Bonjour " + prenom(i) + ", vous êtes désigné(e) pour assurer l'intérim de <b>" + nom(a) + "</b> pendant son absence.",
+                        fiche("Absent(e)", nom(a), "Du", c.getDebut().format(D), "Au (inclus)", c.getFin().format(D), "Durée", conges.joursOuvres(c) + " jour(s) ouvré(s)", "Motif", esc(c.getMotif() == null ? "—" : c.getMotif()))
+                                + "<p style='margin:16px 0 0;font-size:14px;line-height:1.55;color:#374151'>Pendant cette période, vous recevrez les fiches qui l'attendent comme responsable "
+                                + "(évaluations à réaliser, visas, avis du directeur, objectifs à valider) et pourrez les traiter à sa place. Les actions en attente sont listées dans "
+                                + "HRX, rubrique <b>Congés et intérims</b>.</p>",
+                        "Voir mes intérims", lienConges(), "Intérim"));
+    }
+
+    /** Congé déclaré par le N+1 ou la DCHT : la personne est informée. */
+    public void congeDeclarePourVous(cd.mura.hrx.entity.config.Conge c, Users auteur) {
+        Users a = c.getSalarie();
+        envoyer(TypeNotification.CONGE_DECLARE_POUR_VOUS, a, "Congé enregistré pour vous du " + c.getDebut().format(D) + " au " + c.getFin().format(D),
+                gabarit("Congé enregistré dans HRX", "Bonjour " + prenom(a) + ", " + nom(auteur) + " a enregistré votre absence dans HRX.",
+                        fiche("Du", c.getDebut().format(D), "Au (inclus)", c.getFin().format(D), "Durée", conges.joursOuvres(c) + " jour(s) ouvré(s)", "Motif", esc(c.getMotif() == null ? "—" : c.getMotif()),
+                                "Intérim", c.getInterim() == null ? "votre supérieur hiérarchique" : nom(c.getInterim()))
+                                + "<p style='margin:16px 0 0;font-size:14px;line-height:1.55;color:#374151'>Pendant votre absence, vos relances sont suspendues et vos échéances décalées. "
+                                + "Vous recevrez à votre retour un récapitulatif des messages qui vous étaient destinés.</p>",
+                        "Voir mes congés", lienConges(), "Congé"));
+    }
+
+    /** Retour de congé : récapitulatif des e-mails non remis pendant l'absence. */
+    public void congeRecapRetour(cd.mura.hrx.entity.config.Conge c, List<cd.mura.hrx.entity.config.NotificationDifferee> l) {
+        Users a = c.getSalarie();
+        StringBuilder t = new StringBuilder("<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='border-collapse:collapse;font-size:13.5px'>");
+        for (cd.mura.hrx.entity.config.NotificationDifferee n : l)
+            t.append("<tr><td style='padding:8px 0;border-bottom:1px solid #eef1f4;color:#6b7280;white-space:nowrap;vertical-align:top'>").append(DT.format(n.getDate()))
+             .append("</td><td style='padding:8px 0 8px 12px;border-bottom:1px solid #eef1f4;color:#1f2937'>").append(esc(n.getSujet()))
+             .append(n.getRelaiNom() == null ? "" : "<br><span style='color:#6b7280;font-size:12px'>transmis à " + esc(n.getRelaiNom()) + "</span>")
+             .append("</td></tr>");
+        t.append("</table>");
+        envoyer(TypeNotification.CONGE_RECAP_RETOUR, a, "Bon retour : " + l.size() + " message(s) pendant votre absence",
+                gabarit("Bon retour parmi nous", "Bonjour " + prenom(a) + ", voici les messages HRX qui vous étaient destinés pendant votre absence du "
+                                + c.getDebut().format(D) + " au " + c.getFin().format(D) + ". Les actions qui vous attendent encore figurent sur votre tableau de bord.",
+                        t.toString(), "Ouvrir HRX", base() + "/ui/home", "Retour de congé"));
     }
 
     /** Vrai si ce type de notification est déclenché (toutes le sont tant que rien n'est décoché). */

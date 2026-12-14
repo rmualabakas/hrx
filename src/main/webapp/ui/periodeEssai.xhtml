@@ -104,6 +104,7 @@
         <!-- Fiche -->
         <ui:fragment rendered="#{not empty periodeEssaiView.id}">
             <h:form id="frmEssai" prependId="false">
+                <ui:fragment rendered="#{not empty periodeEssaiView.interimDe}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{periodeEssaiView.interimDe}</b>, en congé : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
                 <div class="hx-page-head">
                     <div>
                         <p:link outcome="/ui/periodeEssai" styleClass="hx-pill-retour"><i class="pi pi-arrow-left"></i> Toutes les fins d'essai et de CDD</p:link>

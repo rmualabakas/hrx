@@ -1,0 +1,47 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:p="http://primefaces.org/ui">
+    <!-- Liste de congés. Paramètres : titre, icone, liste, avecNom, vide -->
+    <section class="hx-card">
+        <div class="hx-card__body">
+            <h3 class="hx-section-title"><i class="pi #{icone}"></i> #{titre}</h3>
+            <ui:fragment rendered="#{empty liste}"><p class="hx-cg__vide">#{vide}</p></ui:fragment>
+            <ui:fragment rendered="#{not empty liste}">
+                <table class="hx-cg__table">
+                    <thead><tr>
+                        <ui:fragment rendered="#{avecNom}"><th>Collaborateur</th></ui:fragment>
+                        <th>Période</th><th>Motif</th><th>Intérim</th><th>État</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                    <ui:repeat value="#{liste}" var="c">
+                        <tr>
+                            <ui:fragment rendered="#{avecNom}"><td><strong>#{c.salarie.nomComplet}</strong></td></ui:fragment>
+                            <td>du <h:outputText value="#{c.debut}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText>
+                                au <h:outputText value="#{c.fin}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText>
+                                <small class="hx-muted" title="Week-ends et jours fériés exclus">(#{congesView.joursOuvres(c)} j ouvré#{congesView.joursOuvres(c) gt 1 ? 's' : ''})</small></td>
+                            <td>#{c.motif}</td>
+                            <td>#{empty c.interim ? 'Supérieur hiérarchique' : c.interim.nomComplet}</td>
+                            <td><span class="hx-badge #{c.etatClasse}">#{c.etatLabel}</span></td>
+                            <td class="hx-cg__btns">
+                                <ui:fragment rendered="#{congesView.peutGerer(c)}">
+                                    <p:commandButton icon="pi pi-pencil" title="Modifier" styleClass="hx-btn-secondary hx-btn-sm" process="@this"
+                                                     actionListener="#{congesView.modifier(c)}" update=":frmCongeEdit" oncomplete="PF('dlgConge').show()"/>
+                                    <p:commandButton icon="pi #{c.enCours ? 'pi-sign-in' : 'pi-times'}" title="#{c.enCours ? 'Retour anticipé' : 'Annuler le congé'}"
+                                                     styleClass="hx-btn-secondary hx-btn-sm" process="@this"
+                                                     actionListener="#{congesView.annuler(c)}" update=":frmConges:cgZone :globalGrowl">
+                                        <p:confirm header="#{c.enCours ? 'Retour anticipé' : 'Annuler le congé'}"
+                                                   message="#{c.enCours ? 'Le congé de '.concat(c.salarie.nomComplet).concat(' s’arrêtera hier : les notifications lui seront de nouveau adressées.') : 'Annuler ce congé de '.concat(c.salarie.nomComplet).concat(' ?')}"
+                                                   icon="pi pi-exclamation-triangle"/>
+                                    </p:commandButton>
+                                </ui:fragment>
+                            </td>
+                        </tr>
+                    </ui:repeat>
+                    </tbody>
+                </table>
+            </ui:fragment>
+        </div>
+    </section>
+</ui:composition>

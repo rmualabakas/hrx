@@ -55,6 +55,7 @@ public class AlertesService {
     @EJB private SuiviObjectifsService suiviObjectifs;
     @EJB private PeriodeEssaiService periodeEssai;
     @EJB private NotificationService notifications;
+    @EJB private CongeService conges;
     @EJB private CalendrierService calendrier;
     @EJB private EvaluationService evaluationService;
 
@@ -253,8 +254,14 @@ public class AlertesService {
         Map<Integer, List<Relance>> aEnvoyer = new LinkedHashMap<>();
         Set<String> vues = new HashSet<>();
         List<cd.mura.hrx.entity.config.JourFerie> feries = calendrier.actifs();
+        Map<Integer, List<cd.mura.hrx.entity.config.Conge>> absences = conges.congesParPersonne(jour.minusYears(1), jour.plusYears(1));
+        int geles = 0;
         for (Attendu a : attendus) {
             if (a.echeance() == null || !vues.add(a.cle())) continue;
+            // Congé du destinataire : échéance décalée des jours de congé qui la précèdent, relances gelées pendant l'absence.
+            List<cd.mura.hrx.entity.config.Conge> abs = absences.get(a.destinataireId());
+            LocalDate echeance = CongeService.echeanceDecalee(a.echeance(), abs, feries);
+            boolean gel = CongeService.enCongeLe(abs, jour);
             Relance r = ouvertes.get(a.cle());
             boolean nouvelle = r == null;
             if (nouvelle) {
@@ -262,8 +269,9 @@ public class AlertesService {
                 r.setCle(a.cle()); r.setType(a.type()); r.setRefId(a.refId()); r.setSalarieId(a.salarieId()); r.setDestinataireId(a.destinataireId());
             }
             // libellé renseigné avant l'insertion (colonne non nulle, insertion immédiate en IDENTITY)
-            r.setLibelle(tronque(a.libelle() == null || a.libelle().isBlank() ? a.type() : a.libelle(), 300)); r.setLien(tronque(a.lien(), 300)); r.setEcheance(a.echeance());
+            r.setLibelle(tronque(a.libelle() == null || a.libelle().isBlank() ? a.type() : a.libelle(), 300)); r.setLien(tronque(a.lien(), 300)); r.setEcheance(echeance);
             if (nouvelle) em.persist(r);
+            if (gel) { geles++; continue; }
             if (circuitCourt(r.getType()) ? planifierCourt(r, jour, feries) : planifier(r, jour)) aEnvoyer.computeIfAbsent(r.getDestinataireId(), k -> new ArrayList<>()).add(r);
         }
         for (Relance r : ouvertes.values()) if (!vues.contains(r.getCle())) { r.setResolue(true); r.setDateResolution(new Date()); }
@@ -287,7 +295,7 @@ public class AlertesService {
         if (!critiques.isEmpty())
             for (Users rh : notifications.destinatairesDcht())
                 try { notifications.alertesCritiquesDcht(rh, critiques); n++; } catch (Exception ex) { LOG.log(Level.WARNING, "HRX alertes : synthèse DCHT", ex); }
-        LOG.info("HRX alertes du " + jour + " : " + attendus.size() + " action(s) attendue(s), " + aEnvoyer.size() + " destinataire(s) alerté(s), " + critiques.size() + " en situation critique");
+        LOG.info("HRX alertes du " + jour + " : " + attendus.size() + " action(s) attendue(s) dont " + geles + " gelée(s) pour congé, " + aEnvoyer.size() + " destinataire(s) alerté(s), " + critiques.size() + " en situation critique");
         return n;
     }
 
@@ -306,15 +314,17 @@ public class AlertesService {
         Set<String> vues = new HashSet<>();
         Map<Integer, Users> dests = new HashMap<>();
         List<cd.mura.hrx.entity.config.JourFerie> feries = calendrier.actifs();
+        Map<Integer, List<cd.mura.hrx.entity.config.Conge>> absences = conges.congesParPersonne(jour.minusYears(1), jour.plusYears(1));
         for (Attendu a : attendus(objectifs)) {
             if (a.echeance() == null || !vues.add(a.cle())) continue;
             Relance o = ouvertes.get(a.cle()), r = new Relance();
             if (o != null) { r.setNbRappels(o.getNbRappels()); r.setNbRelances(o.getNbRelances()); r.setNiveau(o.getNiveau()); r.setDernierEnvoi(o.getDernierEnvoi()); }
-            r.setEcheance(a.echeance()); r.setType(a.type());
-            boolean part = circuitCourt(a.type()) ? planifierCourt(r, jour, feries) : planifier(r, jour);
+            List<cd.mura.hrx.entity.config.Conge> abs = absences.get(a.destinataireId());
+            r.setEcheance(CongeService.echeanceDecalee(a.echeance(), abs, feries)); r.setType(a.type());
+            boolean part = !CongeService.enCongeLe(abs, jour) && (circuitCourt(a.type()) ? planifierCourt(r, jour, feries) : planifier(r, jour));
             Users d = dests.computeIfAbsent(a.destinataireId(), userDAO::findAccountById);
             out.add(new Simulation(d == null ? "#" + a.destinataireId() : d.getNomComplet(), d == null ? "" : d.getLogin(), d != null && d.getStatut() == 1,
-                    d != null && d.getEmail() != null && !d.getEmail().isBlank(), a.type(), a.libelle(), a.echeance(), r.getNiveau(), r.getNbRelances(), part));
+                    d != null && d.getEmail() != null && !d.getEmail().isBlank(), a.type(), a.libelle(), r.getEcheance(), r.getNiveau(), r.getNbRelances(), part));
         }
         return out;
     }

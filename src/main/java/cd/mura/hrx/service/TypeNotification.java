@@ -62,6 +62,11 @@ public enum TypeNotification {
     FORMATION_EVALUATION(Famille.FORMATION, "Évaluation à chaud ou à froid à remplir (et rappels)", "Participant"),
     FORMATION_AVIS_FROID(Famille.FORMATION, "Avis attendu sur l'évaluation à froid d'un collaborateur", "N+1"),
 
+    // Congés et intérims
+    CONGE_INTERIM_DESIGNE(Famille.CONGES, "Désignation comme intérim d'un collègue en congé", "Intérimaire"),
+    CONGE_DECLARE_POUR_VOUS(Famille.CONGES, "Congé déclaré pour vous par votre N+1 ou la DCHT", "Collaborateur en congé"),
+    CONGE_RECAP_RETOUR(Famille.CONGES, "Récapitulatif des notifications reçues pendant le congé", "Collaborateur de retour"),
+
     // Rappels et alertes automatiques (envoyés aux jours et à l'heure de l'onglet Relances)
     RAPPEL_OBJECTIFS_N1(Famille.RAPPELS, "Rappel : objectifs de l'équipe à fixer", "N+1"),
     RAPPEL_OBJECTIFS_DCHT(Famille.RAPPELS, "Point d'avancement de la fixation des objectifs par direction", "DCHT"),
@@ -76,6 +81,7 @@ public enum TypeNotification {
         EQUIPE("Équipe et rattachements", "pi-sitemap"),
         ESSAI("Période d'essai, CDD et stage (MAF 070)", "pi-id-card"),
         FORMATION("Formations", "pi-book"),
+        CONGES("Congés et intérims", "pi-calendar-minus"),
         RAPPELS("Rappels et alertes automatiques", "pi-bell");
 
         private final String libelle, icone;
@@ -94,6 +100,23 @@ public enum TypeNotification {
     public String getLibelle() { return libelle; }
     public String getDestinataire() { return destinataire; }
     public String getCode() { return name(); }
+
+    /**
+     * Notifications qui demandent au destinataire d'agir en tant que responsable (N+1, N+2, directeur) : pendant son congé,
+     * elles sont redirigées vers son intérim, qui peut traiter la fiche à sa place. Les autres (actions personnelles,
+     * informations, rappels gelés, actions DCHT) sont mises de côté pour le récapitulatif de retour.
+     */
+    public boolean isDelegable() {
+        return switch (this) {
+            case EVAL_AUTO_A_EVALUER, EVAL_VISA_N2, EVAL_AVIS_DIRECTEUR, EVAL_RETOUR_N1,
+                 OBJ_PROPOSE_N1, OBJ_CONTESTE_N1, OBJ_SOUMISE_N1, OBJ_SIGNEE_COLLAB,
+                 ESSAI_AVIS_DIRECTEUR, ESSAI_VISA_N2, ESSAI_RETOURNEE -> true;
+            default -> false;
+        };
+    }
+
+    /** Les e-mails propres aux congés ne sont jamais détournés. */
+    public boolean isCongeExempt() { return famille == Famille.CONGES; }
 
     /** Codes désactivés, lus depuis la valeur stockée (codes séparés par des virgules). */
     public static Set<String> desactives(String stocke) {

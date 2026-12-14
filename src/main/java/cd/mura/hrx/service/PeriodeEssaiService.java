@@ -45,6 +45,7 @@ public class PeriodeEssaiService {
     @EJB private ObjectifDAO objectifDAO;
     @EJB private DirectionDAO directionDAO;
     @EJB private UserDAO userDAO;
+    @EJB private CongeService conges;
     @EJB private cd.mura.hrx.dao.config.PrivilegeDAO privilegeDAO;
 
     // règles
@@ -314,6 +315,13 @@ public class PeriodeEssaiService {
         return s != null && s.getSuperieurHierarchique() != null && s.getSuperieurHierarchique().getId() == acteur.getId() && s.getId() != acteur.getId();
     }
 
+    /** Intérim du N+2 attendu (supérieur direct de l'évaluateur), pendant son congé. */
+    public boolean remplaceN2(Users acteur, EvaluationEssai e) {
+        if (acteur == null || e == null || e.getEvaluateur() == null) return false;
+        Users ev = em.find(Users.class, e.getEvaluateur().getId());
+        return ev != null && ev.getSuperieurHierarchique() != null && conges.remplace(acteur.getId(), ev.getSuperieurHierarchique().getId());
+    }
+
     /** Supérieur de l'évaluateur, à n'importe quel niveau au-dessus (N+2 et plus). */
     public boolean estAuDessusEvaluateur(Users acteur, EvaluationEssai e) {
         if (acteur == null || e == null || e.getEvaluateur() == null) return false;
@@ -346,7 +354,8 @@ public class PeriodeEssaiService {
     }
     private void exigerEvaluateur(EvaluationEssai e, Users acteur) {
         EvaluationEssai x = enBase(e);
-        if (acteur == null || x.getEvaluateur() == null || x.getEvaluateur().getId() != acteur.getId() || x.getSalarie().getId() == acteur.getId())
+        if (acteur == null || x.getEvaluateur() == null || x.getSalarie().getId() == acteur.getId()
+                || x.getEvaluateur().getId() != acteur.getId() && !conges.remplace(acteur.getId(), x.getEvaluateur().getId()))   // l'évaluateur ou son intérim
             refuser("Seul l'évaluateur désigné (N+1 direct du collaborateur) peut renseigner cette évaluation");
     }
     private void exigerDcht(EvaluationEssai e, Users acteur) {
@@ -577,7 +586,7 @@ public class PeriodeEssaiService {
     public EvaluationEssai viser(EvaluationEssai e, Users n2, String visa) {
         requireState(enBase(e), EvaluationEssai.TRANSMISE);
         EvaluationEssai x = enBase(e);
-        if (n2 == null || x.getSalarie().getId() == n2.getId() || !estAuDessusEvaluateur(n2, x))
+        if (n2 == null || x.getSalarie().getId() == n2.getId() || !estAuDessusEvaluateur(n2, x) && !remplaceN2(n2, x))
             refuser("Seul un supérieur hiérarchique de l'évaluateur (N+2 ou au-dessus) peut viser cette évaluation");
         if (e.getDateVisaN2() != null) throw new IllegalStateException("Le visa du N+2 est déjà enregistré");
         e.setN2(em.getReference(Users.class, n2.getId())); e.setVisaN2(visa); e.setDateVisaN2(new Date()); e.setDateMaj(new Date());
@@ -590,7 +599,7 @@ public class PeriodeEssaiService {
         EvaluationEssai x = enBase(e);
         Users attendu = directeurAttendu(x);
         boolean ok = directeur != null && x.getSalarie().getId() != directeur.getId()
-                && (attendu != null ? attendu.getId() == directeur.getId() : estDcht(directeur));
+                && (attendu != null ? attendu.getId() == directeur.getId() || conges.remplace(directeur.getId(), attendu.getId()) : estDcht(directeur));
         if (!ok) refuser("Seul le directeur de la direction peut corriger l'évaluation du N+1");
         if (x.getDateAvisDirecteur() != null) throw new IllegalStateException("L'avis du directeur est déjà rendu : l'évaluation n'est plus modifiable");
         e.setDateMaj(new Date());
@@ -603,7 +612,7 @@ public class PeriodeEssaiService {
         EvaluationEssai x = enBase(e);
         Users attendu = directeurAttendu(x);
         boolean ok = directeur != null && x.getSalarie().getId() != directeur.getId()
-                && (attendu != null ? attendu.getId() == directeur.getId() : estDcht(directeur));
+                && (attendu != null ? attendu.getId() == directeur.getId() || conges.remplace(directeur.getId(), attendu.getId()) : estDcht(directeur));
         if (!ok) refuser(attendu != null ? "Seul le directeur de la direction (" + attendu.getNomComplet() + ") peut donner cet avis"
                 : "Aucun directeur n'est désigné pour cette direction : l'avis est saisi par la DCHT");
         if (e.getDateAvisDirecteur() != null) throw new IllegalStateException("L'avis du directeur est déjà enregistré");

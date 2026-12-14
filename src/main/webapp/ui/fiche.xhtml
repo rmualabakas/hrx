@@ -19,6 +19,7 @@
 
     <ui:define name="content">
         <h:form id="frmEval" prependId="false">
+            <ui:fragment rendered="#{not empty ficheView.interimDe}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{ficheView.interimDe}</b>, en congé : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
             <div class="hx-page-head">
                 <div>
                     <p class="hx-crumb"><a href="#{request.contextPath}/ui/#{ficheView.moi ? 'mesEvaluations' : 'equipe'}"><i class="pi pi-arrow-left"></i> #{ficheView.moi ? 'Mes évaluations' : 'Mon équipe'}</a></p>

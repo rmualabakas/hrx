@@ -29,6 +29,7 @@ public class RelancesPlanifiees {
     @EJB private PeriodeEssaiService periodeEssai;
     @EJB private NotificationService notifications;
     @EJB private AlertesService alertes;
+    @EJB private CongeService conges;
 
     @Schedule(hour = "*", minute = "*/5", persistent = false)
     public void verifier() {
@@ -47,6 +48,8 @@ public class RelancesPlanifiees {
             // Alertes graduées à chaque acteur (objectifs, auto-évaluations, évaluations N+1, avis du directeur, fins d'essai)
             envoyes += alertes.executer(jour, app.isRappelsObjectifsActifs());
             if (app.isRappelsObjectifsActifs()) envoyes += suiviObjectifs.envoyerSyntheseDcht(jour.getYear());
+            // Retours de congé : récapitulatif des messages non remis pendant l'absence
+            envoyes += conges.envoyerRecapsRetour(jour);
             LOG.info("HRX relances du " + jour + " : " + envoyes + " e-mail(s) envoyé(s)");
         } catch (Exception e) {
             LOG.log(Level.WARNING, "HRX : relances planifiées en échec", e);

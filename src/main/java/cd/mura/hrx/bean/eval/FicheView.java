@@ -38,6 +38,7 @@ public class FicheView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.CongeService conges;
     @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private PrivilegeBean privilegeBean;
     @Inject private AuditService auditService;
@@ -95,6 +96,8 @@ public class FicheView implements Serializable {
     private Integer id;
     private Evaluation e;
     private boolean moi, n1, n2, directeur, dcht, superieur;
+    /** Personne dont j'assure l'intérim sur cette fiche (congé), ou null. */
+    private String interimDe;
     private String motif;
 
     /** Lignes en édition (dialogues). */
@@ -166,13 +169,20 @@ public class FicheView implements Serializable {
         int dirAttendu = service.directeurAttendu(e);   // tient compte du circuit propre au collaborateur
         directeurAttendu = dirAttendu <= 0 ? null : userDAO.findAccountById(dirAttendu);
         directeur = directeurAttendu != null && directeurAttendu.getId() == me.getId();
+        // Intérims : le remplaçant d'un N+1, N+2 ou directeur en congé reçoit ses droits sur la fiche (son intervention est tracée « à la place »)
+        interimDe = null;
+        if (!moi && !n1) {
+            if (e.getEvaluateur() != null && conges.remplace(me.getId(), e.getEvaluateur().getId())) interimDe = e.getEvaluateur().getNomComplet() + " (N+1)";
+            if (!directeur && directeurAttendu != null && conges.remplace(me.getId(), directeurAttendu.getId())) { directeur = true; interimDe = directeurAttendu.getNomComplet() + " (directeur)"; }
+            if (!n2 && chefN1 != null && conges.remplace(me.getId(), chefN1.getId())) { n2 = true; if (interimDe == null) interimDe = chefN1.getNomComplet() + " (N+2)"; }
+        }
         n2Attendu = chefN1;
         java.util.logging.Logger.getLogger(FicheView.class.getName()).info("HRX fiche " + e.getId() + " - rôles de " + me.getLogin() + " : moi=" + (s.getId() == me.getId())
                 + " n1=" + (e.getEvaluateur() != null && e.getEvaluateur().getId() == me.getId()) + " directeur=" + directeur
                 + " (direction salarié=" + directionSalarie + ", dirigée par=" + (directeurAttendu == null ? "personne" : directeurAttendu.getLogin()) + ")");
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("EVAL_ANOM");
         // N+2, N+n ou responsable de l'entité : pouvoir plus fort que celui du N+1 (évalue ou valide l'auto-évaluation à sa place)
-        superieur = !moi && !n1 && (n2 || directeur || service.estSuperieur(e, me.getId()));
+        superieur = !moi && !n1 && (n2 || directeur || interimDe != null || service.estSuperieur(e, me.getId()));
         if (!moi && !n1 && !n2 && !directeur && !superieur && !dcht) { redirect("/ui/home"); return; }
         competencesObligatoires = calculerCompetencesObligatoires();
         // Sections II et III facultatives : toujours repliées à l'ouverture, même renseignées ; le bouton les affiche au besoin.

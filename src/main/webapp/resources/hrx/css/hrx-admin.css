@@ -2657,3 +2657,20 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-notifs__liste li.is-off .hx-notifs__lib { color: var(--hx-muted); text-decoration: line-through; }
 @media (max-width: 720px) { .hx-notifs__liste li { flex-wrap: wrap; } .hx-notifs__dest { width: 100%; padding-left: 28px; } }
 .hx-notifs__head .hx-tabs__count { background: var(--hx-surface-3, #eef1f5); color: var(--hx-text); }
+
+/* ---- Congés et intérims ---- */
+.hx-cg__actions { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+.hx-cg__interim { border-left:4px solid #b8872b; }
+.hx-cg__liste { list-style:none; margin:0; padding:0; }
+.hx-cg__liste li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--hx-border, #e5e9ee); }
+.hx-cg__liste li:last-child { border-bottom:0; }
+.hx-cg__vide { margin:0; color:var(--hx-muted); }
+.hx-cg__vide .pi { color:#2e7d32; margin-right:4px; }
+.hx-cg__table { width:100%; border-collapse:collapse; font-size:.92rem; }
+.hx-cg__table th { text-align:left; font-weight:600; color:var(--hx-muted); font-size:.8rem; padding:6px 8px; border-bottom:1px solid var(--hx-border, #e5e9ee); }
+.hx-cg__table td { padding:9px 8px; border-bottom:1px solid var(--hx-border, #eef1f4); vertical-align:middle; }
+.hx-cg__btns { white-space:nowrap; text-align:right; }
+.hx-cg__btns .ui-button { margin-left:4px; }
+.hx-cg__dates { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.hx-cg__bandeau { margin:0 0 14px; padding:10px 14px; border-radius:8px; background:#fdf3e1; border:1px solid #f0d9a8; color:#7a5a12; font-size:.92rem; }
+.hx-cg__bandeau .pi { margin-right:6px; }

@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:p="http://primefaces.org/ui"
+                template="/WEB-INF/template.xhtml">
+
+    <ui:param name="pageTitle" value="Congés et intérims"/>
+    <ui:param name="pageSubtitle" value="Absences, intérims et actions à traiter"/>
+    <ui:define name="title">Congés et intérims</ui:define>
+
+    <ui:define name="content">
+        <h:form id="frmConges">
+            <h:panelGroup id="cgZone" layout="block">
+                <div class="hx-page-head">
+                    <div>
+                        <h2>Congés et intérims</h2>
+                        <p>Déclarez vos absences et désignez la personne qui assure votre intérim. Pendant le congé, l'intérim reçoit les fiches qui vous
+                            attendent comme responsable et peut les traiter à votre place ; vos relances sont suspendues et vos échéances décalées.
+                            À votre retour, vous recevez le récapitulatif des messages qui vous étaient destinés.</p>
+                    </div>
+                    <div class="hx-cg__actions">
+                        <p:commandButton value="Déclarer un congé" icon="pi pi-plus" process="@this" actionListener="#{congesView.nouveau(true)}"
+                                         update=":frmCongeEdit" oncomplete="PF('dlgConge').show()"/>
+                        <p:commandButton value="Pour un collaborateur" icon="pi pi-users" styleClass="hx-btn-secondary" process="@this"
+                                         rendered="#{congesView.dcht or congesView.AUneEquipe}"
+                                         actionListener="#{congesView.nouveau(false)}" update=":frmCongeEdit" oncomplete="PF('dlgConge').show()"/>
+                    </div>
+                </div>
+
+                <!-- Intérims en cours -->
+                <ui:repeat value="#{congesView.interims}" var="c">
+                    <section class="hx-card hx-cg__interim">
+                        <div class="hx-card__body">
+                            <h3 class="hx-section-title"><i class="pi pi-user-edit"></i> Vous assurez l'intérim de #{c.salarie.nomComplet}</h3>
+                            <p class="hx-muted" style="margin:0 0 10px">Jusqu'au <h:outputText value="#{c.fin}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText> inclus
+                                #{empty c.motif ? '' : ' · '.concat(c.motif)}. Vous pouvez ouvrir et traiter ces fiches à sa place ; votre intervention est tracée.</p>
+                            <ui:fragment rendered="#{empty congesView.actions(c)}">
+                                <p class="hx-cg__vide"><i class="pi pi-check-circle"></i> Aucune action en attente pour #{c.salarie.prenom} à ce jour.</p>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{not empty congesView.actions(c)}">
+                                <ul class="hx-cg__liste">
+                                    <ui:repeat value="#{congesView.actions(c)}" var="a">
+                                        <li>
+                                            <a href="#{request.contextPath}#{a.lien}">#{a.libelle}</a>
+                                            <small class="hx-muted">échéance <h:outputText value="#{a.echeance}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></small>
+                                        </li>
+                                    </ui:repeat>
+                                </ul>
+                            </ui:fragment>
+                        </div>
+                    </section>
+                </ui:repeat>
+
+                <ui:fragment rendered="#{not empty congesView.interimsAVenir}">
+                    <section class="hx-card">
+                        <div class="hx-card__body">
+                            <h3 class="hx-section-title"><i class="pi pi-calendar"></i> Intérims à venir</h3>
+                            <ul class="hx-cg__liste">
+                                <ui:repeat value="#{congesView.interimsAVenir}" var="c">
+                                    <li><strong>#{c.salarie.nomComplet}</strong>
+                                        <small class="hx-muted">du <h:outputText value="#{c.debut}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText>
+                                            au <h:outputText value="#{c.fin}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></small></li>
+                                </ui:repeat>
+                            </ul>
+                        </div>
+                    </section>
+                </ui:fragment>
+
+                <ui:include src="/WEB-INF/includes/congesTable.xhtml">
+                    <ui:param name="titre" value="Mes congés"/>
+                    <ui:param name="icone" value="pi-calendar-minus"/>
+                    <ui:param name="liste" value="#{congesView.mesConges}"/>
+                    <ui:param name="avecNom" value="#{false}"/>
+                    <ui:param name="vide" value="Aucun congé déclaré."/>
+                </ui:include>
+
+                <ui:fragment rendered="#{congesView.AUneEquipe}">
+                    <ui:include src="/WEB-INF/includes/congesTable.xhtml">
+                        <ui:param name="titre" value="Congés de mon équipe"/>
+                        <ui:param name="icone" value="pi-users"/>
+                        <ui:param name="liste" value="#{congesView.congesEquipe}"/>
+                        <ui:param name="avecNom" value="#{true}"/>
+                        <ui:param name="vide" value="Aucun congé en cours ou à venir dans votre équipe."/>
+                    </ui:include>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{congesView.dcht}">
+                    <ui:include src="/WEB-INF/includes/congesTable.xhtml">
+                        <ui:param name="titre" value="Tous les congés (DCHT)"/>
+                        <ui:param name="icone" value="pi-building"/>
+                        <ui:param name="liste" value="#{congesView.congesTous}"/>
+                        <ui:param name="avecNom" value="#{true}"/>
+                        <ui:param name="vide" value="Aucun congé en cours, à venir ou terminé depuis moins de 30 jours."/>
+                    </ui:include>
+                </ui:fragment>
+            </h:panelGroup>
+        </h:form>
+
+        <p:dialog id="dlgConge" widgetVar="dlgConge" header="Congé" modal="true" responsive="true" width="560" fitViewport="true"
+                  closeOnEscape="true" showEffect="fade" hideEffect="fade">
+            <h:form id="frmCongeEdit">
+                <div class="hx-form-col">
+                    <ui:fragment rendered="#{not congesView.pourMoi and empty congesView.editId}">
+                        <div class="hx-field">
+                            <p:outputLabel for="cgSal" value="Collaborateur"/>
+                            <p:autoComplete id="cgSal" value="#{congesView.salarie}" completeMethod="#{congesView.completerSalarie}" converter="userConverter"
+                                            var="u" itemValue="#{u}" itemLabel="#{u.nomComplet}" forceSelection="true" minQueryLength="2" queryDelay="250"
+                                            placeholder="Nom, identifiant ou matricule" emptyMessage="Aucun collaborateur que vous pouvez gérer" scrollHeight="240"/>
+                        </div>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not congesView.pourMoi and not empty congesView.editId}">
+                        <p class="hx-field__help" style="margin:0"><b>#{congesView.salarie.nomComplet}</b></p>
+                    </ui:fragment>
+                    <div class="hx-cg__dates">
+                        <div class="hx-field">
+                            <p:outputLabel for="cgDeb" value="Premier jour"/>
+                            <p:datePicker id="cgDeb" value="#{congesView.debut}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" required="true" requiredMessage="Indiquez le premier jour" styleClass="hx-date"/>
+                        </div>
+                        <div class="hx-field">
+                            <p:outputLabel for="cgFin" value="Dernier jour (inclus)"/>
+                            <p:datePicker id="cgFin" value="#{congesView.fin}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" required="true" requiredMessage="Indiquez le dernier jour" styleClass="hx-date"/>
+                        </div>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cgMotif" value="Motif"/>
+                        <p:selectOneMenu id="cgMotif" value="#{congesView.motif}">
+                            <f:selectItems value="#{congesView.motifs}" var="m" itemValue="#{m}" itemLabel="#{m}"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cgInterim" value="Intérim assuré par"/>
+                        <p:autoComplete id="cgInterim" value="#{congesView.interim}" completeMethod="#{congesView.completer}" converter="userConverter"
+                                        var="u" itemValue="#{u}" itemLabel="#{u.nomComplet}" forceSelection="true" minQueryLength="2" queryDelay="250"
+                                        placeholder="Nom, identifiant ou matricule (facultatif)" emptyMessage="Aucun compte actif ne correspond" scrollHeight="240"/>
+                        <small class="hx-field__help">Sans intérim, les actions à traiter sont transmises au supérieur hiérarchique.</small>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cgCom" value="Commentaire"/>
+                        <p:inputTextarea id="cgCom" value="#{congesView.commentaire}" rows="2" maxlength="500" autoResize="false"/>
+                    </div>
+                </div>
+                <div class="hx-dialog__foot">
+                    <p:commandButton value="Annuler" styleClass="hx-btn-secondary" type="button" onclick="PF('dlgConge').hide()"/>
+                    <p:commandButton value="Enregistrer" icon="pi pi-check" process="@form" update=":frmConges:cgZone :globalGrowl @form"
+                                     actionListener="#{congesView.enregistrer}"/>
+                </div>
+            </h:form>
+        </p:dialog>
+        <p:confirmDialog global="true" showEffect="fade" hideEffect="fade">
+            <p:commandButton value="Non" type="button" styleClass="ui-confirmdialog-no hx-btn-secondary"/>
+            <p:commandButton value="Oui" type="button" styleClass="ui-confirmdialog-yes"/>
+        </p:confirmDialog>
+    </ui:define>
+</ui:composition>

@@ -30,7 +30,9 @@ public class FilterProfilPage implements Filter {
             // chacun constitue son équipe et indique son N+1 (rattachement soumis à l'acceptation de l'autre personne)
             "ui/constituerEquipe",
             // vérification d'une fiche exportée (code d'authentification) : ouverte à tout utilisateur connecté
-            "ui/verifier");
+            "ui/verifier",
+            // chacun déclare ses congés ; le N+1 et la DCHT ceux des autres (droits vérifiés côté service)
+            "ui/conges");
 
     @Override public void init(FilterConfig filterConfig) { /* no-op */ }
     @Override public void destroy() { /* no-op */ }
