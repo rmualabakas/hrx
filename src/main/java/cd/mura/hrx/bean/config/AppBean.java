@@ -97,6 +97,35 @@ public class AppBean implements Serializable {
         if (app1.getNotificationMinute() == null || app1.getNotificationMinute().isEmpty()) app1.setNotificationMinute("0");
         minutesArray = new ArrayList<>();
         for (int i = 0; i < 60; i++) minutesArray.add(String.valueOf(i));
+        lireNotifications();
+    }
+
+    // ------------------------------------------------------------------ catalogue des notifications
+
+    /** Case cochée = notification déclenchée, par code {@link cd.mura.hrx.service.TypeNotification}. */
+    private final java.util.Map<String, Boolean> notifCochees = new java.util.LinkedHashMap<>();
+
+    public java.util.Map<String, Boolean> getNotifCochees() { return notifCochees; }
+    public cd.mura.hrx.service.TypeNotification.Famille[] getFamillesNotification() { return cd.mura.hrx.service.TypeNotification.Famille.values(); }
+    public int getNbNotifications() { return cd.mura.hrx.service.TypeNotification.values().length; }
+    public long getNbNotificationsActives() { return notifCochees.values().stream().filter(Boolean.TRUE::equals).count(); }
+    public long nbActives(cd.mura.hrx.service.TypeNotification.Famille f) { return f.getTypes().stream().filter(t -> Boolean.TRUE.equals(notifCochees.get(t.name()))).count(); }
+
+    /** Coche ou décoche toutes les notifications d'une famille (null : toutes les familles). */
+    public void cocherFamille(cd.mura.hrx.service.TypeNotification.Famille f, boolean valeur) {
+        for (cd.mura.hrx.service.TypeNotification t : cd.mura.hrx.service.TypeNotification.values())
+            if (f == null || t.getFamille() == f) notifCochees.put(t.name(), valeur);
+    }
+
+    private void lireNotifications() {
+        java.util.Set<String> off = cd.mura.hrx.service.TypeNotification.desactives(app1.getNotificationsDesactivees());
+        notifCochees.clear();
+        for (cd.mura.hrx.service.TypeNotification t : cd.mura.hrx.service.TypeNotification.values()) notifCochees.put(t.name(), !off.contains(t.name()));
+    }
+
+    private void ecrireNotifications() {
+        String off = notifCochees.entrySet().stream().filter(en -> !Boolean.TRUE.equals(en.getValue())).map(java.util.Map.Entry::getKey).collect(java.util.stream.Collectors.joining(","));
+        app1.setNotificationsDesactivees(off.isEmpty() ? null : off);
     }
 
     /** "1,2,3,4,5" -> cases à cocher (1 = lundi … 7 = dimanche). */
@@ -137,6 +166,7 @@ public class AppBean implements Serializable {
             App enBase = appDAO.findFirst();
             if (enBase != null && app1.getId() == enBase.getId()) app1.setDerniereRelance(enBase.getDerniereRelance());   // ne pas écraser la date du dernier envoi
             construireJoursNotification();
+            ecrireNotifications();
             appDAO.save(app1);
             addMessage(FacesMessage.SEVERITY_INFO, "Succès", "Configuration enregistrée avec succès");
             init();
@@ -149,6 +179,7 @@ public class AppBean implements Serializable {
         authorization.requirePrivilege("CFG_EDIT");
         try {
             construireJoursNotification();
+            ecrireNotifications();
             app1.setDateMaj(new java.util.Date());
             appDAO.update(app1);
             addMessage(FacesMessage.SEVERITY_INFO, "Succès", "Configuration mise à jour avec succès");

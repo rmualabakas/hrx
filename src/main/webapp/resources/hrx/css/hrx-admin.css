@@ -2642,3 +2642,18 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-verif__cols h4 { margin: 0 0 var(--hx-s2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--hx-muted); }
 .hx-verif__liste { margin: 0; padding-left: var(--hx-s5); line-height: 1.7; }
 @media (max-width: 720px) { .hx-verif__cols.is-double { grid-template-columns: 1fr; } .hx-verif__ligne { flex-wrap: wrap; } }
+
+/* ---------- Paramètres › Notifications : catalogue des e-mails à déclencher ---------- */
+.hx-notifs__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--hx-s3); flex-wrap: wrap; margin-bottom: var(--hx-s2); }
+.hx-notifs__bar-actions { display: flex; gap: var(--hx-s2); }
+.hx-notifs__famille { border: 1px solid var(--hx-border); border-radius: var(--hx-radius-md); margin-top: var(--hx-s4); overflow: hidden; }
+.hx-notifs__head { display: flex; align-items: center; justify-content: space-between; gap: var(--hx-s3); padding: var(--hx-s3) var(--hx-s4); background: var(--hx-surface-2); border-bottom: 1px solid var(--hx-border); font-size: var(--hx-fs-sm); }
+.hx-notifs__head h4 { margin: 0; font-size: var(--hx-fs-sm); font-weight: 600; color: var(--hx-text-strong); display: flex; align-items: center; gap: var(--hx-s2); }
+.hx-notifs__liste { list-style: none; margin: 0; padding: 0; }
+.hx-notifs__liste li { display: flex; align-items: center; gap: var(--hx-s3); padding: var(--hx-s2) var(--hx-s4); border-top: 1px solid var(--hx-border); }
+.hx-notifs__liste li:first-child { border-top: 0; }
+.hx-notifs__lib { flex: 1; cursor: pointer; margin: 0; }
+.hx-notifs__dest { flex: none; font-size: var(--hx-fs-xs); color: var(--hx-muted); white-space: nowrap; }
+.hx-notifs__liste li.is-off .hx-notifs__lib { color: var(--hx-muted); text-decoration: line-through; }
+@media (max-width: 720px) { .hx-notifs__liste li { flex-wrap: wrap; } .hx-notifs__dest { width: 100%; padding-left: 28px; } }
+.hx-notifs__head .hx-tabs__count { background: var(--hx-surface-3, #eef1f5); color: var(--hx-text); }

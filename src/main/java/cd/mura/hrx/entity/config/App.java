@@ -164,6 +164,10 @@ public class App {
     @Column(name = "dg_fonctions_standard", length = 500)
     private String dgFonctionsStandard;
 
+    /** Notifications non déclenchées : codes {@code TypeNotification} séparés par des virgules (vide = toutes actives). */
+    @Column(name = "notifications_desactivees", columnDefinition = "TEXT")
+    private String notificationsDesactivees;
+
     public static final String DG_FONCTIONS_STANDARD_DEFAUT = "Secrétaire, Assistant";
 
     /** {@code null} (ligne existante) = actif. */

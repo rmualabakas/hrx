@@ -28,6 +28,8 @@ public class NotificationService {
     private static final DateTimeFormatter D = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final SimpleDateFormat DT = new SimpleDateFormat("dd/MM/yyyy 'à' HH:mm");
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(NotificationService.class.getName());
+
     @EJB private MailService mail;
     @EJB private AppDAO appDAO;
     @EJB private UserDAO userDAO;
@@ -83,12 +85,23 @@ public class NotificationService {
         return fiche("Collaborateur", nom(e.getSalarie()), "Campagne", esc(e.getCampagne().getLibelle()), "Évaluateur (N+1)", nom(e.getEvaluateur()),
                 "Échéance", e.getCampagne().getDateFin() == null ? "—" : e.getCampagne().getDateFin().format(D));
     }
-    private void envoyer(Users dest, String sujet, String html) { if (dest != null && dest.getEmail() != null && !dest.getEmail().isBlank()) mail.envoyerHtml(dest.getEmail(), sujet, html); }
+    /** Envoie l'e-mail si ce type de notification est coché dans Paramètres › Notifications. */
+    private void envoyer(TypeNotification type, Users dest, String sujet, String html) {
+        if (dest == null || dest.getEmail() == null || dest.getEmail().isBlank()) return;
+        if (!estActive(type)) { LOG.fine(() -> "Notification " + type + " désactivée : non envoyée à " + dest.getEmail()); return; }
+        mail.envoyerHtml(dest.getEmail(), sujet, html);
+    }
+
+    /** Vrai si ce type de notification est déclenché (toutes le sont tant que rien n'est décoché). */
+    public boolean estActive(TypeNotification type) {
+        App a = appDAO.findFirst();
+        return a == null || !TypeNotification.desactives(a.getNotificationsDesactivees()).contains(type.name());
+    }
 
     // évaluations
     /** Intégration à la campagne : le collaborateur peut renseigner son auto-évaluation. */
     public void ficheInitiee(Evaluation e) {
-        envoyer(e.getSalarie(), "Votre fiche d'évaluation est ouverte : " + e.getCampagne().getLibelle(),
+        envoyer(TypeNotification.EVAL_FICHE_OUVERTE, e.getSalarie(), "Votre fiche d'évaluation est ouverte : " + e.getCampagne().getLibelle(),
                 gabarit("Votre auto-évaluation est à renseigner", "Bonjour " + prenom(e.getSalarie()) + ", votre supérieur hiérarchique vous a intégré(e) à la campagne <b>" + esc(e.getCampagne().getLibelle()) + "</b>. Vous pouvez dès maintenant remplir votre auto-évaluation.",
                         contexte(e), "Renseigner mon auto-évaluation", lienFiche(e), "Auto-évaluation"));
     }
@@ -96,10 +109,10 @@ public class NotificationService {
     /** Le collaborateur a soumis : accusé d'envoi au collaborateur, alerte au N+1. */
     public void autoEvaluationSoumise(Evaluation e) {
         String quand = e.getDateSoumission() == null ? "" : DT.format(e.getDateSoumission());
-        envoyer(e.getSalarie(), "Accusé de réception - auto-évaluation transmise à votre N+1",
+        envoyer(TypeNotification.EVAL_AUTO_ACCUSE, e.getSalarie(), "Accusé de réception - auto-évaluation transmise à votre N+1",
                 gabarit("Votre auto-évaluation a bien été transmise", "Bonjour " + prenom(e.getSalarie()) + ", nous accusons réception de votre auto-évaluation, transmise le <b>" + quand + "</b> à <b>" + nom(e.getEvaluateur()) + "</b>" + (e.isSoumiseATemps() ? " - dans les délais de la campagne." : " - <span style='color:#b45309'>après l'échéance de la campagne</span>.") + " Vous serez informé(e) dès que votre évaluation sera réalisée.",
                         contexte(e), "Suivre ma fiche", lienFiche(e), "Accusé d'envoi"));
-        envoyer(e.getEvaluateur(), "Évaluation à réaliser : " + e.getSalarie().getNomComplet(),
+        envoyer(TypeNotification.EVAL_AUTO_A_EVALUER, e.getEvaluateur(), "Évaluation à réaliser : " + e.getSalarie().getNomComplet(),
                 gabarit("Une auto-évaluation attend votre revue", "Bonjour " + prenom(e.getEvaluateur()) + ", <b>" + nom(e.getSalarie()) + "</b> a soumis son auto-évaluation le <b>" + quand + "</b>. Merci de la relire, de compléter votre évaluation et de la transmettre.",
                         contexte(e), "Évaluer maintenant", lienFiche(e), "À traiter"));
     }
@@ -109,25 +122,25 @@ public class NotificationService {
         String note = e.getNoteGlobale() == null ? "—" : e.getNoteGlobale() + " / 20 : " + esc(e.getAppreciation());
         Users auteur = e.getEvaluePar() != null ? e.getEvaluePar() : e.getEvaluateur();
         boolean aLaPlace = e.getEvaluePar() != null;
-        envoyer(e.getSalarie(), "Votre évaluation a été réalisée : " + e.getCampagne().getLibelle(),
+        envoyer(TypeNotification.EVAL_REALISEE_SALARIE, e.getSalarie(), "Votre évaluation a été réalisée : " + e.getCampagne().getLibelle(),
                 gabarit(aLaPlace ? "Votre évaluation a été réalisée" : "Votre évaluation a été réalisée par votre N+1", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(auteur) + "</b> a terminé votre évaluation. Elle part maintenant chez le directeur puis à la DCHT. Vous pouvez la consulter et y ajouter vos commentaires.",
                         contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note provisoire : <b>" + note + "</b></p>", "Consulter et commenter", lienFiche(e), "Évaluation réalisée"));
         String corpsResp = contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note : <b>" + note + "</b></p>";
-        if (aLaPlace && e.getEvaluateur() != null) envoyer(e.getEvaluateur(), "Évaluation réalisée à votre place : " + e.getSalarie().getNomComplet(),
+        if (aLaPlace && e.getEvaluateur() != null) envoyer(TypeNotification.EVAL_REALISEE_A_LA_PLACE, e.getEvaluateur(), "Évaluation réalisée à votre place : " + e.getSalarie().getNomComplet(),
                 gabarit("Votre supérieur a évalué votre collaborateur", "Bonjour " + prenom(e.getEvaluateur()) + ", <b>" + nom(auteur) + "</b> a réalisé l'évaluation de <b>" + nom(e.getSalarie()) + "</b> à votre place. Vous pouvez la consulter.", corpsResp, "Consulter la fiche", lienFiche(e), "Pour information"));
-        if (n2 != null) envoyer(n2, "Visa à apposer - évaluation de " + e.getSalarie().getNomComplet(),
+        if (n2 != null) envoyer(TypeNotification.EVAL_VISA_N2, n2, "Visa à apposer - évaluation de " + e.getSalarie().getNomComplet(),
                 gabarit("Une évaluation attend votre visa (N+2)", "Bonjour " + prenom(n2) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> réalisée par <b>" + nom(auteur) + "</b> vous est transmise pour visa.", corpsResp, "Apposer mon visa", lienFiche(e), "À viser"));
-        if (directeur != null) envoyer(directeur, "Avis du directeur à donner : " + e.getSalarie().getNomComplet(),
+        if (directeur != null) envoyer(TypeNotification.EVAL_AVIS_DIRECTEUR, directeur, "Avis du directeur à donner : " + e.getSalarie().getNomComplet(),
                 gabarit("Une évaluation attend votre avis", "Bonjour " + prenom(directeur) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> attend votre avis.", corpsResp, "Donner mon avis", lienFiche(e), "Avis du directeur"));
-        for (Users rh : dcht()) envoyer(rh, "Évaluation à valider : " + e.getSalarie().getNomComplet(),
+        for (Users rh : dcht()) envoyer(TypeNotification.EVAL_A_VALIDER_DCHT, rh, "Évaluation à valider : " + e.getSalarie().getNomComplet(),
                 gabarit("Une évaluation est prête pour validation", "Bonjour " + prenom(rh) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> (" + esc(e.getCampagne().getLibelle()) + ") a été réalisée par " + (aLaPlace ? nom(auteur) + " (à la place du N+1)" : "le N+1") + " et attend le contrôle de conformité et la validation de la DCHT.", corpsResp, "Contrôler et valider", lienFiche(e), "À valider"));
     }
 
     public void ficheRetournee(Evaluation e, boolean versSalarie, String motif) {
-        if (versSalarie) envoyer(e.getSalarie(), "Votre auto-évaluation vous est retournée pour correction",
+        if (versSalarie) envoyer(TypeNotification.EVAL_RETOUR_SALARIE, e.getSalarie(), "Votre auto-évaluation vous est retournée pour correction",
                 gabarit("Correction demandée sur votre auto-évaluation", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(e.getEvaluateur()) + "</b> vous retourne votre fiche pour correction :",
                         "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger ma fiche", lienFiche(e), "À corriger"));
-        else envoyer(e.getEvaluateur(), "Évaluation retournée par la DCHT : " + e.getSalarie().getNomComplet(),
+        else envoyer(TypeNotification.EVAL_RETOUR_N1, e.getEvaluateur(), "Évaluation retournée par la DCHT : " + e.getSalarie().getNomComplet(),
                 gabarit("La DCHT vous retourne une évaluation", "Bonjour " + prenom(e.getEvaluateur()) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> vous est retournée pour correction :",
                         "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger l'évaluation", lienFiche(e), "À corriger"));
     }
@@ -135,9 +148,9 @@ public class NotificationService {
     public void ficheValidee(Evaluation e) {
         String note = e.getNoteGlobale() == null ? "—" : e.getNoteGlobale() + " / 20 : " + esc(e.getAppreciation());
         String corps = contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note définitive : <b>" + note + "</b></p>";
-        envoyer(e.getSalarie(), "Votre évaluation est validée : " + e.getCampagne().getLibelle(),
+        envoyer(TypeNotification.EVAL_VALIDEE_SALARIE, e.getSalarie(), "Votre évaluation est validée : " + e.getCampagne().getLibelle(),
                 gabarit("Votre évaluation est validée", "Bonjour " + prenom(e.getSalarie()) + ", la DCHT a validé votre fiche d'évaluation. Elle est maintenant définitive ; vous pouvez la consulter ou la télécharger quand vous voulez.", corps, "Consulter ma fiche", lienFiche(e), "Validée"));
-        envoyer(e.getEvaluateur(), "Évaluation validée : " + e.getSalarie().getNomComplet(),
+        envoyer(TypeNotification.EVAL_VALIDEE_N1, e.getEvaluateur(), "Évaluation validée : " + e.getSalarie().getNomComplet(),
                 gabarit("Évaluation validée par la DCHT", "Bonjour " + prenom(e.getEvaluateur()) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> a été validée.", corps, "Consulter la fiche", lienFiche(e), "Validée"));
     }
 
@@ -145,7 +158,7 @@ public class NotificationService {
     public void relance(Evaluation e, Users dest, String objet, String message, Users auteur) {
         String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px;white-space:pre-line'>" + esc(message) + "</blockquote>" + contexte(e)
                 + "<p style='margin:14px 0 0;font-size:12.5px;color:#6b7280'>Relance émise par " + nom(auteur) + " (DCHT) le " + DT.format(new java.util.Date()) + ".</p>";
-        envoyer(dest, "Relance : " + objet, gabarit(objet, "Bonjour " + prenom(dest) + ", la Direction du Capital Humain vous adresse une relance concernant la fiche d'évaluation de <b>" + nom(e.getSalarie()) + "</b> :", corps, "Ouvrir la fiche", lienFiche(e), "Relance DCHT"));
+        envoyer(TypeNotification.EVAL_RELANCE_DCHT, dest, "Relance : " + objet, gabarit(objet, "Bonjour " + prenom(dest) + ", la Direction du Capital Humain vous adresse une relance concernant la fiche d'évaluation de <b>" + nom(e.getSalarie()) + "</b> :", corps, "Ouvrir la fiche", lienFiche(e), "Relance DCHT"));
     }
 
     /** Relance d'un N+1 qui n'a pas encore intégré un collaborateur évaluable à la campagne. */
@@ -153,7 +166,7 @@ public class NotificationService {
         String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px;white-space:pre-line'>" + esc(message) + "</blockquote>"
                 + fiche("Collaborateur", nom(salarie), "Campagne", esc(c.getLibelle()), "Échéance", c.getDateFin() == null ? "—" : c.getDateFin().format(D))
                 + "<p style='margin:14px 0 0;font-size:12.5px;color:#6b7280'>Relance émise par " + nom(auteur) + " (DCHT) le " + DT.format(new java.util.Date()) + ".</p>";
-        envoyer(n1, "Relance - collaborateur à intégrer à la campagne " + c.getLibelle(),
+        envoyer(TypeNotification.EVAL_RELANCE_INTEGRATION, n1, "Relance - collaborateur à intégrer à la campagne " + c.getLibelle(),
                 gabarit("Un collaborateur attend son intégration à la campagne", "Bonjour " + prenom(n1) + ", <b>" + nom(salarie) + "</b> n'a pas encore de fiche d'évaluation pour la campagne <b>" + esc(c.getLibelle()) + "</b>.", corps, "Ouvrir mon équipe", base() + "/ui/equipe", "Relance DCHT"));
     }
 
@@ -175,7 +188,7 @@ public class NotificationService {
                     + "<b>Vous ne pouvez pas être évalué(e) pour le moment : aucun objectif validé n'est enregistré à votre nom pour l'exercice " + c.getExercice() + ".</b><br/>"
                     + "Rapprochez-vous de votre supérieur hiérarchique pour fixer et valider vos objectifs avant l'échéance du " + echeance + ".</td></tr></table>";
         }
-        envoyer(u, "Ouverture de la campagne d'évaluation : " + c.getLibelle(),
+        envoyer(TypeNotification.CAMPAGNE_OUVERTE, u, "Ouverture de la campagne d'évaluation : " + c.getLibelle(),
                 gabarit("La campagne " + c.getLibelle() + " est ouverte", "Bonjour " + prenom(u) + ", la Direction du Capital Humain lance la campagne d'évaluation <b>" + esc(c.getLibelle()) + "</b>.",
                         corps, eligible ? "Consulter mes objectifs" : "Voir mes objectifs", base() + "/ui/objectifs", eligible ? "Campagne ouverte" : "Action requise"));
     }
@@ -183,17 +196,17 @@ public class NotificationService {
     // objectifs
     public void objectifPropose(FicheObjectifs f, Objectif o, Users auteur) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
-        envoyer(n1, "Objectif proposé à valider : " + f.getSalarie().getNomComplet(),
+        envoyer(TypeNotification.OBJ_PROPOSE_N1, n1, "Objectif proposé à valider : " + f.getSalarie().getNomComplet(),
                 gabarit("Un collaborateur propose un objectif", "Bonjour " + prenom(n1) + ", <b>" + nom(f.getSalarie()) + "</b> propose un objectif pour l'exercice " + f.getExercice() + ". Validez-le, modifiez-le ou refusez-le avec un motif.",
                         fiche("Rubrique", esc(o.getNature() == null ? "" : o.getNature().getLibelle()), "Objectif", esc(o.getLibelle()), "Indicateur", esc(o.getIndicateur()), "Périodicité", esc(o.getPeriodiciteEnum().getLibelle())),
                         "Examiner la proposition", lienObjectifs(f), "À valider"));
-        envoyer(f.getSalarie(), "Accusé de réception - objectif proposé",
+        envoyer(TypeNotification.OBJ_PROPOSE_ACCUSE, f.getSalarie(), "Accusé de réception - objectif proposé",
                 gabarit("Votre proposition d'objectif est transmise", "Bonjour " + prenom(f.getSalarie()) + ", votre proposition a été transmise à <b>" + nom(n1) + "</b> pour validation.",
                         fiche("Objectif", esc(o.getLibelle())), "Voir mes objectifs", lienObjectifs(f), "Accusé d'envoi"));
     }
 
     public void objectifTraite(FicheObjectifs f, Objectif o, boolean valide) {
-        envoyer(f.getSalarie(), valide ? "Objectif validé par votre N+1" : "Objectif refusé par votre N+1",
+        envoyer(TypeNotification.OBJ_TRAITE, f.getSalarie(), valide ? "Objectif validé par votre N+1" : "Objectif refusé par votre N+1",
                 gabarit(valide ? "Votre objectif a été validé" : "Votre proposition d'objectif a été refusée", "Bonjour " + prenom(f.getSalarie()) + ", votre supérieur hiérarchique a " + (valide ? "validé" : "refusé") + " l'objectif suivant" + (valide ? "." : " :"),
                         (valide ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(o.getMotifRefus()) + "</blockquote>") + fiche("Objectif", esc(o.getLibelle())),
                         "Voir mes objectifs", lienObjectifs(f), valide ? "Validé" : "Refusé"));
@@ -204,17 +217,17 @@ public class NotificationService {
         String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'><b>"
                 + esc(o.getContestationMotifLabel()) + "</b><br/>" + esc(o.getContestationCommentaire()) + "</blockquote>"
                 + fiche("Objectif", esc(o.getLibelle()), "Indicateur", esc(o.getIndicateur()), "Cible", esc(o.getCible()));
-        envoyer(n1, "Demande de révision d'objectif : " + f.getSalarie().getNomComplet(),
+        envoyer(TypeNotification.OBJ_CONTESTE_N1, n1, "Demande de révision d'objectif : " + f.getSalarie().getNomComplet(),
                 gabarit("Un collaborateur demande la révision d'un objectif", "Bonjour " + prenom(n1) + ", <b>" + nom(f.getSalarie()) + "</b> demande la révision d'un objectif de l'exercice " + f.getExercice()
                         + ". Révisez-le ou maintenez-le en motivant votre réponse : la fiche ne pourra être signée qu'ensuite.", corps, "Traiter la demande", lienObjectifs(f), "Révision demandée"));
-        envoyer(f.getSalarie(), "Accusé de réception - demande de révision d'objectif",
+        envoyer(TypeNotification.OBJ_CONTESTE_ACCUSE, f.getSalarie(), "Accusé de réception - demande de révision d'objectif",
                 gabarit("Votre demande de révision est transmise", "Bonjour " + prenom(f.getSalarie()) + ", votre demande a été transmise à <b>" + nom(n1) + "</b>. Vous serez prévenu de sa réponse.",
                         corps, "Voir mes objectifs", lienObjectifs(f), "Accusé d'envoi"));
     }
 
     public void contestationTraitee(FicheObjectifs f, Objectif o) {
         boolean revise = o.isContestationRevise();
-        envoyer(f.getSalarie(), revise ? "Objectif révisé suite à votre demande" : "Objectif maintenu par votre N+1",
+        envoyer(TypeNotification.OBJ_CONTESTATION_TRAITEE, f.getSalarie(), revise ? "Objectif révisé suite à votre demande" : "Objectif maintenu par votre N+1",
                 gabarit(revise ? "Votre N+1 a révisé l'objectif" : "Votre N+1 maintient l'objectif",
                         "Bonjour " + prenom(f.getSalarie()) + ", votre supérieur hiérarchique a répondu à votre demande de révision.",
                         (o.getContestationReponse() == null || o.getContestationReponse().isBlank() ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #07294a;background:#f2f6fa;font-size:14px'>" + esc(o.getContestationReponse()) + "</blockquote>")
@@ -224,7 +237,7 @@ public class NotificationService {
 
     public void ficheObjectifsTransmise(FicheObjectifs f) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
-        envoyer(f.getSalarie(), "Vos objectifs " + f.getExercice() + " sont à consulter et signer",
+        envoyer(TypeNotification.OBJ_FICHE_A_SIGNER, f.getSalarie(), "Vos objectifs " + f.getExercice() + " sont à consulter et signer",
                 gabarit("Votre fiche d'objectifs vous est transmise", "Bonjour " + prenom(f.getSalarie()) + ", <b>" + nom(n1) + "</b> vous transmet vos objectifs pour l'exercice " + f.getExercice()
                         + (f.isSigneeN1() ? " et l'a déjà signée. Prenez-en connaissance : si elle vous convient, signez-la, elle sera alors définitive. Sinon, modifiez un objectif ou demandez sa révision : votre N+1 passera vos modifications en revue."
                                           : ". Prenez-en connaissance : signez la fiche si elle vous convient, ou demandez la révision d'un objectif en précisant pourquoi. Votre N+1 signera après vous."),
@@ -233,16 +246,16 @@ public class NotificationService {
 
     public void ficheObjectifsSigneeCollaborateur(FicheObjectifs f) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
-        envoyer(n1, "Fiche d'objectifs signée par " + f.getSalarie().getNomComplet() + " : à votre tour",
+        envoyer(TypeNotification.OBJ_SIGNEE_COLLAB, n1, "Fiche d'objectifs signée par " + f.getSalarie().getNomComplet() + " : à votre tour",
                 gabarit("Le collaborateur a signé sa fiche d'objectifs", "Bonjour " + prenom(n1) + ", <b>" + nom(f.getSalarie()) + "</b> a signé sa fiche d'objectifs " + f.getExercice() + ". Signez-la à votre tour pour la figer.",
                         fiche("Exercice", String.valueOf(f.getExercice()), "Objectifs", String.valueOf(f.getNbValides())), "Signer la fiche", lienObjectifs(f), "À signer"));
     }
 
     public void ficheObjectifsSignee(FicheObjectifs f) {
         String corps = fiche("Collaborateur", nom(f.getSalarie()), "Exercice", String.valueOf(f.getExercice()), "Objectifs validés", String.valueOf(f.getNbValides()));
-        envoyer(f.getSalarie(), "Votre fiche d'objectifs " + f.getExercice() + " est signée",
+        envoyer(TypeNotification.OBJ_SIGNEE_SALARIE, f.getSalarie(), "Votre fiche d'objectifs " + f.getExercice() + " est signée",
                 gabarit("Fiche d'objectifs signée par les deux parties", "Bonjour " + prenom(f.getSalarie()) + ", votre fiche d'objectifs est signée. Elle servira de référence pour vos évaluations de l'année.", corps, "Consulter ma fiche", lienObjectifs(f), "Signée"));
-        envoyer(f.getN1(), "Fiche d'objectifs signée : " + f.getSalarie().getNomComplet(),
+        envoyer(TypeNotification.OBJ_SIGNEE_N1, f.getN1(), "Fiche d'objectifs signée : " + f.getSalarie().getNomComplet(),
                 gabarit("Fiche d'objectifs signée", "Bonjour " + prenom(f.getN1()) + ", la fiche d'objectifs de <b>" + nom(f.getSalarie()) + "</b> est signée par les deux parties.", corps, "Consulter la fiche", lienObjectifs(f), "Signée"));
     }
 
@@ -272,7 +285,7 @@ public class NotificationService {
         String corps = (d.getMessage() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(d.getMessage()) + "</blockquote>")
                 + fiche(kv.toArray(String[]::new))
                 + (d.isFonctionChangee() || d.isSexeChange() ? "<p style='margin:12px 0 0;font-size:13px;color:#6b7280'>Ces informations seront enregistrées sur votre compte si vous acceptez.</p>" : "");
-        envoyer(dest, declaration ? auteur.getNomComplet() + " vous indique comme son N+1" : auteur.getNomComplet() + " souhaite vous ajouter à son équipe",
+        envoyer(TypeNotification.EQUIPE_DEMANDE, dest, declaration ? auteur.getNomComplet() + " vous indique comme son N+1" : auteur.getNomComplet() + " souhaite vous ajouter à son équipe",
                 gabarit(declaration ? "Un collaborateur vous désigne comme N+1" : "Demande d'ajout à une équipe", "Bonjour " + prenom(dest) + ", " + accroche,
                         corps, "Accepter ou refuser", lienEquipe(), "Validation attendue"));
     }
@@ -282,7 +295,7 @@ public class NotificationService {
         boolean ok = cd.mura.hrx.entity.config.DemandeEquipe.ACCEPTEE.equals(d.getStatut());
         Users dest = d.getDestinataire(), auteur = d.getDemandeur();
         String lien = nom(d.getCollaborateur()) + " &rarr; N+1 : " + nom(d.getN1());
-        envoyer(auteur, ok ? dest.getNomComplet() + " a accepté votre demande" : dest.getNomComplet() + " a refusé votre demande",
+        envoyer(TypeNotification.EQUIPE_REPONSE, auteur, ok ? dest.getNomComplet() + " a accepté votre demande" : dest.getNomComplet() + " a refusé votre demande",
                 gabarit(ok ? "Rattachement confirmé" : "Rattachement refusé",
                         "Bonjour " + prenom(auteur) + ", <b>" + nom(dest) + "</b> a " + (ok ? "accepté" : "refusé") + " votre demande. "
                                 + (ok ? "L'organigramme est à jour." : "L'organigramme reste inchangé."),
@@ -290,13 +303,13 @@ public class NotificationService {
                                 + fiche("Rattachement", lien),
                         "Voir mon équipe", lienEquipe(), ok ? "Accepté" : "Refusé"));
         if (ok && d.isPourUnAutre())
-            envoyer(d.getN1(), d.getCollaborateur().getNomComplet() + " rejoint votre équipe",
+            envoyer(TypeNotification.EQUIPE_ARRIVEE, d.getN1(), d.getCollaborateur().getNomComplet() + " rejoint votre équipe",
                     gabarit("Un collaborateur rejoint votre équipe", "Bonjour " + prenom(d.getN1()) + ", à la demande de <b>" + nom(auteur) + "</b>, <b>" + nom(d.getCollaborateur())
                                     + "</b> vous est désormais rattaché(e) : vous êtes son N+1. Vous fixerez ses objectifs et l'évaluerez.",
                             fiche("Rattachement", lien, "Poste", poste(d.getCollaborateur())), "Voir mon équipe", lienEquipe(), "Nouveau collaborateur"));
         Users ancien = d.getAncienN1();
         if (ok && ancien != null && ancien.getId() != d.getN1().getId() && ancien.getId() != auteur.getId())
-            envoyer(ancien, d.getCollaborateur().getNomComplet() + " a changé de N+1",
+            envoyer(TypeNotification.EQUIPE_DEPART, ancien, d.getCollaborateur().getNomComplet() + " a changé de N+1",
                     gabarit("Un collaborateur quitte votre équipe", "Bonjour " + prenom(ancien) + ", <b>" + nom(d.getCollaborateur()) + "</b> est désormais rattaché(e) à <b>" + nom(d.getN1())
                                     + "</b>. Ses fiches d'objectifs et d'évaluation encore ouvertes suivent son nouveau N+1. Si ce changement est une erreur, contactez la DCHT.",
                             fiche("Rattachement", lien), "Voir mon équipe", lienEquipe(), "Information"));
@@ -305,17 +318,17 @@ public class NotificationService {
     /** Le responsable a modifié directement le profil ou le rattachement d'un membre de son équipe. */
     public void membreEquipeModifie(Users collab, Users auteur, List<String> changements, Users nouveauN1, Users ancienN1) {
         String liste = "<ul style='margin:0 0 14px;padding-left:20px;font-size:14px'>" + changements.stream().map(c -> "<li>" + esc(c) + "</li>").reduce("", String::concat) + "</ul>";
-        envoyer(collab, "Votre fiche a été mise à jour par " + auteur.getNomComplet(),
+        envoyer(TypeNotification.EQUIPE_FICHE_MODIFIEE, collab, "Votre fiche a été mise à jour par " + auteur.getNomComplet(),
                 gabarit("Mise à jour de votre rattachement", "Bonjour " + prenom(collab) + ", <b>" + nom(auteur) + "</b> a mis à jour les informations suivantes vous concernant. "
                                 + "Si c'est une erreur, contactez-le ou la DCHT.", liste, "Voir mon équipe", lienEquipe(), "Information"));
         boolean n1Change = (nouveauN1 == null ? 0 : nouveauN1.getId()) != (ancienN1 == null ? 0 : ancienN1.getId());
         if (n1Change && nouveauN1 != null && nouveauN1.getId() != auteur.getId())
-            envoyer(nouveauN1, collab.getNomComplet() + " rejoint votre équipe",
+            envoyer(TypeNotification.EQUIPE_ARRIVEE, nouveauN1, collab.getNomComplet() + " rejoint votre équipe",
                     gabarit("Un collaborateur rejoint votre équipe", "Bonjour " + prenom(nouveauN1) + ", <b>" + nom(auteur) + "</b> a placé <b>" + nom(collab)
                                     + "</b> sous votre responsabilité : vous êtes son N+1. Vous fixerez ses objectifs et l'évaluerez.",
                             fiche("Poste", poste(collab)), "Voir mon équipe", lienEquipe(), "Nouveau collaborateur"));
         if (n1Change && ancienN1 != null && ancienN1.getId() != auteur.getId())
-            envoyer(ancienN1, collab.getNomComplet() + " a changé de N+1",
+            envoyer(TypeNotification.EQUIPE_DEPART, ancienN1, collab.getNomComplet() + " a changé de N+1",
                     gabarit("Un collaborateur quitte votre équipe", "Bonjour " + prenom(ancienN1) + ", <b>" + nom(auteur) + "</b> a "
                                     + (nouveauN1 == null ? "retiré <b>" + nom(collab) + "</b> de l'équipe." : "rattaché <b>" + nom(collab) + "</b> à <b>" + nom(nouveauN1) + "</b>. Ses fiches encore ouvertes suivent son nouveau N+1."),
                             fiche("Collaborateur", nom(collab)), "Voir mon équipe", lienEquipe(), "Information"));
@@ -324,7 +337,7 @@ public class NotificationService {
     /** Le collaborateur a signé une fiche qu'il a complétée ou modifiée : le N+1 passe en revue, valide et signe. */
     public void ficheObjectifsSoumise(FicheObjectifs f, long nbModifs) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
-        envoyer(n1, "Objectifs " + f.getExercice() + " de " + f.getSalarie().getNomComplet() + " : à passer en revue et signer",
+        envoyer(TypeNotification.OBJ_SOUMISE_N1, n1, "Objectifs " + f.getExercice() + " de " + f.getSalarie().getNomComplet() + " : à passer en revue et signer",
                 gabarit("Le collaborateur a signé sa fiche d'objectifs", "Bonjour " + prenom(n1) + ", <b>" + nom(f.getSalarie()) + "</b> a signé sa fiche d'objectifs " + f.getExercice()
                                 + (nbModifs > 0 ? " en y apportant <b>" + nbModifs + " proposition" + (nbModifs > 1 ? "s ou modifications" : " ou modification") + "</b>. Passez-les en revue : les modifications sont affichées à côté de la version précédente." : ".")
                                 + " Si tout vous convient, validez et signez en une fois : la fiche est alors définitive.",
@@ -353,7 +366,7 @@ public class NotificationService {
         t.append("</table>");
         String accroche = "Bonjour " + prenom(n1) + ", " + lignes.size() + (lignes.size() > 1 ? " de vos collaborateurs n'ont" : " de vos collaborateurs n'a")
                 + " pas encore de fiche d'objectifs " + exercice + " signée" + (retard > 0 ? ", dont <b>" + retard + " en retard</b>" : "") + ". Sans objectifs validés, ils ne pourront pas être évalués.";
-        envoyer(n1, "Rappel : objectifs " + exercice + " à fixer pour votre équipe",
+        envoyer(TypeNotification.RAPPEL_OBJECTIFS_N1, n1, "Rappel : objectifs " + exercice + " à fixer pour votre équipe",
                 gabarit("Objectifs " + exercice + " à finaliser", accroche, t.toString(), "Ouvrir mon équipe", base() + "/ui/equipe", "Rappel"));
     }
 
@@ -371,7 +384,7 @@ public class NotificationService {
          .append(TDN).append("<b>").append(total.getRestants()).append("</b></td>").append(TDN).append("<b>").append(total.getRetard()).append("</b></td>").append(TDN).append("<b>").append(total.getTaux()).append(" %</b></td></tr></table>");
         String accroche = "Bonjour " + prenom(rh) + ", voici où en est la fixation des objectifs " + exercice + " : <b>" + total.getSignees() + " fiche(s) signée(s) sur " + total.getEffectif()
                 + "</b>" + (total.getRetard() > 0 ? ", " + total.getRetard() + " en retard" : "") + ". Les N+1 concernés reçoivent leur propre rappel.";
-        envoyer(rh, "Fixation des objectifs " + exercice + " : point par direction",
+        envoyer(TypeNotification.RAPPEL_OBJECTIFS_DCHT, rh, "Fixation des objectifs " + exercice + " : point par direction",
                 gabarit("Fixation des objectifs " + exercice, accroche, t.toString(), "Voir le suivi", base() + "/ui/suiviObjectifs", "Synthèse"));
     }
 
@@ -389,7 +402,7 @@ public class NotificationService {
     }
 
     public void essaiOuverte(EvaluationEssai e) {
-        envoyer(e.getSalarie(), "Votre évaluation de " + quoi(e),
+        envoyer(TypeNotification.ESSAI_OUVERTE, e.getSalarie(), "Votre évaluation de " + quoi(e),
                 gabarit("Évaluation de " + quoi(e), "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(e.getEvaluateur()) + "</b> a ouvert votre évaluation de " + quoi(e) + ". Une fois transmise par votre N+1, vous pourrez en prendre connaissance, ajouter votre commentaire et la signer.",
                         fiche("Contrat", esc(e.getTypeLabel()), "Échéance", d(e.getEcheance()), "Évaluateur", nom(e.getEvaluateur())),
                         "Consulter mon évaluation", lienEssai(e), e.isFinStage() ? "Fin de stage" : e.isFinCdd() ? "Fin de CDD" : "Période d'essai"));
@@ -399,20 +412,20 @@ public class NotificationService {
     public void essaiTransmise(EvaluationEssai e, Users n2, Users directeur) {
         String corps = fiche("Collaborateur", nom(e.getSalarie()), "Contrat", esc(e.getTypeLabel()), "Échéance", d(e.getEcheance()), "Évaluateur", nom(e.getEvaluateur()),
                 "Proposition", decision(e));
-        envoyer(e.getSalarie(), "Votre évaluation de " + quoi(e) + " est à signer",
+        envoyer(TypeNotification.ESSAI_A_SIGNER, e.getSalarie(), "Votre évaluation de " + quoi(e) + " est à signer",
                 gabarit("Votre évaluation est à signer", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(e.getEvaluateur()) + "</b> a transmis votre évaluation de " + quoi(e) + ". Prenez-en connaissance, ajoutez votre commentaire si vous le souhaitez et signez-la.",
                         fiche("Contrat", esc(e.getTypeLabel()), "Échéance", d(e.getEcheance())), "Consulter et signer", lienEssai(e), "À signer"));
         if (directeur != null)
-            envoyer(directeur, "Avis du directeur à donner - " + quoi(e) + " de " + e.getSalarie().getNomComplet(),
+            envoyer(TypeNotification.ESSAI_AVIS_DIRECTEUR, directeur, "Avis du directeur à donner - " + quoi(e) + " de " + e.getSalarie().getNomComplet(),
                     gabarit("Une évaluation de " + quoi(e) + " attend votre avis", "Bonjour " + prenom(directeur) + ", <b>" + nom(e.getEvaluateur()) + "</b> a transmis l'évaluation (" + quoi(e) + ") de <b>" + nom(e.getSalarie()) + "</b>. Votre avis est requis avant la validation par la DCHT.",
                             corps, "Donner mon avis", lienEssai(e), "Avis du directeur"));
         if (n2 != null && (directeur == null || n2.getId() != directeur.getId()))
-            envoyer(n2, "Visa facultatif - " + quoi(e) + " de " + e.getSalarie().getNomComplet(),
+            envoyer(TypeNotification.ESSAI_VISA_N2, n2, "Visa facultatif - " + quoi(e) + " de " + e.getSalarie().getNomComplet(),
                     gabarit("Une évaluation de " + quoi(e) + " peut recevoir votre visa", "Bonjour " + prenom(n2) + ", l'évaluation (" + quoi(e) + ") de <b>" + nom(e.getSalarie()) + "</b> réalisée par <b>" + nom(e.getEvaluateur()) + "</b> peut recevoir votre visa (facultatif).",
                             corps, "Apposer mon visa", lienEssai(e), "Visa N+2"));
         if (directeur == null)
             for (Users rh : dcht())
-                envoyer(rh, "Évaluation de " + quoi(e) + " à valider : " + e.getSalarie().getNomComplet(),
+                envoyer(TypeNotification.ESSAI_A_VALIDER_DCHT, rh, "Évaluation de " + quoi(e) + " à valider : " + e.getSalarie().getNomComplet(),
                         gabarit("Évaluation de " + quoi(e) + " à valider", "Bonjour " + prenom(rh) + ", <b>" + nom(e.getEvaluateur()) + "</b> a transmis l'évaluation (" + quoi(e) + ") de <b>" + nom(e.getSalarie()) + "</b>. La direction n'a pas de directeur désigné : saisissez l'avis puis validez.",
                                 corps, "Examiner l'évaluation", lienEssai(e), "À valider"));
     }
@@ -423,13 +436,13 @@ public class NotificationService {
                 "Proposition", decision(e),
                 "Avis du directeur", esc(e.getAvisDirecteur()));
         for (Users rh : dcht())
-            envoyer(rh, "Évaluation de " + quoi(e) + " à valider : " + e.getSalarie().getNomComplet(),
+            envoyer(TypeNotification.ESSAI_A_VALIDER_DCHT, rh, "Évaluation de " + quoi(e) + " à valider : " + e.getSalarie().getNomComplet(),
                     gabarit("Évaluation de " + quoi(e) + " à valider", "Bonjour " + prenom(rh) + ", le directeur a donné son avis sur l'évaluation (" + quoi(e) + ") de <b>" + nom(e.getSalarie()) + "</b>. Elle attend votre validation.",
                             corps, "Examiner l'évaluation", lienEssai(e), "À valider"));
     }
 
     public void essaiRetournee(EvaluationEssai e) {
-        envoyer(e.getEvaluateur(), "Évaluation de " + quoi(e) + " retournée : " + e.getSalarie().getNomComplet(),
+        envoyer(TypeNotification.ESSAI_RETOURNEE, e.getEvaluateur(), "Évaluation de " + quoi(e) + " retournée : " + e.getSalarie().getNomComplet(),
                 gabarit("Évaluation retournée par la DCHT", "Bonjour " + prenom(e.getEvaluateur()) + ", la DCHT vous retourne l'évaluation (" + quoi(e) + ") de <b>" + nom(e.getSalarie()) + "</b>.",
                         fiche("Motif", esc(e.getMotifRetour())), "Corriger l'évaluation", lienEssai(e), "Retournée"));
     }
@@ -437,7 +450,7 @@ public class NotificationService {
     public void essaiValidee(EvaluationEssai e) {
         String corps = fiche("Décision", decision(e));
         for (Users u : new Users[]{e.getSalarie(), e.getEvaluateur()})
-            envoyer(u, "Évaluation de " + quoi(e) + " validée",
+            envoyer(TypeNotification.ESSAI_VALIDEE, u, "Évaluation de " + quoi(e) + " validée",
                     gabarit("Évaluation de " + quoi(e) + " validée", "Bonjour " + prenom(u) + ", la DCHT a validé l'évaluation (" + quoi(e) + ") de <b>" + nom(e.getSalarie()) + "</b>.",
                             corps, "Consulter l'évaluation", lienEssai(e), "Validée"));
     }
@@ -501,14 +514,14 @@ public class NotificationService {
             case Relance.RELANCE -> "Délai dépassé : merci de régulariser";
             default -> "Échéance proche";
         };
-        envoyer(dest, sujet, gabarit(titre, accroche, corps, "Ouvrir HRX", base() + "/ui/home", Relance.niveauLabel(max)));
+        envoyer(TypeNotification.ALERTES_ACTEUR, dest, sujet, gabarit(titre, accroche, corps, "Ouvrir HRX", base() + "/ui/home", Relance.niveauLabel(max)));
     }
 
     /** Copie au supérieur hiérarchique d'un acteur arrivé au niveau critique. */
     public void alertesCritiquesResponsable(Users chef, Users dest, List<Relance> l) {
         String accroche = "Bonjour " + prenom(chef) + ", malgré plusieurs relances, <b>" + nom(dest) + "</b> n'a pas réalisé les actions ci-dessous. "
                 + "La situation est critique : une fiche de non-conformité sera établie à son encontre.";
-        envoyer(chef, "CRITIQUE - actions en retard de " + dest.getNomComplet(),
+        envoyer(TypeNotification.ALERTES_CRITIQUES_RESPONSABLE, chef, "CRITIQUE - actions en retard de " + dest.getNomComplet(),
                 gabarit("Collaborateur en situation critique", accroche, tableAlertes(l, false), "Ouvrir HRX", base() + "/ui/home", "Critique"));
     }
 
@@ -525,7 +538,7 @@ public class NotificationService {
         t.append("</table>");
         String accroche = "Bonjour " + prenom(rh) + ", " + (m.size() > 1 ? m.size() + " responsables sont" : "un responsable est")
                 + " en situation critique après plusieurs relances restées sans effet. Une fiche de non-conformité est à établir pour chacun.";
-        envoyer(rh, "Fiches de non-conformité à établir : " + m.size() + " responsable(s)",
+        envoyer(TypeNotification.ALERTES_CRITIQUES_DCHT, rh, "Fiches de non-conformité à établir : " + m.size() + " responsable(s)",
                 gabarit("Responsables en situation critique", accroche, t.toString(), "Ouvrir HRX", base() + "/ui/home", "Non-conformité"));
     }
 
@@ -539,7 +552,7 @@ public class NotificationService {
                 ? "Bonjour " + prenom(u) + ", quelques mois après la formation <b>" + esc(c.getIntitule()) + "</b>, dites-nous ce qu'elle a changé dans votre poste : "
                   + "compétences mises en pratique, changements observés, impact sur l'activité. Votre supérieur hiérarchique complétera ensuite la fiche par son avis."
                 : "Bonjour " + prenom(u) + ", vous avez suivi la formation <b>" + esc(c.getIntitule()) + "</b>. Donnez votre avis à chaud : le questionnaire prend quelques minutes.";
-        envoyer(u, (relance ? "Rappel - " : "") + (c.isFroid() ? "Évaluation à froid : " : "Évaluation à chaud : ") + c.getIntitule(),
+        envoyer(TypeNotification.FORMATION_EVALUATION, u, (relance ? "Rappel - " : "") + (c.isFroid() ? "Évaluation à froid : " : "Évaluation à chaud : ") + c.getIntitule(),
                 gabarit(c.isFroid() ? "Évaluation à froid de votre formation" : "Votre avis sur la formation", accroche,
                         corps, "Répondre au questionnaire", base() + "/ui/questionnaire?id=" + c.getId(), relance ? "Rappel" : "Questionnaire"));
     }
@@ -548,7 +561,7 @@ public class NotificationService {
     public void avisFroidAttendu(EvalChaud c, Users collaborateur, Users n1, int reponseId) {
         String corps = fiche("Collaborateur", esc(collaborateur.getNomComplet()), "Formation", esc(c.getIntitule()),
                 "Organisme", esc(c.getOrganisme() == null || c.getOrganisme().isBlank() ? "—" : c.getOrganisme()));
-        envoyer(n1, "Avis attendu - évaluation à froid de " + collaborateur.getNomComplet(),
+        envoyer(TypeNotification.FORMATION_AVIS_FROID, n1, "Avis attendu - évaluation à froid de " + collaborateur.getNomComplet(),
                 gabarit("Votre avis sur l'efficacité de la formation", "Bonjour " + prenom(n1) + ", " + esc(collaborateur.getNomComplet())
                                 + " a rempli sa fiche d'évaluation à froid. Après un échange avec lui, donnez votre avis général sur l'efficacité de la formation et signez la fiche.",
                         corps, "Donner mon avis", base() + "/ui/questionnaire?rep=" + reponseId, "Avis attendu"));

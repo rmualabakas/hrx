@@ -206,6 +206,45 @@
                         </h:panelGroup>
                     </div>
                 </p:tab>
+                <p:tab title="Notifications" titleStyleClass="hx-tabs__title">
+                    <f:facet name="title"><i class="pi pi-envelope"></i> Notifications</f:facet>
+                    <p class="hx-tab__intro">Liste exhaustive des e-mails envoyés par HRX : cochez ceux qui sont déclenchés</p>
+                    <h:panelGroup id="notifPanel" layout="block" styleClass="hx-tab__body hx-notifs">
+                        <div class="hx-notifs__bar">
+                            <span><strong>#{appBean.nbNotificationsActives}</strong> notification(s) déclenchée(s) sur #{appBean.nbNotifications}</span>
+                            <span class="hx-notifs__bar-actions">
+                                <p:commandButton value="Tout cocher" icon="pi pi-check-square" styleClass="hx-btn-secondary hx-btn-sm" process=":tabsParam:notifPanel" update=":tabsParam:notifPanel"
+                                                 actionListener="#{appBean.cocherFamille(null, true)}"/>
+                                <p:commandButton value="Tout décocher" icon="pi pi-stop" styleClass="hx-btn-secondary hx-btn-sm" process=":tabsParam:notifPanel" update=":tabsParam:notifPanel"
+                                                 actionListener="#{appBean.cocherFamille(null, false)}"/>
+                            </span>
+                        </div>
+                        <p class="hx-field__help"><i class="pi pi-info-circle"></i> Une notification décochée n'est plus envoyée à personne ; l'action dans HRX se fait normalement.
+                            Les rappels et alertes automatiques dépendent en plus de l'onglet Relances. Les changements s'appliquent après « Enregistrer ».</p>
+                        <ui:repeat value="#{appBean.famillesNotification}" var="fam">
+                            <section class="hx-notifs__famille">
+                                <header class="hx-notifs__head">
+                                    <h4><i class="pi #{fam.icone}"></i> #{fam.libelle} <span class="hx-tabs__count">#{appBean.nbActives(fam)}/#{fam.types.size()}</span></h4>
+                                    <span>
+                                        <p:commandLink value="Tout cocher" process=":tabsParam:notifPanel" update=":tabsParam:notifPanel" actionListener="#{appBean.cocherFamille(fam, true)}"/> ·
+                                        <p:commandLink value="Tout décocher" process=":tabsParam:notifPanel" update=":tabsParam:notifPanel" actionListener="#{appBean.cocherFamille(fam, false)}"/>
+                                    </span>
+                                </header>
+                                <ul class="hx-notifs__liste">
+                                    <ui:repeat value="#{fam.types}" var="t">
+                                        <li class="#{appBean.notifCochees[t.code] ? '' : 'is-off'}">
+                                            <p:selectBooleanCheckbox id="nf" value="#{appBean.notifCochees[t.code]}">
+                                                <p:ajax process="@this" update=":tabsParam:notifPanel"/>
+                                            </p:selectBooleanCheckbox>
+                                            <p:outputLabel for="nf" value="#{t.libelle}" styleClass="hx-notifs__lib"/>
+                                            <span class="hx-notifs__dest"><i class="pi pi-user"></i> #{t.destinataire}</span>
+                                        </li>
+                                    </ui:repeat>
+                                </ul>
+                            </section>
+                        </ui:repeat>
+                    </h:panelGroup>
+                </p:tab>
                 <p:tab title="Évaluations" titleStyleClass="hx-tabs__title">
                     <f:facet name="title"><i class="pi pi-star"></i> Évaluations</f:facet>
                     <p class="hx-tab__intro">Période d'essai des recrues, durée des stages et seuil d'atteinte des objectifs</p>
