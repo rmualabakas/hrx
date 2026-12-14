@@ -576,6 +576,7 @@ public class PeriodeEssaiService {
                 throw new IllegalArgumentException("La nouvelle échéance dépasse la date limite légale du contrat (" + e.getDateLimiteContrat().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")");
         }
         e.setStatut(EvaluationEssai.TRANSMISE); e.setDateTransmission(new Date()); e.setMotifRetour(null);
+        e.setTransmisPar(em.getReference(Users.class, acteur.getId()));
         e.setVisaN2(null); e.setN2(null); e.setDateVisaN2(null);
         e.setAvisDirecteur(null); e.setDirecteur(null); e.setDateAvisDirecteur(null);
         if (e.getDateEntretien() == null) e.setDateEntretien(LocalDate.now());
@@ -662,6 +663,50 @@ public class PeriodeEssaiService {
             }
             default -> { return null; }
         }
+    }
+
+    public static final String REV_EVALUATION = "EVALUATION", REV_AVIS = "AVIS", REV_VISA = "VISA";
+
+    /**
+     * Ce que l'intérim du titulaire a fait sur cette évaluation pendant son absence et que le titulaire peut réviser
+     * (avant validation DCHT) : {@link #REV_EVALUATION}, {@link #REV_AVIS}, {@link #REV_VISA}, ou null.
+     */
+    public String revisableApresInterim(EvaluationEssai e, Users titulaire) {
+        EvaluationEssai x = e == null ? null : em.find(EvaluationEssai.class, e.getId());
+        if (x == null || titulaire == null || !x.isTransmise()) return null;
+        int t = titulaire.getId();
+        if (x.getEvaluateur() != null && x.getEvaluateur().getId() == t && x.getTransmisPar() != null
+                && conges.aRemplace(x.getTransmisPar().getId(), t, x.getDateTransmission())) return REV_EVALUATION;
+        Users dir = directeurAttendu(x);
+        if (dir != null && dir.getId() == t && x.getDirecteur() != null && conges.aRemplace(x.getDirecteur().getId(), t, x.getDateAvisDirecteur())) return REV_AVIS;
+        Users ev = x.getEvaluateur() == null ? null : em.find(Users.class, x.getEvaluateur().getId());
+        if (ev != null && ev.getSuperieurHierarchique() != null && ev.getSuperieurHierarchique().getId() == t
+                && x.getN2() != null && conges.aRemplace(x.getN2().getId(), t, x.getDateVisaN2())) return REV_VISA;
+        return null;
+    }
+
+    /**
+     * Retour d'absence : le titulaire révise ce que son intérim a fait. L'évaluation transmise par l'intérim revient « en cours »
+     * chez l'évaluateur (avis, visa et signature du collaborateur, fondés sur elle, sont retirés) ; un avis ou un visa donné par
+     * l'intérim est retiré pour être donné de nouveau.
+     */
+    public EvaluationEssai reviserApresInterim(EvaluationEssai e, Users titulaire) {
+        String quoi = revisableApresInterim(e, titulaire);
+        if (quoi == null) refuser("Rien à réviser : seule la personne remplacée peut revoir ce que son intérim a fait pendant son absence, avant la validation DCHT");
+        EvaluationEssai x = em.find(EvaluationEssai.class, e.getId());
+        switch (quoi) {
+            case REV_EVALUATION -> {
+                x.setStatut(EvaluationEssai.EN_COURS); x.setDateTransmission(null); x.setTransmisPar(null);
+                x.setVisaN2(null); x.setN2(null); x.setDateVisaN2(null);
+                x.setAvisDirecteur(null); x.setDirecteur(null); x.setDateAvisDirecteur(null);
+                x.setDateSignatureSalarie(null);
+                x.setMotifRetour("Rouverte par " + titulaire.getNomComplet() + " à son retour d'absence, pour révision de l'évaluation faite par son intérim");
+            }
+            case REV_AVIS -> { x.setAvisDirecteur(null); x.setDirecteur(null); x.setDateAvisDirecteur(null); }
+            default -> { x.setVisaN2(null); x.setN2(null); x.setDateVisaN2(null); }
+        }
+        x.setDateMaj(new Date());
+        return em.merge(x);
     }
 
     public EvaluationEssai retourner(EvaluationEssai e, String motif, Users acteur) {

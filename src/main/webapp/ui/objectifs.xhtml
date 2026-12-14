@@ -20,6 +20,8 @@
 
     <ui:define name="content">
         <h:form id="frmFiche" prependId="false">
+            <ui:fragment rendered="#{not empty objectifsView.signeeParMonInterim}"><div class="hx-cg__bandeau"><i class="pi pi-history"></i> <b>De retour :</b> #{objectifsView.signeeParMonInterim}, votre intérim, a signé cette fiche à votre place pendant votre absence.
+                #{objectifsView.peutRouvrir ? 'Pour la réviser, utilisez « Rouvrir la fiche » : les signatures sont annulées et la fiche repasse par le collaborateur.' : 'Elle n\'est plus modifiable (évaluation de l\'exercice déjà engagée).'}</div></ui:fragment>
             <ui:fragment rendered="#{objectifsView.interimN1}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{objectifsView.salarie.superieurHierarchique.nomComplet} (N+1)</b>, absent(e) : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
             <div class="hx-page-head">
                 <div>

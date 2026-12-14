@@ -104,6 +104,11 @@
         <!-- Fiche -->
         <ui:fragment rendered="#{not empty periodeEssaiView.id}">
             <h:form id="frmEssai" prependId="false">
+                <ui:fragment rendered="#{not empty periodeEssaiView.revisionApresInterim}"><div class="hx-cg__bandeau"><i class="pi pi-history"></i> <b>De retour :</b> #{periodeEssaiView.revisionLibelle}
+                    <p:commandButton value="#{periodeEssaiView.revisionApresInterim eq 'EVALUATION' ? 'Reprendre l\'évaluation' : (periodeEssaiView.revisionApresInterim eq 'AVIS' ? 'Réviser l\'avis' : 'Réviser le visa')}" icon="pi pi-replay"
+                                     styleClass="ui-button-outlined" style="margin-left:10px" action="#{periodeEssaiView.reviserApresInterim}" update="@form :globalGrowl" process="@this">
+                        <p:confirm header="Réviser" message="Retirer ce que votre intérim a fait sur cette évaluation ? L'opération est tracée." icon="pi pi-exclamation-triangle"/>
+                    </p:commandButton></div></ui:fragment>
                 <ui:fragment rendered="#{not empty periodeEssaiView.interimDe}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{periodeEssaiView.interimDe}</b>, absent(e) : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
                 <div class="hx-page-head">
                     <div>
@@ -127,7 +132,7 @@
 
                 <ui:fragment rendered="#{not empty periodeEssaiView.courant}">
                     <ui:fragment rendered="#{periodeEssaiView.courant.enCours and not empty periodeEssaiView.courant.motifRetour}">
-                        <div class="hx-alert hx-alert--warn"><i class="pi pi-exclamation-triangle"></i><div><strong>Retournée par la DCHT</strong><span>#{periodeEssaiView.courant.motifRetour}</span></div></div>
+                        <div class="hx-alert hx-alert--warn"><i class="pi pi-exclamation-triangle"></i><div><strong>#{periodeEssaiView.courant.motifRetour.startsWith('Rouverte par') ? 'Reprise au retour d\'absence' : 'Retournée par la DCHT'}</strong><span>#{periodeEssaiView.courant.motifRetour}</span></div></div>
                     </ui:fragment>
 
                     <ol class="hx-essai-circuit" aria-label="Circuit de l'évaluation">

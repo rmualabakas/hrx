@@ -262,6 +262,15 @@ public class ObjectifsView implements Serializable {
         if (n1 || hierarchie || dcht) return true;
         return moi && o.isParSalarie() && o.isPropose();
     }
+    /** De retour d'absence : nom de l'intérim qui a signé cette fiche à ma place (N+1), si je peux la rouvrir ; sinon null. */
+    public String getSigneeParMonInterim() {
+        if (fiche == null || !n1 || moi || fiche.getSignataireN1() == null || fiche.getDateSignatureN1() == null) return null;
+        Users me = loginBean.getUsers();
+        if (fiche.getSignataireN1().getId() == me.getId()) return null;
+        try {
+            return conges.aRemplace(fiche.getSignataireN1().getId(), me.getId(), fiche.getDateSignatureN1()) ? fiche.getSignataireN1().getNomComplet() : null;
+        } catch (Exception ex) { return null; }
+    }
     public boolean isPeutRouvrir() { return isFigee() && !isVerrouEvaluation() && (n1 || hierarchie || dcht) && !moi; }
     /** Supérieur au-dessus du N+1 (ou responsable de l'entité) qui valide et signe à sa place. */
     public boolean isALaPlaceDuN1() { return hierarchie && !n1 && !moi; }

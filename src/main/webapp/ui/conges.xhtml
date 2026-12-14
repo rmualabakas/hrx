@@ -34,11 +34,11 @@
                     <section class="hx-card hx-cg__interim">
                         <div class="hx-card__body">
                             <h3 class="hx-section-title"><i class="pi pi-history"></i> Traité par votre intérim pendant votre absence</h3>
-                            <p class="hx-muted" style="margin:0 0 10px">Vous pouvez revoir ces fiches et les réviser tant que la DCHT ne les a pas validées.</p>
+                            <p class="hx-muted" style="margin:0 0 10px">Vous pouvez revoir ces fiches et les réviser : évaluations tant que la DCHT ne les a pas validées, fiches d'objectifs en les rouvrant.</p>
                             <ul class="hx-cg__liste">
                                 <ui:repeat value="#{congesView.fichesARevoir}" var="ev">
-                                    <li><a href="#{request.contextPath}/ui/fiche?id=#{ev.id}">Évaluation de #{ev.salarie.nomComplet}</a>
-                                        <small class="hx-muted">#{ev.statutLabel}</small></li>
+                                    <li><a href="#{request.contextPath}#{ev.lien}">#{ev.libelle}</a>
+                                        <small class="hx-muted">#{ev.etat}</small></li>
                                 </ui:repeat>
                             </ul>
                         </div>

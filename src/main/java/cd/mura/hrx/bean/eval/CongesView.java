@@ -44,7 +44,7 @@ public class CongesView implements Serializable {
     /** Actions en attente, par congé dont j'assure l'intérim. */
     @Getter private Map<Integer, List<Attendu>> actionsInterim = new HashMap<>();
     /** De retour d'absence : fiches sur lesquelles mon intérim a agi, à revoir. */
-    @Getter private List<cd.mura.hrx.entity.eval.Evaluation> fichesARevoir = List.of();
+    @Getter private List<CongeService.ARevoir> fichesARevoir = List.of();
 
     // formulaire
     @Getter @Setter private Integer editId;
@@ -69,7 +69,7 @@ public class CongesView implements Serializable {
         congesTous = dcht ? service.congesRecents() : List.of();
         interims = service.interimsEnCours(me.getId());
         interimsAVenir = service.interimsAVenir(me.getId());
-        fichesARevoir = service.traiteesParInterim(me.getId());
+        fichesARevoir = service.aRevoir(me.getId());
         actionsInterim = new HashMap<>();
         if (!interims.isEmpty()) {
             Map<Integer, Conge> parAbsent = new HashMap<>();

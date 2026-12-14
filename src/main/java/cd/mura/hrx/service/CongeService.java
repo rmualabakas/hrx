@@ -88,6 +88,52 @@ public class CongeService {
         return l;
     }
 
+    /** Élément traité par l'intérim pendant une absence, que le titulaire peut revoir à son retour. */
+    public static final class ARevoir implements java.io.Serializable {
+        private final String libelle, lien, etat;
+        public ARevoir(String libelle, String lien, String etat) { this.libelle = libelle; this.lien = lien; this.etat = etat; }
+        public String getLibelle() { return libelle; }
+        public String getLien() { return lien; }
+        public String getEtat() { return etat; }
+    }
+
+    /**
+     * Tout ce que l'intérim a fait à la place du titulaire pendant ses absences des 90 derniers jours et qui reste révisable :
+     * évaluations annuelles et de fin d'essai non validées, fiches d'objectifs signées par l'intérim.
+     */
+    public List<ARevoir> aRevoir(int titulaireId) {
+        List<ARevoir> l = new ArrayList<>();
+        for (cd.mura.hrx.entity.eval.Evaluation e : traiteesParInterim(titulaireId))
+            l.add(new ARevoir("Évaluation de " + e.getSalarie().getNomComplet(), "/ui/fiche?id=" + e.getId(), e.getStatutLabel()));
+        Set<Integer> essais = new HashSet<>(), fiches = new HashSet<>();
+        for (Conge c : congesInterimRecents(titulaireId)) {
+            Date de = java.sql.Timestamp.valueOf(c.getDebut().atStartOfDay()), a = java.sql.Timestamp.valueOf(c.getFin().plusDays(1).atStartOfDay());
+            int i = c.getInterim().getId();
+            for (cd.mura.hrx.entity.eval.EvaluationEssai e : em.createQuery("""
+                    select e from EvaluationEssai e join fetch e.salarie where e.statut = 'TRANSMISE' and (
+                       (e.transmisPar.id = :i and e.evaluateur.id = :t and e.dateTransmission >= :de and e.dateTransmission < :a)
+                    or (e.directeur.id = :i and e.dateAvisDirecteur >= :de and e.dateAvisDirecteur < :a)
+                    or (e.n2.id = :i and e.dateVisaN2 >= :de and e.dateVisaN2 < :a))""", cd.mura.hrx.entity.eval.EvaluationEssai.class)
+                    .setParameter("i", i).setParameter("t", titulaireId).setParameter("de", de).setParameter("a", a).getResultList())
+                if (essais.add(e.getId()))
+                    l.add(new ARevoir("Évaluation (" + e.getTypeLabel() + ") de " + e.getSalarie().getNomComplet(), "/ui/periodeEssai?id=" + e.getId(), e.getStatutLabel()));
+            for (cd.mura.hrx.entity.eval.FicheObjectifs f : em.createQuery("""
+                    select f from FicheObjectifs f join fetch f.salarie where f.signataireN1.id = :i and f.salarie.superieurHierarchique.id = :t
+                    and f.dateSignatureN1 >= :de and f.dateSignatureN1 < :a""", cd.mura.hrx.entity.eval.FicheObjectifs.class)
+                    .setParameter("i", i).setParameter("t", titulaireId).setParameter("de", de).setParameter("a", a).getResultList())
+                if (fiches.add(f.getId()))
+                    l.add(new ARevoir("Objectifs " + f.getExercice() + " de " + f.getSalarie().getNomComplet(),
+                            "/ui/objectifs?salarie=" + f.getSalarie().getId() + "&exercice=" + f.getExercice(), f.isSignee() ? "Signée par votre intérim" : "Validée par votre intérim"));
+        }
+        return l;
+    }
+
+    /** Absences des 90 derniers jours, commencées, avec un intérim désigné. */
+    private List<Conge> congesInterimRecents(int titulaireId) {
+        return em.createQuery("select c from Conge c where c.salarie.id = :t and c.annule = false and c.interim is not null and c.fin >= :d and c.debut <= :j", Conge.class)
+                .setParameter("t", titulaireId).setParameter("d", LocalDate.now().minusDays(90)).setParameter("j", LocalDate.now()).getResultList();
+    }
+
     /** Congés en cours dont la personne assure l'intérim. */
     public List<Conge> interimsEnCours(int acteurId) {
         LocalDate j = LocalDate.now();

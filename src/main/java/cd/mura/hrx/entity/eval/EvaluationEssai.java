@@ -115,6 +115,8 @@ public class EvaluationEssai implements Serializable {
     @Column(name = "cree_par") private int creePar;
     @Column(name = "date_creation") @Temporal(TemporalType.TIMESTAMP) private Date dateCreation = new Date();
     @Column(name = "date_transmission") @Temporal(TemporalType.TIMESTAMP) private Date dateTransmission;
+    /** Personne qui a transmis l'évaluation (l'évaluateur ou son intérim) : permet à l'évaluateur de retour d'absence de la réviser. */
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "transmis_par_id") private Users transmisPar;
     @Column(name = "date_validation") @Temporal(TemporalType.TIMESTAMP) private Date dateValidation;
     @Column(name = "date_maj") @Temporal(TemporalType.TIMESTAMP) private Date dateMaj;
 

@@ -350,6 +350,41 @@ public class PeriodeEssaiView implements Serializable {
         } catch (Exception ex) { error("Validation impossible", cause(ex)); chargerFiche(); }
     }
 
+    // retour d'absence : révision de ce que l'intérim a fait
+
+    private Integer revisionPour; private String revision;
+    /** EVALUATION, AVIS ou VISA si mon intérim a agi à ma place sur cette fiche pendant mon absence (révisable), sinon null. */
+    public String getRevisionApresInterim() {
+        if (courant == null) return null;
+        if (revisionPour == null || revisionPour != courant.getId()) {
+            revisionPour = courant.getId();
+            try { revision = service.revisableApresInterim(courant, moi()); } catch (Exception ex) { revision = null; }
+        }
+        return revision;
+    }
+    public String getRevisionLibelle() {
+        String r = getRevisionApresInterim();
+        if (r == null) return "";
+        return switch (r) {
+            case PeriodeEssaiService.REV_EVALUATION -> "votre intérim a transmis cette évaluation pendant votre absence. Vous pouvez la reprendre : elle revient « en cours » chez vous, et l'avis, le visa et la signature déjà donnés sont retirés.";
+            case PeriodeEssaiService.REV_AVIS -> "votre intérim a donné l'avis du directeur pendant votre absence. Vous pouvez le retirer pour donner le vôtre.";
+            default -> "votre intérim a visé cette évaluation pendant votre absence. Vous pouvez retirer son visa pour donner le vôtre.";
+        };
+    }
+    public void reviserApresInterim() {
+        String r = getRevisionApresInterim();
+        if (r == null) return;
+        try {
+            service.reviserApresInterim(courant, moi());
+            revisionPour = null;
+            chargerFiche();
+            auditService.updated("Évaluations", "EvaluationEssai", courant.getId(), "Révision au retour d'absence (" + r.toLowerCase() + " de l'intérim)", courant.getSalarie().getNomComplet());
+            cd.mura.hrx.utils.Dialogue.succes("Révision ouverte", PeriodeEssaiService.REV_EVALUATION.equals(r)
+                    ? "L'évaluation est de nouveau en cours : corrigez-la puis transmettez-la."
+                    : "La saisie est retirée : vous pouvez maintenant donner la vôtre.");
+        } catch (Exception ex) { error("Révision impossible", cause(ex)); revisionPour = null; chargerFiche(); }
+    }
+
     public void retourner() {
         if (!isPeutValider()) return;
         try {
