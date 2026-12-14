@@ -140,8 +140,20 @@ public class AuditService implements Serializable {
         return null;
     }
 
+    @jakarta.annotation.Resource
+    private jakarta.transaction.TransactionSynchronizationRegistry transactions;
+
     private void persistQuietly(UserLog logEntry) {
         try {
+            // Dans une transaction active (action métier) : même transaction. Une transaction séparée attendrait
+            // le verrou de la ligne users de l'acteur si l'action vient de la modifier (ex. accepter son ajout à une
+            // équipe), jusqu'au délai d'attente de la base (50 s), puis l'entrée serait perdue.
+            if (logEntry.isSuccess() && transactions != null
+                    && transactions.getTransactionStatus() == jakarta.transaction.Status.STATUS_ACTIVE
+                    && userLogDAO.schemaControle()) {
+                userLogDAO.persistDansTransaction(logEntry);
+                return;
+            }
             userLogDAO.persist(logEntry);
         } catch (Exception e) {
             log.warn("Impossible d'enregistrer le journal utilisateur", e);

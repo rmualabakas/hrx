@@ -34,6 +34,22 @@ public class UserLogDAO implements Serializable {
         return log;
     }
 
+    /**
+     * Écrit l'entrée dans la transaction de l'action journalisée. Évite l'attente de verrou d'une transaction
+     * séparée quand l'action vient de modifier la ligne users de l'acteur (clé étrangère user_log.user_id) ;
+     * l'entrée n'est conservée que si l'action est validée. Pas de flush : l'écriture part avec la validation.
+     */
+    @TransactionAttribute(TransactionAttributeType.MANDATORY)
+    public void persistDansTransaction(UserLog log) {
+        normalizeForDatabase(log, detailsColumnWide);
+        entityManager.persist(log);
+    }
+
+    /** Vrai une fois la colonne details contrôlée (le contrôle peut modifier la table : jamais dans une transaction métier). */
+    public boolean schemaControle() {
+        return schemaChecked;
+    }
+
     public List<UserLog> findRecent(int max) {
         return entityManager
                 .createQuery("SELECT l FROM UserLog l ORDER BY l.actionAt DESC", UserLog.class)
