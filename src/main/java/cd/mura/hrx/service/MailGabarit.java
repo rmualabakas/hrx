@@ -29,6 +29,11 @@ public final class MailGabarit {
      * @param badge      petite mention au-dessus du titre (texte brut), ou null
      */
     public static String page(String titre, String accroche, String corps, String ctaLibelle, String ctaUrl, String badge) {
+        return page(titre, accroche, corps, ctaLibelle, ctaUrl, badge, null);
+    }
+
+    /** Idem, avec l'adresse de l'application rappelée dans le pied de page ({@code urlApp} null ou vide : non affichée). */
+    public static String page(String titre, String accroche, String corps, String ctaLibelle, String ctaUrl, String badge, String urlApp) {
         StringBuilder h = new StringBuilder(8_000);
         h.append("<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
          .append("<meta name=\"color-scheme\" content=\"light\"><meta name=\"supported-color-schemes\" content=\"light\"><title>").append(esc(titre)).append("</title>")
@@ -70,7 +75,13 @@ public final class MailGabarit {
         h.append("<table role=\"presentation\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:600px;\"><tr>")
          .append("<td class=\"hx-pad\" align=\"center\" style=\"padding:18px 40px 0 40px;font-family:").append(FONT).append(";font-size:11.5px;line-height:18px;color:").append(MUTED).append(";\">")
          .append("<p style=\"margin:0 0 6px 0;\">Message automatique envoyé par HRX le ").append(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
-         .append(". Merci de ne pas y répondre : la suite se passe dans l’application.</p>")
+         .append(". Merci de ne pas y répondre : la suite se passe dans l’application.</p>");
+        if (urlApp != null && !urlApp.isBlank()) {
+            String u = urlApp.trim();
+            h.append("<p style=\"margin:0 0 6px 0;\">Accéder à HRX : <a href=\"").append(escAttr(u)).append("\" target=\"_blank\" style=\"color:").append(PRIMARY)
+             .append(";text-decoration:none;word-break:break-all;\">").append(esc(u.replaceFirst("^https?://", ""))).append("</a></p>");
+        }
+        h
          .append("<p style=\"margin:0 0 6px 0;\">Ce message est confidentiel. Si vous l’avez reçu par erreur, merci de le supprimer.</p>")
          .append("<p style=\"margin:0;color:#8A9BA8;\">© ").append(LocalDate.now().getYear()).append(" BGFIBank RDC · Direction du Capital Humain et de la Transformation</p>")
          .append("</td></tr></table>");

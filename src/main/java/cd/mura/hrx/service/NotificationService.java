@@ -50,7 +50,8 @@ public class NotificationService {
 
     /** Page HTML commune : logo et titre centrés, texte aéré, un bouton, pied discret (voir {@link MailGabarit}). */
     private String gabarit(String titre, String accroche, String corps, String ctaLibelle, String ctaUrl, String badge) {
-        return MailGabarit.page(titre, accroche, corps, ctaLibelle, ctaUrl, badge);
+        String app = base();
+        return MailGabarit.page(titre, accroche, corps, ctaLibelle, ctaUrl, badge, app.isEmpty() ? null : app + "/");
     }
 
     /** Petit tableau clé / valeur. */
