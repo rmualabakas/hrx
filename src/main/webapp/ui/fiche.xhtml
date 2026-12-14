@@ -62,7 +62,7 @@
             <!-- Enregistrement automatique du brouillon en arrière-plan (évite toute perte de saisie) -->
             <ui:fragment rendered="#{ficheView.autoSaveActif}">
                 <p:remoteCommand name="hxBrouillonSave" action="#{ficheView.enregistrerAuto}" process="@form"
-                                 global="false" oncomplete="hxAutosave.saved()" onerror="hxAutosave.failed()"/>
+                                 global="false" oncomplete="if (args &amp;&amp; args.autosaveKo) hxAutosave.failed(); else hxAutosave.saved();" onerror="hxAutosave.failed()"/>
                 <div id="hxAutosaveTag" class="hx-autosave" aria-live="polite" style="display:none"></div>
                 <script type="text/javascript">
                     window.hxAutosave = window.hxAutosave || {};

@@ -52,6 +52,7 @@ public class SuiviEvaluationsView implements Serializable {
     @EJB private ObjectifDAO objectifDAO;
     @EJB private EvaluationService service;
     @EJB private NotificationService notifications;
+    @EJB private cd.mura.hrx.service.OrganisationService organisation;
 
     /** Une ligne = un collaborateur évaluable (avec ou sans fiche) ou une fiche d'un compte devenu non évaluable. */
     @Getter
@@ -112,6 +113,9 @@ public class SuiviEvaluationsView implements Serializable {
 
     private Users moi;
     private boolean dcht;
+    /** Vue complète (DCHT, anomalies) ; sinon seulement l'équipe de l'utilisateur, à tous les niveaux. */
+    private boolean toutVoir;
+    private Set<Integer> perimetre = Set.of();
     private List<Campagne> campagnes = new ArrayList<>();
     private Integer campagneId;
     private Campagne campagne;
@@ -132,6 +136,8 @@ public class SuiviEvaluationsView implements Serializable {
     public void init() {
         moi = loginBean.getUsers();
         dcht = (moi.getProfil() != null && moi.getProfil().getId() == 1) || privilegeBean.hasPrivilege("EVAL_DCHT");
+        toutVoir = dcht || privilegeBean.hasPrivilege("EVAL_ANOM");
+        if (!toutVoir) perimetre = organisation.descendants(moi.getId());
         campagnes = campagneDAO.findAll();
         String p = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap().get("campagne");
         if (p != null && !p.isBlank()) { try { campagneId = Integer.valueOf(p); } catch (NumberFormatException ignored) { } }
@@ -152,7 +158,9 @@ public class SuiviEvaluationsView implements Serializable {
         Map<Integer, Users> parId = new HashMap<>();
         for (Users u : actifs) parId.put(u.getId(), u);
         Map<Integer, Evaluation> fiches = new HashMap<>();
-        for (Evaluation e : evaluationDAO.findByCampagneAvecObjectifs(campagne.getId())) fiches.put(e.getSalarie().getId(), e);
+        if (!toutVoir) actifs.removeIf(u -> !perimetre.contains(u.getId()));
+        for (Evaluation e : evaluationDAO.findByCampagneAvecObjectifs(campagne.getId()))
+            if (toutVoir || perimetre.contains(e.getSalarie().getId())) fiches.put(e.getSalarie().getId(), e);
         Map<Integer, FicheObjectifs> obj = new HashMap<>();
         List<Integer> ids = new ArrayList<>(parId.keySet()); ids.addAll(fiches.keySet());
         for (FicheObjectifs f : objectifDAO.findFiches(campagne.getExercice(), ids.stream().distinct().toList())) obj.put(f.getSalarie().getId(), f);
@@ -258,8 +266,12 @@ public class SuiviEvaluationsView implements Serializable {
     public int getTaux() { long b = getBase(); return b == 0 ? 0 : (int) Math.round(100.0 * getNbValidees() / b); }
     public int pct(long v) { long b = getBase(); return b == 0 ? 0 : (int) Math.round(100.0 * v / b); }
     /** Nombre attendu saisi, ou nombre de fiches ouvertes s'il est plus grand. */
-    public long getBase() { return campagne == null ? 0 : Math.max(campagne.getEffectifAttendu(), getNbIntegrees()); }
-    public long getRestantes() { return campagne == null ? 0 : Math.max(0, campagne.getEffectifAttendu() - getNbIntegrees()); }
+    public long getBase() { return campagne == null ? 0 : Math.max(effectifAttendu(), getNbIntegrees()); }
+    public long getRestantes() { return campagne == null ? 0 : Math.max(0, effectifAttendu() - getNbIntegrees()); }
+    /** Effectif attendu de la campagne pour la DCHT ; pour une équipe, ses collaborateurs évaluables. */
+    public long getEffectif() { return campagne == null ? 0 : effectifAttendu(); }
+    private long effectifAttendu() { return toutVoir ? campagne.getEffectifAttendu() : lignes.stream().filter(l -> l.getSalarie().getEvaluable() == 1).count(); }
+    public boolean isToutVoir() { return toutVoir; }
 
     // actions
 

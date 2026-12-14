@@ -273,7 +273,7 @@ public class ObjectifsView implements Serializable {
     }
     public boolean isPeutRouvrir() { return isFigee() && !isVerrouEvaluation() && (n1 || hierarchie || dcht) && !moi; }
     /** Supérieur au-dessus du N+1 (ou responsable de l'entité) qui valide et signe à sa place. */
-    public boolean isALaPlaceDuN1() { return hierarchie && !n1 && !moi; }
+    public boolean isALaPlaceDuN1() { return hierarchie && !n1 && !moi && !interimN1; }
     public boolean isLectureSeule() { return !isPeutFixer() && !isPeutProposer(); }
 
     // lecture

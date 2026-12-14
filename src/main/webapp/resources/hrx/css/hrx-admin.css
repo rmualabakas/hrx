@@ -2675,3 +2675,7 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-cg__bandeau { margin:0 0 14px; padding:10px 14px; border-radius:8px; background:#fdf3e1; border:1px solid #f0d9a8; color:#7a5a12; font-size:.92rem; }
 .hx-cg__bandeau .pi { margin-right:6px; }
 .hx-rh__bandeau { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:#eef4fa; border-color:#cddcea; color:#1f3b57; }
+
+/* Pastille « Intérim » des tâches dues au titre d'un intérim (tableau de bord) */
+.hx-badge--interim{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;vertical-align:middle;background:#fff4e0;color:#9a5b00;border:1px solid #f1c27a}
+.hx-badge--interim .pi{font-size:10px}

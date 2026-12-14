@@ -16,6 +16,7 @@
                 <div>
                     <h2>Suivi des évaluations</h2>
                     <p>Où en est chaque fiche, qui doit agir et ce qui bloque. Les lignes en anomalie sont signalées (pas de N+1, pas d'objectifs, retard, fiche incomplète).</p>
+                    <ui:fragment rendered="#{not suiviEvaluationsView.toutVoir}"><p class="hx-muted"><i class="pi pi-users"></i> Vous voyez les collaborateurs de votre équipe (directs et indirects).</p></ui:fragment>
                 </div>
                 <div class="hx-page-head__actions">
                     <p:selectOneMenu id="selCamp" value="#{suiviEvaluationsView.campagneId}" styleClass="hx-select-inline" converter="jakarta.faces.Integer">
@@ -33,7 +34,7 @@
                 <ui:fragment rendered="#{not empty suiviEvaluationsView.campagne}">
                     <!-- Indicateurs -->
                     <section class="hx-grid hx-grid--kpi hx-kpis-compact hx-suivi__kpis" aria-label="Indicateurs de la campagne">
-                        <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-users"></i> Population</span><span class="hx-kpi__value">#{suiviEvaluationsView.nbTotal}</span><span class="hx-kpi__delta">#{suiviEvaluationsView.campagne.effectifAttendu} attendues · #{suiviEvaluationsView.nbIntegrees} intégrées</span></div>
+                        <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-users"></i> Population</span><span class="hx-kpi__value">#{suiviEvaluationsView.nbTotal}</span><span class="hx-kpi__delta">#{suiviEvaluationsView.effectif} attendues · #{suiviEvaluationsView.nbIntegrees} intégrées</span></div>
                         <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-user-plus"></i> Non intégrées</span><span class="hx-kpi__value #{suiviEvaluationsView.nbNonIntegrees gt 0 ? 'hx-kpi__value--gold' : ''}">#{suiviEvaluationsView.nbNonIntegrees}</span><span class="hx-kpi__delta">évaluables sans fiche</span></div>
                         <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-user-edit"></i> En auto-évaluation</span><span class="hx-kpi__value">#{suiviEvaluationsView.nbAutoEval}</span><span class="hx-kpi__delta">chez le collaborateur</span></div>
                         <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-inbox"></i> Chez le N+1</span><span class="hx-kpi__value">#{suiviEvaluationsView.nbChezN1}</span><span class="hx-kpi__delta">à évaluer</span></div>
@@ -55,7 +56,7 @@
                                 <span><i class="seg--eval"></i>#{suiviEvaluationsView.nbAValider} à valider</span>
                                 <span><i class="seg--sub"></i>#{suiviEvaluationsView.nbChezN1} à évaluer</span>
                                 <span><i class="seg--init"></i>#{suiviEvaluationsView.nbAutoEval} en auto-évaluation</span>
-                                <span class="hx-campaign__rest"><i class="seg--rest"></i>#{suiviEvaluationsView.restantes} non initiées sur #{suiviEvaluationsView.campagne.effectifAttendu} attendues</span>
+                                <span class="hx-campaign__rest"><i class="seg--rest"></i>#{suiviEvaluationsView.restantes} non initiées sur #{suiviEvaluationsView.effectif} attendues</span>
                             </div>
                         </div>
                     </div>

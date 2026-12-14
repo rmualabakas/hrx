@@ -263,7 +263,20 @@ public class FicheView implements Serializable {
      * responsable direct et des collaborateurs directs de l'évalué, rapprochés sémantiquement par l'agent automatisé. Les valeurs
      * proposées restent modifiables et doivent être vérifiées avant soumission ; les lignes déjà renseignées ne sont jamais écrasées.
      */
+    /** Préremplissage par l'agent : aucune erreur ne doit faire tomber la fiche (message, fiche relue en base). */
     public void preremplirDepuisLies() {
+        try { preremplir(); }
+        catch (Exception ex) {
+            java.util.logging.Logger.getLogger(FicheView.class.getName()).log(java.util.logging.Level.WARNING,
+                    "HRX préremplissage de la fiche " + (e == null ? "?" : e.getId()), ex);
+            suggereesParIA.clear();
+            try { e = service.charger(e.getId()); photographierCommentaires(); } catch (Exception ignored) { }
+            Throwable c = ex; while (c.getCause() != null && c.getCause() != c) c = c.getCause();
+            error("Préremplissage impossible", "Vos saisies n'ont pas été modifiées. " + (c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage()));
+        }
+    }
+
+    private void preremplir() {
         if (!isPeutPreremplirIA()) { error("Préremplissage impossible", "Il n'est possible que pendant votre propre auto-évaluation."); return; }
         cd.mura.hrx.entity.config.App app = appDAO.findFirst();
         Users s = e.getSalarie();
@@ -311,9 +324,8 @@ public class FicheView implements Serializable {
                     s.getNomComplet() + " : " + remplis + " objectif(s) prérempli(s) depuis les évaluations du responsable et des collaborateurs", true);
             cd.mura.hrx.utils.Dialogue.succes("Auto-évaluation préremplie",
                     remplis + " objectif(s) proposé(s) à partir des évaluations de votre responsable et de vos collaborateurs directs. Chaque taux et commentaire est à vérifier avant de soumettre.");
-        } catch (Exception ex) {
-            Throwable c = ex; while (c.getCause() != null && c.getCause() != c) c = c.getCause();
-            error("Préremplissage impossible", c.getMessage() == null ? c.getClass().getSimpleName() : c.getMessage());
+        } catch (RuntimeException ex) {
+            throw ex;   // traité par preremplirDepuisLies : message et fiche relue en base
         }
     }
 
@@ -484,9 +496,18 @@ public class FicheView implements Serializable {
      */
     public void enregistrerAuto() {
         if (!peutModifierFiche()) return;
-        historiserCommentaires();
-        e = service.enregistrer(e); e = service.charger(e.getId()); photographierCommentaires();
-        dernierBrouillon = new java.util.Date();
+        try {
+            historiserCommentaires();
+            e = service.enregistrer(e); e = service.charger(e.getId()); photographierCommentaires();
+            dernierBrouillon = new java.util.Date();
+        } catch (Exception ex) {
+            // Silencieux par principe : l'enregistrement en arrière-plan ne doit jamais interrompre la saisie.
+            // La fiche est relue en base ; les valeurs encore à l'écran seront renvoyées au prochain enregistrement.
+            java.util.logging.Logger.getLogger(FicheView.class.getName()).log(java.util.logging.Level.WARNING,
+                    "HRX enregistrement automatique de la fiche " + (e == null ? "?" : e.getId()) + " différé", ex);
+            try { e = service.charger(e.getId()); photographierCommentaires(); } catch (Exception ignored) { }
+            org.primefaces.PrimeFaces.current().ajax().addCallbackParam("autosaveKo", true);
+        }
     }
 
     public void soumettre() {

@@ -48,6 +48,7 @@ public class TableauBordView implements Serializable {
     @EJB private cd.mura.hrx.service.AlertesService alertesService;
     @EJB private cd.mura.hrx.service.EquipeService equipeService;
     @EJB private cd.mura.hrx.service.EvalChaudService evalChaud;
+    @EJB private cd.mura.hrx.service.CongeService conges;
     /** Fixation des objectifs de l'année en cours (DCHT). */
     private cd.mura.hrx.service.SuiviObjectifsService.Agregat objectifsAnnee;
 
@@ -59,7 +60,10 @@ public class TableauBordView implements Serializable {
     }
 
     /** Action attendue de l'utilisateur connecté. */
-    public record Tache(String icone, String titre, String detail, String lien, String niveau) { }
+    /** Tâche « À faire » ; {@code interimDe} renseigné quand l'action est due au titre d'un intérim (pastille « Intérim »). */
+    public record Tache(String icone, String titre, String detail, String lien, String niveau, String interimDe) {
+        public Tache(String icone, String titre, String detail, String lien, String niveau) { this(icone, titre, detail, lien, niveau, null); }
+    }
 
     /** Répartition des niveaux d'atteinte sur les fiches évaluées/validées. */
     public record Niveau(String code, String libelle, long nb, int pct, String classe) { }
@@ -108,6 +112,9 @@ public class TableauBordView implements Serializable {
         chargerDirection();
         if (dcht) { chargerPilotage(); objectifsAnnee = suiviObjectifs.total(suiviObjectifs.etat(Year.now().getValue(), null)); }
         construireTaches();
+        try { taches.addAll(0, tachesInterim()); } catch (RuntimeException ex) {
+            java.util.logging.Logger.getLogger(TableauBordView.class.getName()).warning("HRX tableau de bord : tâches d'intérim : " + ex.getMessage());
+        }
         try {
             alertes = alertesService.ouvertesPour(moi.getId());
             if (dcht) nbAlertesCritiques = alertesService.nbCritiques();
@@ -206,6 +213,52 @@ public class TableauBordView implements Serializable {
     }
 
     // à faire
+
+    /**
+     * Actions dues par les personnes absentes dont j'assure l'intérim : évaluations, avis et visas attendus,
+     * et circuit des fiches d'objectifs de leurs collaborateurs directs. Marquées « Intérim ».
+     */
+    private List<Tache> tachesInterim() {
+        List<Tache> l = new ArrayList<>();
+        List<cd.mura.hrx.entity.config.Conge> cs = conges.interimsEnCours(moi.getId());
+        if (cs.isEmpty()) return l;
+        List<cd.mura.hrx.service.AlertesService.Attendu> attendus;
+        try { attendus = alertesService.attendus(false); } catch (RuntimeException ex) { attendus = List.of(); }
+        for (cd.mura.hrx.entity.config.Conge c : cs) {
+            Users t = c.getSalarie();
+            String qui = t.getNomComplet();
+            String pour = "En tant qu'intérimaire de " + qui + ", absent(e) jusqu'au " + c.getFin().format(DF);
+            for (cd.mura.hrx.service.AlertesService.Attendu a : attendus) {
+                if (a.destinataireId() != t.getId() || a.salarieId() == moi.getId()) continue;   // jamais sa propre fiche
+                l.add(new Tache("pi-user-edit", a.libelle(), pour + (a.echeance() == null ? "" : " · échéance " + a.echeance().format(DF)), a.lien(), "primary", qui));
+            }
+            List<Users> directs = userDAO.findBySuperieur(t.getId()).stream().filter(u -> u.getStatut() == 1 && u.getId() != moi.getId()).toList();
+            if (directs.isEmpty()) continue;
+            Map<Integer, FicheObjectifs> fiches = new HashMap<>();
+            for (FicheObjectifs f : objectifDAO.findFiches(exercice, directs.stream().map(Users::getId).toList())) fiches.put(f.getSalarie().getId(), f);
+            for (Users u : directs) {
+                FicheObjectifs f = fiches.get(u.getId());
+                String lien = "/ui/objectifs?salarie=" + u.getId() + "&exercice=" + exercice, n = u.getNomComplet(), titre = null, niveau = "primary";
+                if (f == null || f.getNbValides() + f.getNbProposes() == 0) { if (u.getEvaluable() == 1) { titre = "Fixer les objectifs " + exercice + " de " + n; niveau = "warn"; } }
+                else if (f.isSignee() || objectifsFiges(u.getId())) continue;
+                else if (f.getNbContestations() > 0) { titre = "Répondre à la demande de révision d'objectif de " + n; niveau = "danger"; }
+                else if (f.isSigneeSalarie() && !f.isSigneeN1()) titre = "Valider et signer la fiche d'objectifs de " + n;
+                else if (f.getNbProposes() > 0) titre = "Valider les propositions d'objectifs de " + n;
+                else if (!f.isSigneeN1() && !f.isSigneeSalarie() && f.getNbValides() > 0) titre = "Transmettre ses objectifs à " + n;
+                if (titre != null) l.add(new Tache("pi-flag", titre, pour, lien, niveau, qui));
+            }
+        }
+        return l;
+    }
+
+    /** Une évaluation de l'exercice fige les objectifs (sauf mi-parcours finalisée), comme sur la fiche d'objectifs. */
+    private boolean objectifsFiges(int salarieId) {
+        for (Evaluation ev : evaluationDAO.findBySalarie(salarieId)) {
+            if (ev.getCampagne() == null || ev.getCampagne().getExercice() != exercice) continue;
+            if (!(cd.mura.hrx.entity.eval.Campagne.MI_PARCOURS.equals(ev.getCampagne().getType()) && ev.isFinalisee())) return true;
+        }
+        return false;
+    }
 
     private void construireTaches() {
         taches = new ArrayList<>();

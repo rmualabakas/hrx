@@ -151,7 +151,7 @@
                         <ui:repeat value="#{tableauBordView.taches}" var="t">
                             <li class="hx-todo__item hx-todo__item--#{t.niveau()}">
                                 <i class="pi #{t.icone()}"></i>
-                                <div class="hx-todo__text"><strong>#{t.titre()}</strong><small>#{t.detail()}</small></div>
+                                <div class="hx-todo__text"><strong>#{t.titre()}<ui:fragment rendered="#{not empty t.interimDe()}"> <span class="hx-badge hx-badge--interim" title="Action à faire en tant qu'intérimaire de #{t.interimDe()}"><i class="pi pi-user-edit"></i> Intérim</span></ui:fragment></strong><small>#{t.detail()}</small></div>
                                 <a href="#{request.contextPath}#{t.lien()}" class="hx-icon-btn" title="Ouvrir"><i class="pi pi-arrow-right"></i></a>
                             </li>
                         </ui:repeat>
