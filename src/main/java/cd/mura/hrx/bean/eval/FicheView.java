@@ -708,10 +708,12 @@ public class FicheView implements Serializable {
         if (l.isEmpty()) return "Cochez au moins un choix (bien dans votre poste, besoin d'accompagnement, changer de poste, autres souhaits) dans la partie « Commentaires et propositions du salarié ».";
         String[] inc = Evaluation.souhaitsIncompatibles(l);
         if (inc != null) return "« " + Evaluation.souhaitLabel(inc[0]) + " » et « " + Evaluation.souhaitLabel(inc[1]) + " » ne peuvent pas être cochés ensemble.";
-        if (s(e.getCommentaireSalarie()).isBlank()) return "Rédigez votre commentaire dans la partie « Commentaires et propositions du salarié » : votre point de vue, vos propositions ou vos souhaits.";
+        if (isCommentaireTexteRequis() && s(e.getCommentaireSalarie()).isBlank()) return "Rédigez votre commentaire dans la partie « Commentaires et propositions du salarié » : votre point de vue, vos propositions ou vos souhaits.";
         return null;
     }
     public boolean isCommentairesSalarieRequis() { return isSaisieSalarie(); }
+    /** Commentaire écrit obligatoire, sauf si le salarié se dit « Bien dans son poste ». */
+    public boolean isCommentaireTexteRequis() { return isSaisieSalarie() && e != null && !e.aSouhait("BIEN_POSTE"); }
 
     public String getNiveauAtteinteSuggere() { Double p = getScoreApercu(); return p == null ? null : Evaluation.niveauAtteintePour(p); }
 

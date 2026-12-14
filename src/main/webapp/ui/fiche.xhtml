@@ -348,11 +348,11 @@
                                 <h:panelGroup id="souhaitsN" layout="block">
                                     <p:selectManyCheckbox value="#{ficheView.souhaitsChoisis}" layout="responsive" columns="2" styleClass="hx-check">
                                         <f:selectItems value="#{ficheView.souhaits}" var="so" itemLabel="#{ficheView.souhaitLabel(so)}" itemValue="#{so}"/>
-                                        <p:ajax process="@this" update="souhaitsN"/>
+                                        <p:ajax process="@this comSalarieN" update="souhaitsN comSalarieN"/>
                                     </p:selectManyCheckbox>
-                                    <p class="hx-souhaits__aide #{empty ficheView.souhaitExclu ? '' : 'is-warn'}"><i class="pi #{empty ficheView.souhaitExclu ? 'pi-info-circle' : 'pi-exclamation-circle'}"></i> #{empty ficheView.souhaitExclu ? 'Obligatoire. « Bien dans son poste » se coche seul ou avec « Besoin d\'accompagnement » ; il exclut « Souhaite changer de poste » et « Autres souhaits ».' : ficheView.souhaitExclu}</p>
+                                    <p class="hx-souhaits__aide #{empty ficheView.souhaitExclu ? '' : 'is-warn'}"><i class="pi #{empty ficheView.souhaitExclu ? 'pi-info-circle' : 'pi-exclamation-circle'}"></i> #{empty ficheView.souhaitExclu ? 'Obligatoire. « Bien dans son poste » se coche seul ou avec « Besoin d\'accompagnement » ; il exclut « Souhaite changer de poste » et « Autres souhaits ». Commentaire obligatoire, sauf si vous êtes bien dans votre poste.' : ficheView.souhaitExclu}</p>
                                 </h:panelGroup>
-                                <p:inputTextarea value="#{ficheView.e.commentaireSalarie}" rows="3" autoResize="true" maxlength="4000" styleClass="hx-appr__ta #{ficheView.commentairesSalarieRequis and empty ficheView.e.commentaireSalarie ? 'hx-required' : ''}" placeholder="#{ficheView.commentairesSalarieRequis ? 'Obligatoire : ' : ''}Votre point de vue sur l'évaluation, vos propositions, vos souhaits d'évolution…"/>
+                                <p:inputTextarea id="comSalarieN" value="#{ficheView.e.commentaireSalarie}" rows="3" autoResize="true" maxlength="4000" styleClass="hx-appr__ta #{ficheView.commentaireTexteRequis and empty ficheView.e.commentaireSalarie ? 'hx-required' : ''}" placeholder="#{ficheView.commentaireTexteRequis ? 'Obligatoire : ' : (ficheView.commentairesSalarieRequis ? 'Facultatif : ' : '')}Votre point de vue sur l'évaluation, vos propositions, vos souhaits d'évolution…"/>
                             </ui:fragment>
                             <ui:fragment rendered="#{not ficheView.commentaireSalarie}">
                                 <ul class="hx-checks"><ui:repeat value="#{ficheView.souhaits}" var="so"><li class="#{ficheView.e.aSouhait(so) ? 'is-on' : ''}"><i class="pi #{ficheView.e.aSouhait(so) ? 'pi-check-square' : 'pi-stop'}"></i> #{ficheView.souhaitLabel(so)}</li></ui:repeat></ul>
