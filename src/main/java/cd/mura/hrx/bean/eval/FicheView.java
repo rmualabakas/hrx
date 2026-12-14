@@ -96,6 +96,8 @@ public class FicheView implements Serializable {
     private Integer id;
     private Evaluation e;
     private boolean moi, n1, n2, directeur, dcht, superieur;
+    /** La RH a choisi d'intervenir sur la fiche (sinon elle la consulte en lecture seule). */
+    private boolean intervention;
     /** Personne dont j'assure l'intérim sur cette fiche (congé), ou null. */
     private String interimDe;
     private String motif;
@@ -359,7 +361,30 @@ public class FicheView implements Serializable {
     public boolean isALaPlaceDuN1() { return superieur && !n1 && isSaisieN1(); }
     public boolean isSuperieur() { return superieur; }
     public boolean isDirecteur() { return directeur; }
-    public boolean isSaisieN1() { return (n1 || superieur || dcht) && (isStatut(Evaluation.SOUMISE) || isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE)); }
+    public boolean isSaisieN1() { return (n1 || superieur || dcht && (!isConsultationRh() || intervention)) && isEtapeN1(); }
+    private boolean isEtapeN1() { return isStatut(Evaluation.SOUMISE) || isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE); }
+
+    /**
+     * RH (DCHT) sans autre rôle sur la fiche : elle consulte la fiche quel que soit son état, en lecture seule. L'ouverture ne
+     * modifie rien (ni préremplissage, ni enregistrement automatique) ; pour évaluer à la place du N+1, elle le demande explicitement.
+     */
+    public boolean isConsultationRh() { return dcht && !moi && !n1 && !superieur && !directeur && interimDe == null; }
+    /** Bouton « Intervenir à la place du N+1 » : consultation RH d'une fiche à l'étape du N+1. */
+    public boolean isPeutIntervenirRh() { return isConsultationRh() && !intervention && e != null && isEtapeN1(); }
+
+    public void intervenir() {
+        if (!isPeutIntervenirRh()) return;
+        intervention = true;
+        auditService.log("UPDATE", "Évaluations", "Evaluation", e.getId(), "Intervention RH à la place du N+1",
+                "Fiche de " + e.getSalarie().getNomComplet() + " (" + e.getStatutLabel() + ")", true);
+        if (isStatut(Evaluation.SOUMISE)) {
+            boolean copie = false;
+            for (ObjectifEvaluation o : e.getObjectifs()) copie |= preremplirN1(o);
+            for (EvaluationCritere c : e.getCriteres()) if (c.getNiveau() == null && c.getAutoNiveau() != null) { c.setNiveau(c.getAutoNiveau()); copie = true; }
+            if (copie) { e = service.enregistrer(e); e = service.charger(e.getId()); }
+        }
+        photographierCommentaires();
+    }
     /**
      * Visa N+2 : étape distincte seulement si le N+2 n'est pas le directeur. Quand le N+1 rapporte directement au directeur,
      * l'avis du directeur tient lieu de visa N+2 (pas de double signature). Seul le N+2 réel vise : ni le N+1, ni la DCHT.

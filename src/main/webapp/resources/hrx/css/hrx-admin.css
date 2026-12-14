@@ -2674,3 +2674,4 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-cg__dates { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .hx-cg__bandeau { margin:0 0 14px; padding:10px 14px; border-radius:8px; background:#fdf3e1; border:1px solid #f0d9a8; color:#7a5a12; font-size:.92rem; }
 .hx-cg__bandeau .pi { margin-right:6px; }
+.hx-rh__bandeau { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:#eef4fa; border-color:#cddcea; color:#1f3b57; }

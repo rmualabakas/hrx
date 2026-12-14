@@ -19,6 +19,14 @@
 
     <ui:define name="content">
         <h:form id="frmEval" prependId="false">
+            <ui:fragment rendered="#{ficheView.consultationRh and not ficheView.intervention}">
+                <div class="hx-cg__bandeau hx-rh__bandeau"><span><i class="pi pi-eye"></i> <b>Consultation RH</b> : fiche affichée en lecture seule, telle qu'elle est aujourd'hui (#{ficheView.e.statutLabel}). Rien n'est modifié par votre consultation.</span>
+                    <p:commandButton value="Intervenir à la place du N+1" icon="pi pi-pencil" styleClass="hx-btn-secondary hx-btn-sm" rendered="#{ficheView.peutIntervenirRh}"
+                                     process="@this" actionListener="#{ficheView.intervenir}" update="@form">
+                        <p:confirm header="Intervenir sur la fiche" message="Vous allez pouvoir évaluer à la place du N+1. Votre intervention sera tracée. Continuer ?" icon="pi pi-exclamation-triangle"/>
+                    </p:commandButton>
+                </div>
+            </ui:fragment>
             <ui:fragment rendered="#{not empty ficheView.interimDe}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{ficheView.interimDe}</b>, en congé : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
             <div class="hx-page-head">
                 <div>
