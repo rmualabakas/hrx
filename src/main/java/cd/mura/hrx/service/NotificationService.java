@@ -48,37 +48,20 @@ public class NotificationService {
     /** Formule d'appel : « Monsieur Jean KABILA » / « Madame … » si le sexe est renseigné, sinon le prénom. */
     private static String prenom(Users u) { return u == null ? "" : esc(u.getCivilite().isEmpty() ? u.getPrenom() : u.getNomAvecCivilite()); }
 
-    /** Page HTML : bandeau marine, filet or, carte blanche, bouton d'action, pied discret. */
+    /** Page HTML commune : logo et titre centrés, texte aéré, un bouton, pied discret (voir {@link MailGabarit}). */
     private String gabarit(String titre, String accroche, String corps, String ctaLibelle, String ctaUrl, String badge) {
-        String bouton = ctaUrl == null ? "" : "<table role='presentation' cellspacing='0' cellpadding='0' style='margin:22px 0 6px'><tr><td style='background:#0a5c8f;border-radius:8px'>"
-                + "<a href='" + ctaUrl + "' style='display:inline-block;padding:12px 22px;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;font-family:Arial,Helvetica,sans-serif'>" + esc(ctaLibelle) + " &rarr;</a></td></tr></table>";
-        String pastille = badge == null ? "" : "<span style='display:inline-block;padding:4px 10px;border-radius:999px;background:#fdf3e1;color:#b8872b;font-size:12px;font-weight:600;letter-spacing:.02em'>" + esc(badge) + "</span>";
-        return "<!doctype html><html lang='fr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'></head>"
-                + "<body style='margin:0;background:#eef3f6;font-family:Arial,Helvetica,sans-serif;color:#1f2937'>"
-                + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='background:#eef3f6;padding:28px 12px'><tr><td align='center'>"
-                + "<table role='presentation' width='600' cellspacing='0' cellpadding='0' style='max-width:600px;width:100%'>"
-                + "<tr><td style='background:#07294a;border-radius:12px 12px 0 0;padding:20px 28px'>"
-                + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0'><tr><td style='color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-.01em'>HRX</td>"
-                + "<td align='right' style='color:#b9c7d6;font-size:12px'>Plateforme collaborative RH &middot; BGFIBank RDC</td></tr></table></td></tr>"
-                + "<tr><td style='height:3px;background:#8fa474'></td></tr>"
-                + "<tr><td style='background:#ffffff;padding:28px 28px 22px'>"
-                + pastille
-                + "<h1 style='margin:12px 0 6px;font-size:21px;line-height:1.3;color:#07294a'>" + esc(titre) + "</h1>"
-                + "<p style='margin:0 0 18px;font-size:15px;line-height:1.55;color:#374151'>" + accroche + "</p>"
-                + corps
-                + bouton
-                + "</td></tr>"
-                + "<tr><td style='background:#ffffff;border-radius:0 0 12px 12px;border-top:1px solid #e5e9ee;padding:14px 28px;font-size:11.5px;line-height:1.5;color:#6b7280'>"
-                + "Message envoy&eacute; automatiquement par HRX, Direction du Capital Humain et de la Transformation. Ce message est confidentiel, merci de ne pas le transf&eacute;rer.</td></tr>"
-                + "</table></td></tr></table></body></html>";
+        return MailGabarit.page(titre, accroche, corps, ctaLibelle, ctaUrl, badge);
     }
 
     /** Petit tableau clé / valeur. */
     private static String fiche(String... kv) {
-        StringBuilder b = new StringBuilder("<table role='presentation' cellspacing='0' cellpadding='0' style='width:100%;border:1px solid #e5e9ee;border-radius:8px;border-collapse:separate;overflow:hidden'>");
-        for (int i = 0; i + 1 < kv.length; i += 2)
-            b.append("<tr><td style='padding:9px 12px;background:#f6f8fa;color:#6b7280;font-size:12px;width:38%;border-bottom:1px solid #eef1f4'>").append(esc(kv[i])).append("</td>")
-             .append("<td style='padding:9px 12px;font-size:13.5px;color:#111827;font-weight:600;border-bottom:1px solid #eef1f4'>").append(kv[i + 1]).append("</td></tr>");
+        StringBuilder b = new StringBuilder("<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='border:1px solid #E2E9ED;border-radius:10px;border-collapse:separate;margin:0 0 6px'>");
+        int n = kv.length / 2;
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            String bas = i / 2 == n - 1 ? "" : "border-bottom:1px solid #E2E9ED;";
+            b.append("<tr><td width='38%' valign='top' style='padding:10px 16px;").append(bas).append("color:#5F7483;font-size:12.5px;line-height:18px'>").append(esc(kv[i])).append("</td>")
+             .append("<td valign='top' style='padding:10px 16px;").append(bas).append("font-size:14px;line-height:20px;color:#0B2233;font-weight:600'>").append(kv[i + 1]).append("</td></tr>");
+        }
         return b.append("</table>").toString();
     }
 
@@ -122,12 +105,12 @@ public class NotificationService {
         }
         conges.differer(c, dest, type, sujet, relai);
         if (relai == null) { LOG.info("HRX : " + dest.getLogin() + " en congé, notification " + type + " mise de côté pour son retour"); return; }
-        String bandeau = "<div style='margin:0 0 16px;padding:12px 14px;border-radius:8px;background:#fdf3e1;border:1px solid #f0d9a8;font-size:13.5px;line-height:1.5;color:#7a5a12'>"
+        String bandeau = MailGabarit.encadre(""
                 + (parInterim ? "Vous recevez ce message <b>en tant qu'intérim de " + nom(dest) + "</b>"
                               : "Vous recevez ce message <b>en tant que supérieur de " + nom(dest) + "</b> (" + (c.getInterim() == null ? "aucun intérim désigné" : "son intérim est lui-même absent") + ")")
-                + ", absent(e) jusqu'au " + c.getFin().format(D) + " inclus. Vous pouvez traiter la fiche à sa place ; votre intervention est tracée.</div>";
-        String marque = "<td style='background:#ffffff;padding:28px 28px 22px'>";
-        String contenu = html.contains(marque) ? html.replaceFirst(java.util.regex.Pattern.quote(marque), java.util.regex.Matcher.quoteReplacement(marque + bandeau)) : bandeau + html;
+                + ", absent(e) jusqu'au " + c.getFin().format(D) + " inclus. Vous pouvez traiter la fiche à sa place ; votre intervention est tracée.");
+        String marque = MailGabarit.REPERE_CORPS;
+        String contenu = html.contains(marque) ? html.replace(marque, marque + bandeau) : bandeau + html;
         mail.envoyerHtml(relai.getEmail(), (parInterim ? "[Intérim de " : "[Absence de ") + dest.getNomComplet() + "] " + sujet, contenu);
     }
 
@@ -145,7 +128,7 @@ public class NotificationService {
         envoyer(TypeNotification.CONGE_INTERIM_DESIGNE, i, "Intérim de " + a.getNomComplet() + " du " + c.getDebut().format(D) + " au " + c.getFin().format(D),
                 gabarit("Vous assurez un intérim", "Bonjour " + prenom(i) + ", vous êtes désigné(e) pour assurer l'intérim de <b>" + nom(a) + "</b> pendant son absence.",
                         fiche("Absent(e)", nom(a), "Du", c.getDebut().format(D), "Au (inclus)", c.getFin().format(D), "Durée", conges.joursOuvres(c) + " jour(s) ouvré(s)", "Motif", esc(c.getMotif() == null ? "—" : c.getMotif()))
-                                + "<p style='margin:16px 0 0;font-size:14px;line-height:1.55;color:#374151'>Pendant cette période, vous recevrez les fiches qui l'attendent comme responsable "
+                                + "<p style='margin:16px 0 0;font-size:14.5px;line-height:23px;color:#2F4555'>Pendant cette période, vous recevrez les fiches qui l'attendent comme responsable "
                                 + "(évaluations à réaliser, visas, avis du directeur, objectifs à valider) et pourrez les traiter à sa place. Les actions en attente sont listées dans "
                                 + "HRX, rubrique <b>Absences et intérims</b>.</p>",
                         "Voir mes intérims", lienConges(), "Intérim"));
@@ -158,7 +141,7 @@ public class NotificationService {
                 gabarit("Absence enregistrée dans HRX", "Bonjour " + prenom(a) + ", " + nom(auteur) + " a enregistré votre absence dans HRX.",
                         fiche("Du", c.getDebut().format(D), "Au (inclus)", c.getFin().format(D), "Durée", conges.joursOuvres(c) + " jour(s) ouvré(s)", "Motif", esc(c.getMotif() == null ? "—" : c.getMotif()),
                                 "Intérim", c.getInterim() == null ? "votre supérieur hiérarchique" : nom(c.getInterim()))
-                                + "<p style='margin:16px 0 0;font-size:14px;line-height:1.55;color:#374151'>Pendant votre absence, vos relances sont suspendues et vos échéances décalées. "
+                                + "<p style='margin:16px 0 0;font-size:14.5px;line-height:23px;color:#2F4555'>Pendant votre absence, vos relances sont suspendues et vos échéances décalées. "
                                 + "Vous recevrez à votre retour un récapitulatif des messages qui vous étaient destinés.</p>",
                         "Voir mes absences", lienConges(), "Absence"));
     }
@@ -226,10 +209,10 @@ public class NotificationService {
     public void ficheRetournee(Evaluation e, boolean versSalarie, String motif) {
         if (versSalarie) envoyer(TypeNotification.EVAL_RETOUR_SALARIE, e.getSalarie(), "Votre auto-évaluation vous est retournée pour correction",
                 gabarit("Correction demandée sur votre auto-évaluation", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(e.getEvaluateur()) + "</b> vous retourne votre fiche pour correction :",
-                        "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger ma fiche", lienFiche(e), "À corriger"));
+                        "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger ma fiche", lienFiche(e), "À corriger"));
         else envoyer(TypeNotification.EVAL_RETOUR_N1, e.getEvaluateur(), "Évaluation retournée par la DCHT : " + e.getSalarie().getNomComplet(),
                 gabarit("La DCHT vous retourne une évaluation", "Bonjour " + prenom(e.getEvaluateur()) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> vous est retournée pour correction :",
-                        "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger l'évaluation", lienFiche(e), "À corriger"));
+                        "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger l'évaluation", lienFiche(e), "À corriger"));
     }
 
     public void ficheValidee(Evaluation e) {
@@ -243,14 +226,14 @@ public class NotificationService {
 
     /** Relance DCHT : message libre adressé au collaborateur, au N+1 ou au directeur selon l'étape de la fiche. */
     public void relance(Evaluation e, Users dest, String objet, String message, Users auteur) {
-        String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px;white-space:pre-line'>" + esc(message) + "</blockquote>" + contexte(e)
+        String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555;white-space:pre-line'>" + esc(message) + "</blockquote>" + contexte(e)
                 + "<p style='margin:14px 0 0;font-size:12.5px;color:#6b7280'>Relance émise par " + nom(auteur) + " (DCHT) le " + DT.format(new java.util.Date()) + ".</p>";
         envoyer(TypeNotification.EVAL_RELANCE_DCHT, dest, "Relance : " + objet, gabarit(objet, "Bonjour " + prenom(dest) + ", la Direction du Capital Humain vous adresse une relance concernant la fiche d'évaluation de <b>" + nom(e.getSalarie()) + "</b> :", corps, "Ouvrir la fiche", lienFiche(e), "Relance DCHT"));
     }
 
     /** Relance d'un N+1 qui n'a pas encore intégré un collaborateur évaluable à la campagne. */
     public void relanceIntegration(Users n1, Users salarie, Campagne c, String message, Users auteur) {
-        String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px;white-space:pre-line'>" + esc(message) + "</blockquote>"
+        String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555;white-space:pre-line'>" + esc(message) + "</blockquote>"
                 + fiche("Collaborateur", nom(salarie), "Campagne", esc(c.getLibelle()), "Échéance", c.getDateFin() == null ? "—" : c.getDateFin().format(D))
                 + "<p style='margin:14px 0 0;font-size:12.5px;color:#6b7280'>Relance émise par " + nom(auteur) + " (DCHT) le " + DT.format(new java.util.Date()) + ".</p>";
         envoyer(TypeNotification.EVAL_RELANCE_INTEGRATION, n1, "Relance - collaborateur à intégrer à la campagne " + c.getLibelle(),
@@ -267,7 +250,7 @@ public class NotificationService {
         String corps = fiche("Campagne", esc(c.getLibelle()), "Type", esc(c.getTypeLabel()), "Exercice évalué", String.valueOf(c.getExercice()),
                 "Échéance", echeance, "Objectifs validés", eligible ? nbObjectifs + " objectif" + (nbObjectifs > 1 ? "s" : "") : "<span style='color:#b91c1c'>Aucun</span>");
         if (c.getDescription() != null && !c.getDescription().isBlank())
-            corps += "<blockquote style='margin:14px 0 0;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px;white-space:pre-line'>" + esc(c.getDescription()) + "</blockquote>";
+            corps += "<blockquote style='margin:14px 0 0;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555;white-space:pre-line'>" + esc(c.getDescription()) + "</blockquote>";
         if (eligible) {
             corps += "<p style='margin:16px 0 0;font-size:14px;line-height:1.55'>Votre supérieur hiérarchique va vous intégrer à la campagne. Vous recevrez alors un e-mail pour renseigner votre auto-évaluation.</p>";
         } else {
@@ -295,13 +278,13 @@ public class NotificationService {
     public void objectifTraite(FicheObjectifs f, Objectif o, boolean valide) {
         envoyer(TypeNotification.OBJ_TRAITE, f.getSalarie(), valide ? "Objectif validé par votre N+1" : "Objectif refusé par votre N+1",
                 gabarit(valide ? "Votre objectif a été validé" : "Votre proposition d'objectif a été refusée", "Bonjour " + prenom(f.getSalarie()) + ", votre supérieur hiérarchique a " + (valide ? "validé" : "refusé") + " l'objectif suivant" + (valide ? "." : " :"),
-                        (valide ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(o.getMotifRefus()) + "</blockquote>") + fiche("Objectif", esc(o.getLibelle())),
+                        (valide ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(o.getMotifRefus()) + "</blockquote>") + fiche("Objectif", esc(o.getLibelle())),
                         "Voir mes objectifs", lienObjectifs(f), valide ? "Validé" : "Refusé"));
     }
 
     public void objectifConteste(FicheObjectifs f, Objectif o) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
-        String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'><b>"
+        String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'><b>"
                 + esc(o.getContestationMotifLabel()) + "</b><br/>" + esc(o.getContestationCommentaire()) + "</blockquote>"
                 + fiche("Objectif", esc(o.getLibelle()), "Indicateur", esc(o.getIndicateur()), "Cible", esc(o.getCible()));
         envoyer(TypeNotification.OBJ_CONTESTE_N1, n1, "Demande de révision d'objectif : " + f.getSalarie().getNomComplet(),
@@ -317,7 +300,7 @@ public class NotificationService {
         envoyer(TypeNotification.OBJ_CONTESTATION_TRAITEE, f.getSalarie(), revise ? "Objectif révisé suite à votre demande" : "Objectif maintenu par votre N+1",
                 gabarit(revise ? "Votre N+1 a révisé l'objectif" : "Votre N+1 maintient l'objectif",
                         "Bonjour " + prenom(f.getSalarie()) + ", votre supérieur hiérarchique a répondu à votre demande de révision.",
-                        (o.getContestationReponse() == null || o.getContestationReponse().isBlank() ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #07294a;background:#f2f6fa;font-size:14px'>" + esc(o.getContestationReponse()) + "</blockquote>")
+                        (o.getContestationReponse() == null || o.getContestationReponse().isBlank() ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(o.getContestationReponse()) + "</blockquote>")
                                 + fiche("Objectif", esc(o.getLibelle()), "Votre motif", esc(o.getContestationMotifLabel())),
                         "Voir mes objectifs", lienObjectifs(f), revise ? "Révisé" : "Maintenu"));
     }
@@ -370,7 +353,7 @@ public class NotificationService {
         if (d.isFonctionChangee()) { kv.add("Fonction indiquée pour vous"); kv.add(esc(d.getFonctionProposee())); }
         if (d.isDirectionChangee()) { kv.add("Direction indiquée pour vous"); kv.add(esc(d.getDirectionProposee().getNom())); }
         if (d.isSexeChange()) { kv.add("Sexe indiqué"); kv.add(esc(d.getSexeProposeLabel())); }
-        String corps = (d.getMessage() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(d.getMessage()) + "</blockquote>")
+        String corps = (d.getMessage() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(d.getMessage()) + "</blockquote>")
                 + fiche(kv.toArray(String[]::new))
                 + (d.isFonctionChangee() || d.isSexeChange() || d.isDirectionChangee() ? "<p style='margin:12px 0 0;font-size:13px;color:#6b7280'>Ces informations seront enregistrées sur votre compte si vous acceptez.</p>" : "");
         envoyer(TypeNotification.EQUIPE_DEMANDE, dest, declaration ? auteur.getNomComplet() + " vous indique comme son N+1" : auteur.getNomComplet() + " souhaite vous ajouter à son équipe",
@@ -387,7 +370,7 @@ public class NotificationService {
                 gabarit(ok ? "Rattachement confirmé" : "Rattachement refusé",
                         "Bonjour " + prenom(auteur) + ", <b>" + nom(dest) + "</b> a " + (ok ? "accepté" : "refusé") + " votre demande. "
                                 + (ok ? "L'organigramme est à jour." : "L'organigramme reste inchangé."),
-                        (ok || d.getMotifRefus() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #b45309;background:#fdf6ec;font-size:14px'>" + esc(d.getMotifRefus()) + "</blockquote>")
+                        (ok || d.getMotifRefus() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(d.getMotifRefus()) + "</blockquote>")
                                 + fiche("Rattachement", lien),
                         "Voir mon équipe", lienEquipe(), ok ? "Accepté" : "Refusé"));
         if (ok && d.isPourUnAutre())
@@ -635,7 +618,7 @@ public class NotificationService {
         String corps = fiche("Formation", esc(c.getIntitule()), "Organisme", esc(c.getOrganisme() == null || c.getOrganisme().isBlank() ? "—" : c.getOrganisme()),
                 "Questionnaire ouvert jusqu'au", d(c.getDateFin()));
         if (c.getConsignes() != null && !c.getConsignes().isBlank())
-            corps += "<blockquote style='margin:14px 0 0;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px;white-space:pre-line'>" + esc(c.getConsignes()) + "</blockquote>";
+            corps += "<blockquote style='margin:14px 0 0;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555;white-space:pre-line'>" + esc(c.getConsignes()) + "</blockquote>";
         String accroche = c.isFroid()
                 ? "Bonjour " + prenom(u) + ", quelques mois après la formation <b>" + esc(c.getIntitule()) + "</b>, dites-nous ce qu'elle a changé dans votre poste : "
                   + "compétences mises en pratique, changements observés, impact sur l'activité. Votre supérieur hiérarchique complétera ensuite la fiche par son avis."

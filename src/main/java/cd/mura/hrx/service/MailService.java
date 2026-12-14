@@ -67,7 +67,7 @@ public class MailService {
             msg.setFrom(new InternetAddress(from, blank(app.getExpediteurSmtp()) ? (blank(app.getNomApp()) ? "HRX" : app.getNomApp()) : app.getExpediteurSmtp(), "UTF-8"));
             msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(destinataire.trim()));
             msg.setSubject("[" + (blank(app.getNomApp()) ? "HRX" : app.getNomApp()) + "] " + sujet, "UTF-8");
-            msg.setContent(html, "text/html; charset=UTF-8");
+            msg.setContent(MailLogo.contenu(html));   // HTML + logo intégré (cid)
             Transport.send(msg);
             LOG.info("HRX mail envoyé : " + sujet + " → " + destinataire);
             trace(destinataire, sujet, true, "Envoyé via " + app.getHostSmtp());

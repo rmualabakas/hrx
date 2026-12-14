@@ -261,7 +261,10 @@ public class AppBean implements Serializable {
             msg.setFrom(new jakarta.mail.internet.InternetAddress(from, blank(app1.getExpediteurSmtp()) ? "HRX" : app1.getExpediteurSmtp(), "UTF-8"));
             msg.setRecipients(jakarta.mail.Message.RecipientType.TO, jakarta.mail.internet.InternetAddress.parse(dest));
             msg.setSubject("[" + (blank(app1.getNomApp()) ? "HRX" : app1.getNomApp()) + "] Test de la messagerie", "UTF-8");
-            msg.setText("Ce message confirme que la configuration SMTP de la plateforme est opérationnelle.", "UTF-8");
+            // même présentation que les notifications : l'aperçu reçu montre aussi le rendu réel (logo compris)
+            msg.setContent(cd.mura.hrx.service.MailLogo.contenu(cd.mura.hrx.service.MailGabarit.page("Messagerie opérationnelle",
+                    "Ce message confirme que la configuration SMTP de la plateforme est opérationnelle.",
+                    "<p style=\"margin:0;\">Les notifications HRX s’afficheront avec cette présentation.</p>", null, null, "Test de la messagerie")));
             jakarta.mail.Transport.send(msg);
             smtpTestOk = true;
             smtpTestResult = "E-mail de test envoyé à " + dest + ".";
