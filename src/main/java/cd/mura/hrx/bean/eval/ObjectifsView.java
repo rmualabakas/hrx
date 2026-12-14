@@ -98,14 +98,16 @@ public class ObjectifsView implements Serializable {
         n1 = salarie.getSuperieurHierarchique() != null && salarie.getSuperieurHierarchique().getId() == courant.getId();
         // N+2, N+n ou responsable de l'entité du collaborateur (ou d'une entité parente) : même pouvoir que le N+1, et plus fort
         hierarchie = n1 || estDansMaLigne(salarie, courant.getId()) || (!moi && evaluationService.dirigeEntiteDe(salarie, courant.getId()));
-        // Intérim du N+1 en congé : mêmes droits que la hiérarchie sur la fiche d'objectifs
-        interimN1 = !moi && !n1 && salarie.getSuperieurHierarchique() != null && conges.remplace(courant.getId(), salarie.getSuperieurHierarchique().getId());
+        fiche = objectifDAO.findFiche(salarie.getId(), exercice);
+        objectifs = fiche == null ? new ArrayList<>() : objectifDAO.objectifs(fiche.getId());
+        // Intérim du N+1 en congé : droits de la hiérarchie, seulement tant que la fiche attend une action du N+1
+        // (objectifs à fixer, revue ou signature en attente, contestation à traiter) ; une fiche signée lui reste fermée.
+        boolean attendN1 = fiche == null || !fiche.isSignee() || objectifs.stream().anyMatch(Objectif::isContestationEnAttente);
+        interimN1 = !moi && !n1 && !hierarchie && attendN1 && salarie.getSuperieurHierarchique() != null
+                && conges.remplace(courant.getId(), salarie.getSuperieurHierarchique().getId());
         hierarchie |= interimN1;
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE");
         if (!moi && !hierarchie && !dcht) { redirect("/ui/home"); return; }
-
-        fiche = objectifDAO.findFiche(salarie.getId(), exercice);
-        objectifs = fiche == null ? new ArrayList<>() : objectifDAO.objectifs(fiche.getId());
         natures = natureObjectifDAO.findPourExercice(exercice);
         // rubriques désactivées depuis mais encore portées par des objectifs existants : on les garde visibles
         for (Objectif o : objectifs) if (o.getNature() != null && natures.stream().noneMatch(n -> n.getId() == o.getNature().getId())) natures.add(o.getNature());

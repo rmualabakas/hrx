@@ -172,9 +172,14 @@ public class FicheView implements Serializable {
         // Intérims : le remplaçant d'un N+1, N+2 ou directeur en congé reçoit ses droits sur la fiche (son intervention est tracée « à la place »)
         interimDe = null;
         if (!moi && !n1) {
-            if (e.getEvaluateur() != null && conges.remplace(me.getId(), e.getEvaluateur().getId())) interimDe = e.getEvaluateur().getNomComplet() + " (N+1)";
-            if (!directeur && directeurAttendu != null && conges.remplace(me.getId(), directeurAttendu.getId())) { directeur = true; interimDe = directeurAttendu.getNomComplet() + " (directeur)"; }
-            if (!n2 && chefN1 != null && conges.remplace(me.getId(), chefN1.getId())) { n2 = true; if (interimDe == null) interimDe = chefN1.getNomComplet() + " (N+2)"; }
+            // seulement sur une fiche qui attend l'action de la personne remplacée : une fiche close ou à une autre étape reste fermée
+            boolean evaluee = Evaluation.EVALUEE.equals(e.getStatut());
+            if (Evaluation.SOUMISE.equals(e.getStatut()) && e.getEvaluateur() != null && conges.remplace(me.getId(), e.getEvaluateur().getId()))
+                interimDe = e.getEvaluateur().getNomComplet() + " (N+1)";
+            if (evaluee && e.getDateAvisDirecteur() == null && !directeur && directeurAttendu != null && conges.remplace(me.getId(), directeurAttendu.getId())) {
+                directeur = true; interimDe = directeurAttendu.getNomComplet() + " (directeur)"; }
+            if (evaluee && e.getDateVisaN2() == null && !n2 && chefN1 != null && conges.remplace(me.getId(), chefN1.getId())) {
+                n2 = true; if (interimDe == null) interimDe = chefN1.getNomComplet() + " (N+2)"; }
         }
         n2Attendu = chefN1;
         java.util.logging.Logger.getLogger(FicheView.class.getName()).info("HRX fiche " + e.getId() + " - rôles de " + me.getLogin() + " : moi=" + (s.getId() == me.getId())

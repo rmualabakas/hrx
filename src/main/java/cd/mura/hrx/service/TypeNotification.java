@@ -115,8 +115,8 @@ public enum TypeNotification {
         };
     }
 
-    /** Les e-mails propres aux congés ne sont jamais détournés. */
-    public boolean isCongeExempt() { return famille == Famille.CONGES; }
+    /** Seul le récapitulatif de retour échappe au contrôle de présence (il est envoyé au retour) ; tout autre e-mail à une personne absente est retenu. */
+    public boolean isCongeExempt() { return this == CONGE_RECAP_RETOUR; }
 
     /** Codes désactivés, lus depuis la valeur stockée (codes séparés par des virgules). */
     public static Set<String> desactives(String stocke) {

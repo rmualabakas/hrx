@@ -114,23 +114,28 @@ public class PeriodeEssaiView implements Serializable {
     private boolean isRoot() { return moi().getProfil() != null && moi().getProfil().getId() == 1; }
     public boolean isDcht() { return isRoot() || authorization.hasPrivilege("EVAL_DCHT") || authorization.hasPrivilege("ESSAI_DCHT"); }
     /** Évaluateur désigné, ou son intérim pendant son congé. */
-    private boolean estEvaluateur(EvaluationEssai e) { return e.getEvaluateur() != null && (e.getEvaluateur().getId() == moi().getId() || conges.remplace(moi().getId(), e.getEvaluateur().getId())); }
+    private boolean estEvaluateur(EvaluationEssai e) { return e.getEvaluateur() != null && (e.getEvaluateur().getId() == moi().getId() || e.isEnCours() && conges.remplace(moi().getId(), e.getEvaluateur().getId())); }
     /** Personne dont j'assure l'intérim sur cette fiche (évaluateur, directeur ou N+2 en congé), ou null. */
     public String getInterimDe() {
         if (courant == null) return null;
         Users me = moi();
-        if (courant.getEvaluateur() != null && conges.remplace(me.getId(), courant.getEvaluateur().getId())) return courant.getEvaluateur().getNomComplet() + " (évaluateur)";
-        if (directeurAttendu != null && conges.remplace(me.getId(), directeurAttendu.getId())) return directeurAttendu.getNomComplet() + " (directeur)";
-        if (service.remplaceN2(me, courant)) return "N+2 de l'évaluateur";
+        if (courant.isEnCours() && courant.getEvaluateur() != null && courant.getEvaluateur().getId() != me.getId() && conges.remplace(me.getId(), courant.getEvaluateur().getId()))
+            return courant.getEvaluateur().getNomComplet() + " (évaluateur)";
+        if (directeurAttendu != null && directeurAttendu.getId() != me.getId() && interimDirecteur()) return directeurAttendu.getNomComplet() + " (directeur)";
+        if (interimN2()) return "N+2 de l'évaluateur";
         return null;
     }
     public boolean isSalarie() { return courant != null && courant.getSalarie().getId() == moi().getId(); }
     /** Directeur de la direction du collaborateur. */
-    public boolean isDirecteur() { return directeurAttendu != null && (directeurAttendu.getId() == moi().getId() || conges.remplace(moi().getId(), directeurAttendu.getId())); }
+    public boolean isDirecteur() { return directeurAttendu != null && (directeurAttendu.getId() == moi().getId() || interimDirecteur()); }
+    /** Intérim du directeur, seulement tant que son avis est attendu. */
+    private boolean interimDirecteur() { return courant != null && courant.isTransmise() && courant.getDateAvisDirecteur() == null && conges.remplace(moi().getId(), directeurAttendu.getId()); }
+    /** Intérim du N+2, seulement tant que son visa est attendu. */
+    private boolean interimN2() { return courant != null && courant.isTransmise() && courant.getDateVisaN2() == null && service.remplaceN2(moi(), courant); }
     /** Supérieur de l'évaluateur, à n'importe quel niveau (le N+2 et au-dessus). */
     public boolean isN2() {
         if (courant == null || courant.getEvaluateur() == null || estEvaluateur(courant) || isSalarie()) return false;
-        if (service.remplaceN2(moi(), courant)) return true;   // intérim du N+2
+        if (interimN2()) return true;   // intérim du N+2, visa attendu
         Set<Integer> vus = new HashSet<>();
         Users cur = userDAO.findAccountById(courant.getEvaluateur().getId());
         cur = cur == null ? null : cur.getSuperieurHierarchique();

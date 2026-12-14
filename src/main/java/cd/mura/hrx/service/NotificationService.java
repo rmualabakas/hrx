@@ -16,7 +16,9 @@ import jakarta.ejb.Stateless;
 
 import java.text.SimpleDateFormat;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Notifications métier HRX (e-mails HTML à la charte BGFI) : accusés d'envoi au collaborateur,
@@ -103,22 +105,35 @@ public class NotificationService {
      */
     private void pendantConge(cd.mura.hrx.entity.config.Conge c, TypeNotification type, Users dest, String sujet, String html) {
         Users relai = null;
-        boolean parInterim = c.getInterim() != null;
+        boolean parInterim = false;
         if (type.isDelegable()) {
-            Users candidat = parInterim ? c.getInterim() : userDAO.findAccountById(dest.getId()).getSuperieurHierarchique();
-            if (candidat != null) candidat = userDAO.findAccountById(candidat.getId());
-            if (candidat != null && candidat.getStatut() == 1 && candidat.getEmail() != null && !candidat.getEmail().isBlank()
-                    && !conges.estEnConge(candidat.getId())) relai = candidat;
+            // l'intérim s'il est présent ; sinon le premier supérieur présent en remontant la hiérarchie
+            Users interim = c.getInterim() == null ? null : userDAO.findAccountById(c.getInterim().getId());
+            if (joignable(interim)) { relai = interim; parInterim = true; }
+            else {
+                Set<Integer> vus = new HashSet<>(List.of(dest.getId()));
+                Users cur = userDAO.findAccountById(dest.getId()).getSuperieurHierarchique();
+                while (cur != null && vus.add(cur.getId())) {
+                    Users u = userDAO.findAccountById(cur.getId());
+                    if (joignable(u)) { relai = u; break; }
+                    cur = u == null ? null : u.getSuperieurHierarchique();
+                }
+            }
         }
         conges.differer(c, dest, type, sujet, relai);
         if (relai == null) { LOG.info("HRX : " + dest.getLogin() + " en congé, notification " + type + " mise de côté pour son retour"); return; }
         String bandeau = "<div style='margin:0 0 16px;padding:12px 14px;border-radius:8px;background:#fdf3e1;border:1px solid #f0d9a8;font-size:13.5px;line-height:1.5;color:#7a5a12'>"
                 + (parInterim ? "Vous recevez ce message <b>en tant qu'intérim de " + nom(dest) + "</b>"
-                              : "Vous recevez ce message <b>en tant que supérieur de " + nom(dest) + "</b>, en congé sans intérim désigné")
+                              : "Vous recevez ce message <b>en tant que supérieur de " + nom(dest) + "</b>, en congé " + (c.getInterim() == null ? "sans intérim désigné" : "et dont l'intérim est lui-même absent"))
                 + ", absent(e) jusqu'au " + c.getFin().format(D) + " inclus. Vous pouvez traiter la fiche à sa place ; votre intervention est tracée.</div>";
         String marque = "<td style='background:#ffffff;padding:28px 28px 22px'>";
         String contenu = html.contains(marque) ? html.replaceFirst(java.util.regex.Pattern.quote(marque), java.util.regex.Matcher.quoteReplacement(marque + bandeau)) : bandeau + html;
         mail.envoyerHtml(relai.getEmail(), (parInterim ? "[Intérim de " : "[Absence de ") + dest.getNomComplet() + "] " + sujet, contenu);
+    }
+
+    /** Compte actif, avec e-mail, et présent aujourd'hui (pas en congé). */
+    private boolean joignable(Users u) {
+        return u != null && u.getStatut() == 1 && u.getEmail() != null && !u.getEmail().isBlank() && !conges.estEnConge(u.getId());
     }
 
     // congés et intérims

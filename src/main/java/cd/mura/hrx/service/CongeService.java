@@ -220,6 +220,7 @@ public class CongeService {
         int n = 0;
         for (Conge c : em.createQuery("select c from Conge c where c.annule = false and c.recapEnvoye = false and c.fin < :j", Conge.class)
                 .setParameter("j", jour).getResultList()) {
+            if (congeLe(c.getSalarie().getId(), jour) != null) continue;   // reparti en congé : le récapitulatif attend son vrai retour
             c.setRecapEnvoye(true);
             List<NotificationDifferee> l = differees(c.getId());
             if (l.isEmpty()) continue;
