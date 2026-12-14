@@ -120,6 +120,11 @@ public class EquipeService {
      * @param n1CibleId pour un ajout : membre de mon équipe sous lequel placer le collaborateur (null ou moi = directement sous moi)
      */
     public DemandeEquipe demander(Users demandeurSession, int autreId, boolean ajouterCollaborateur, String message, String fonction, String sexe, Integer n1CibleId) {
+        return demander(demandeurSession, autreId, ajouterCollaborateur, message, fonction, sexe, n1CibleId, null);
+    }
+
+    /** @param directionId pour un ajout : direction proposée au collaborateur (null = inchangée), appliquée à l'acceptation */
+    public DemandeEquipe demander(Users demandeurSession, int autreId, boolean ajouterCollaborateur, String message, String fonction, String sexe, Integer n1CibleId, Integer directionId) {
         Users demandeur = em.find(Users.class, demandeurSession.getId());
         Users autre = em.find(Users.class, autreId);
         if (demandeur == null || autre == null || autre.getStatut() != 1) throw new EquipeException("Cette personne est introuvable ou son compte est désactivé.");
@@ -159,6 +164,11 @@ public class EquipeService {
             String f = fonction == null ? "" : fonction.trim();
             if (!f.isEmpty() && !f.equals(collab.getFonction())) d.setFonctionProposee(f.substring(0, Math.min(150, f.length())));
             if ((Users.MASCULIN.equals(sexe) || Users.FEMININ.equals(sexe)) && !sexe.equals(collab.getSexe())) d.setSexePropose(sexe);
+            if (directionId != null && (collab.getDirection() == null || collab.getDirection().getId() != directionId)) {
+                Direction dp = em.find(Direction.class, directionId);
+                if (dp == null) throw new EquipeException("La direction choisie est introuvable.");
+                d.setDirectionProposee(dp);
+            }
         }
         d.setMessage(message == null || message.isBlank() ? null : message.trim().substring(0, Math.min(500, message.trim().length())));
         em.persist(d);
@@ -178,6 +188,12 @@ public class EquipeService {
      * @return résumé des changements (vide si rien n'a changé)
      */
     public List<String> modifierMembre(Users acteurSession, int collabId, String fonction, String sexe, Date priseFonction, Integer n1Id, String circuit) {
+        return modifierMembre(acteurSession, collabId, fonction, sexe, priseFonction, n1Id, circuit, null, false);
+    }
+
+    /** @param directionId nouvelle direction ; pris en compte seulement si {@code changerDirection} (null = aucune direction) */
+    public List<String> modifierMembre(Users acteurSession, int collabId, String fonction, String sexe, Date priseFonction, Integer n1Id, String circuit,
+                                       Integer directionId, boolean changerDirection) {
         Users acteur = em.find(Users.class, acteurSession.getId());
         Users collab = em.find(Users.class, collabId);
         if (acteur == null || collab == null || collab.getStatut() != 1) throw new EquipeException("Ce collaborateur est introuvable ou son compte est désactivé.");
@@ -221,9 +237,17 @@ public class EquipeService {
         if (circuitChange) { collab.setCircuitEvaluation(c.getCircuitEvaluation()); chg.add("Circuit d'évaluation : " + c.getParcoursLabel().toLowerCase()); }
         if (!chg.isEmpty()) collab.setDateMaj(new Date());
         Users ancien = ancienN1 == null ? null : em.find(Users.class, ancienN1.getId());
-        if (n1Change) {
-            appliquerN1(collab, cibleId);
-            chg.add("N+1 : " + (ancien == null ? "aucun" : ancien.getNomComplet()) + " → " + cible.getNomComplet());
+        Direction dirAvant = collab.getDirection();
+        Direction dirApres = dirAvant;
+        if (changerDirection) {
+            dirApres = directionId == null ? null : em.find(Direction.class, directionId);
+            if (directionId != null && dirApres == null) throw new EquipeException("La direction choisie est introuvable.");
+        }
+        boolean dirChange = !java.util.Objects.equals(dirAvant == null ? null : dirAvant.getId(), dirApres == null ? null : dirApres.getId());
+        if (dirChange) chg.add("Direction : " + (dirAvant == null ? "—" : dirAvant.getNom()) + " → " + (dirApres == null ? "—" : dirApres.getNom()));
+        if (n1Change || dirChange) {
+            appliquerN1(collab, cibleId, dirApres);
+            if (n1Change) chg.add("N+1 : " + (ancien == null ? "aucun" : ancien.getNomComplet()) + " → " + cible.getNomComplet());
         }
         if (chg.isEmpty()) return chg;
         em.flush();
@@ -248,8 +272,9 @@ public class EquipeService {
         catch (Exception e) { LOG.log(Level.WARNING, "Notification de retrait d'équipe non envoyée", e); }
     }
 
-    private void appliquerN1(Users collab, Integer n1Id) {
-        Direction dir = collab.getDirection();
+    private void appliquerN1(Users collab, Integer n1Id) { appliquerN1(collab, n1Id, collab.getDirection()); }
+
+    private void appliquerN1(Users collab, Integer n1Id, Direction dir) {
         boolean directeur = dir != null && dir.getDirigePar() == collab.getId();
         try {
             organisation.appliquer(collab.getId(), n1Id, dir == null ? null : dir.getId(), directeur, true);
@@ -273,8 +298,12 @@ public class EquipeService {
         List<String> profil = new ArrayList<>();
         if (d.isFonctionChangee()) { profil.add("fonction : " + (collab.getFonction() == null ? "—" : collab.getFonction()) + " → " + d.getFonctionProposee()); collab.setFonction(d.getFonctionProposee()); }
         if (d.isSexeChange()) { profil.add("sexe : " + d.getSexeProposeLabel()); collab.setSexe(d.getSexePropose()); }
-        if (!profil.isEmpty()) collab.setDateMaj(new Date());
         Direction dir = collab.getDirection();
+        if (d.isDirectionChangee()) {
+            profil.add("direction : " + (dir == null ? "—" : dir.getNom()) + " → " + d.getDirectionProposee().getNom());
+            dir = em.find(Direction.class, d.getDirectionProposee().getId());
+        }
+        if (!profil.isEmpty()) collab.setDateMaj(new Date());
         boolean directeur = dir != null && dir.getDirigePar() == collab.getId();
         OrganisationService.Resultat r;
         try {

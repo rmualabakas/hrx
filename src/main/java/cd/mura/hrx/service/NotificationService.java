@@ -368,10 +368,11 @@ public class NotificationService {
                 declaration ? "Son N+1 actuel" : "Votre N+1 actuel", nom(d.getAncienN1())));
         if (d.isPourUnAutre()) { kv.add("Demandé par"); kv.add(nom(auteur) + " &middot; " + poste(auteur)); }
         if (d.isFonctionChangee()) { kv.add("Fonction indiquée pour vous"); kv.add(esc(d.getFonctionProposee())); }
+        if (d.isDirectionChangee()) { kv.add("Direction indiquée pour vous"); kv.add(esc(d.getDirectionProposee().getNom())); }
         if (d.isSexeChange()) { kv.add("Sexe indiqué"); kv.add(esc(d.getSexeProposeLabel())); }
         String corps = (d.getMessage() == null ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:4px solid #8fa474;background:#f4f7f0;font-size:14px'>" + esc(d.getMessage()) + "</blockquote>")
                 + fiche(kv.toArray(String[]::new))
-                + (d.isFonctionChangee() || d.isSexeChange() ? "<p style='margin:12px 0 0;font-size:13px;color:#6b7280'>Ces informations seront enregistrées sur votre compte si vous acceptez.</p>" : "");
+                + (d.isFonctionChangee() || d.isSexeChange() || d.isDirectionChangee() ? "<p style='margin:12px 0 0;font-size:13px;color:#6b7280'>Ces informations seront enregistrées sur votre compte si vous acceptez.</p>" : "");
         envoyer(TypeNotification.EQUIPE_DEMANDE, dest, declaration ? auteur.getNomComplet() + " vous indique comme son N+1" : auteur.getNomComplet() + " souhaite vous ajouter à son équipe",
                 gabarit(declaration ? "Un collaborateur vous désigne comme N+1" : "Demande d'ajout à une équipe", "Bonjour " + prenom(dest) + ", " + accroche,
                         corps, "Accepter ou refuser", lienEquipe(), "Validation attendue"));

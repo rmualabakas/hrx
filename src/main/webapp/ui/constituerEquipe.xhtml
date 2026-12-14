@@ -226,7 +226,15 @@
                                     <f:selectItem itemLabel="Femme" itemValue="F"/>
                                 </p:selectOneButton>
                             </div>
-                            <small class="hx-field__help"><i class="pi pi-info-circle"></i> Corrigez sa fonction ou son sexe si besoin : ces informations seront enregistrées sur son compte s'il accepte.</small>
+                            <div class="hx-field">
+                                <p:outputLabel for="ceDirection" value="Direction"/>
+                                <p:selectOneMenu id="ceDirection" value="#{constituerEquipeView.directionId}" filter="true" filterMatchMode="contains" converter="jakarta.faces.Integer">
+                                    <f:selectItem itemLabel="— Aucune direction —" itemValue="#{null}" noSelectionOption="true"/>
+                                    <f:selectItems value="#{constituerEquipeView.directions}" var="dr" itemValue="#{dr.id}" itemLabel="#{dr.nom}"/>
+                                </p:selectOneMenu>
+                                <ui:fragment rendered="#{not empty constituerEquipeView.maDirectionNom and constituerEquipeView.directionId eq constituerEquipeView.maDirectionId()}"><small class="hx-field__help"><i class="pi pi-sparkles"></i> Proposée d'après votre direction#{empty constituerEquipeView.choisi.direction or constituerEquipeView.choisi.direction.id eq constituerEquipeView.directionId ? '' : ' (actuellement : '.concat(constituerEquipeView.choisi.direction.nom).concat(')')}.</small></ui:fragment>
+                            </div>
+                            <small class="hx-field__help"><i class="pi pi-info-circle"></i> Corrigez sa fonction, son sexe ou sa direction si besoin : ces informations seront enregistrées sur son compte s'il accepte.</small>
                         </ui:fragment>
                     </h:panelGroup>
                     <div class="hx-field">
@@ -262,6 +270,14 @@
                             <f:selectItem itemLabel="Homme" itemValue="M"/>
                             <f:selectItem itemLabel="Femme" itemValue="F"/>
                         </p:selectOneButton>
+                    </div>
+                    <div class="hx-field">
+                        <p:outputLabel for="cmDirection" value="Direction"/>
+                        <p:selectOneMenu id="cmDirection" value="#{constituerEquipeView.membreDirectionId}" filter="true" filterMatchMode="contains" converter="jakarta.faces.Integer">
+                            <f:selectItem itemLabel="— Aucune direction —" itemValue="#{null}" noSelectionOption="true"/>
+                            <f:selectItems value="#{constituerEquipeView.directions}" var="dr" itemValue="#{dr.id}" itemLabel="#{dr.nom}"/>
+                        </p:selectOneMenu>
+                        <ui:fragment rendered="#{empty constituerEquipeView.membre.direction and not empty constituerEquipeView.maDirectionNom}"><small class="hx-field__help"><i class="pi pi-sparkles"></i> Aucune direction sur son compte : la vôtre est proposée.</small></ui:fragment>
                     </div>
                     <div class="hx-field">
                         <p:outputLabel for="cmPrise" value="Date de prise de fonction"/>
@@ -342,6 +358,7 @@
                             <dt>Équipe de #{d.n1.nomComplet}</dt><dd>#{constituerEquipeView.nbDirectsDe(d.n1)} collaborateur(s) direct(s)</dd>
                         </ui:fragment>
                         <ui:fragment rendered="#{d.fonctionChangee}"><dt>Fonction indiquée pour vous</dt><dd><b>#{d.fonctionProposee}</b> <small class="hx-muted">(actuellement : #{empty d.collaborateur.fonction ? 'non renseignée' : d.collaborateur.fonction})</small></dd></ui:fragment>
+                        <ui:fragment rendered="#{d.directionChangee}"><dt>Direction indiquée pour vous</dt><dd><b>#{d.directionProposee.nom}</b> <small class="hx-muted">(actuellement : #{empty d.collaborateur.direction ? 'aucune' : d.collaborateur.direction.nom})</small></dd></ui:fragment>
                         <ui:fragment rendered="#{d.sexeChange}"><dt>Sexe indiqué</dt><dd><b>#{d.sexeProposeLabel}</b></dd></ui:fragment>
                         <dt>Demande du</dt><dd><h:outputText value="#{d.dateDemande}"><f:convertDateTime pattern="dd/MM/yyyy 'à' HH:mm"/></h:outputText></dd>
                     </dl>

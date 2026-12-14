@@ -67,6 +67,10 @@ public class DemandeEquipe implements Serializable {
     @Column(name = "sexe_propose", length = 1)
     private String sexePropose;
 
+    /** Direction proposée par le N+1 lors de l'ajout (par défaut la sienne), appliquée à l'acceptation (null = inchangée). */
+    @ManyToOne(fetch = FetchType.EAGER) @JoinColumn(name = "direction_proposee_id")
+    private Direction directionProposee;
+
     @Column(name = "motif_refus", length = 500)
     private String motifRefus;
 
@@ -82,6 +86,12 @@ public class DemandeEquipe implements Serializable {
     public boolean isPourUnAutre() { return !isDeclarationN1() && demandeur != null && n1 != null && demandeur.getId() != n1.getId(); }
     /** La fonction proposée diffère de celle du collaborateur. */
     public boolean isFonctionChangee() { return fonctionProposee != null && !fonctionProposee.equals(collaborateur == null ? null : collaborateur.getFonction()); }
+    /** La direction proposée diffère de celle du collaborateur. */
+    public boolean isDirectionChangee() {
+        if (directionProposee == null) return false;
+        Direction actuelle = collaborateur == null ? null : collaborateur.getDirection();
+        return actuelle == null || actuelle.getId() != directionProposee.getId();
+    }
     public boolean isSexeChange() { return sexePropose != null && !sexePropose.equals(collaborateur == null ? null : collaborateur.getSexe()); }
     public String getSexeProposeLabel() { return Users.MASCULIN.equals(sexePropose) ? "Homme" : Users.FEMININ.equals(sexePropose) ? "Femme" : ""; }
     public String getStatutLabel() {

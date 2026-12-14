@@ -32,6 +32,13 @@ public class ConstituerEquipeView implements Serializable {
     @Inject private LoginBean loginBean;
     @EJB private UserDAO userDAO;
     @EJB private EquipeService equipeService;
+    @EJB private cd.mura.hrx.dao.config.DirectionDAO directionDAO;
+
+    /** Directions actives proposées dans les fenêtres d'ajout et de modification. */
+    private List<cd.mura.hrx.entity.config.Direction> directions;
+    /** Direction proposée au collaborateur ajouté : par défaut la mienne (suggestion). */
+    private Integer directionId;
+    private Integer membreDirectionId;
 
     private Users moi;
     private Users monN1;
@@ -140,9 +147,18 @@ public class ConstituerEquipeView implements Serializable {
 
     public List<Users> completer(String q) { return equipeService.rechercher(q, moi.getId()); }
 
+    public List<cd.mura.hrx.entity.config.Direction> getDirections() {
+        if (directions == null) directions = directionDAO.findAllActif();
+        return directions;
+    }
+    /** Ma direction, proposée par défaut à ceux que je place sous moi. */
+    public Integer maDirectionId() { return moi == null || moi.getDirection() == null ? null : moi.getDirection().getId(); }
+    public String getMaDirectionNom() { return moi == null || moi.getDirection() == null ? null : moi.getDirection().getNom(); }
+
     public void nouvelleDemande(String m) {
         mode = "n1".equals(m) ? "n1" : "collaborateur";
         choisi = null; fonction = null; sexe = null; message = null;
+        directionId = maDirectionId();
         n1CibleId = moi.getId();
         responsablesPossibles = "collaborateur".equals(mode) ? equipeService.perimetre(moi.getId()) : new ArrayList<>();
     }
@@ -159,6 +175,8 @@ public class ConstituerEquipeView implements Serializable {
             if (n1CibleId == null || exclus.contains(n1CibleId)) n1CibleId = moi.getId();
         }
         Users u = userDAO.findAccountById(choisi.getId());
+        // suggestion : ma direction, à défaut celle qu'il a déjà
+        directionId = maDirectionId() != null ? maDirectionId() : (u == null || u.getDirection() == null ? null : u.getDirection().getId());
         fonction = u == null ? null : u.getFonction();
         sexe = u == null ? null : u.getSexe();
     }
@@ -167,7 +185,7 @@ public class ConstituerEquipeView implements Serializable {
         if (choisi == null) { Dialogue.erreur("Personne non choisie", "Recherchez la personne par son nom, son identifiant ou son matricule, puis sélectionnez-la dans la liste."); return; }
         try {
             boolean ajout = "collaborateur".equals(mode);
-            DemandeEquipe d = equipeService.demander(moi, choisi.getId(), ajout, message, ajout ? fonction : null, ajout ? sexe : null, ajout ? n1CibleId : null);
+            DemandeEquipe d = equipeService.demander(moi, choisi.getId(), ajout, message, ajout ? fonction : null, ajout ? sexe : null, ajout ? n1CibleId : null, ajout ? directionId : null);
             PrimeFaces.current().ajax().addCallbackParam("ok", true);
             Dialogue.succes("Demande envoyée à " + d.getDestinataire().getNomComplet(),
                     "Elle (il) est prévenu(e) par e-mail et sur son tableau de bord. En attendant sa réponse, le lien figure dans votre organigramme avec la mention « en attente de validation ».");
@@ -183,6 +201,8 @@ public class ConstituerEquipeView implements Serializable {
         membre = u == null ? null : userDAO.findAccountById(u.getId());
         if (membre == null) return;
         membreFonction = membre.getFonction();
+        // sa direction ; à défaut, la mienne en suggestion
+        membreDirectionId = membre.getDirection() != null ? Integer.valueOf(membre.getDirection().getId()) : maDirectionId();
         membreSexe = membre.getSexe();
         membrePriseFonction = membre.getPriseFonctionEffective();
         membreCircuit = new Users(); membreCircuit.setCircuitEvaluation(membre.getCircuitEvaluation());
@@ -200,7 +220,8 @@ public class ConstituerEquipeView implements Serializable {
         if (membre == null) return;
         try {
             if (membreStagiaire && membreDebutStage == null) { Dialogue.erreur("Début du stage requis", "Indiquez la date de début du stage : la fin du stage en dépend."); return; }
-            List<String> chg = equipeService.modifierMembre(moi, membre.getId(), membreFonction, membreSexe, membrePriseFonction, membreN1Id, membreCircuit.getCircuitEvaluation());
+            List<String> chg = equipeService.modifierMembre(moi, membre.getId(), membreFonction, membreSexe, membrePriseFonction, membreN1Id, membreCircuit.getCircuitEvaluation(),
+                    membreDirectionId, true);
             String stage = organisationStage.majStage(membre.getId(), membreStagiaire, membreDebutStage, membreTypeStage);
             if (stage != null) { chg = new java.util.ArrayList<>(chg); chg.add(stage); }
             PrimeFaces.current().ajax().addCallbackParam("ok", true);
