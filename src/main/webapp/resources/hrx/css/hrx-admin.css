@@ -2679,3 +2679,10 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 /* Pastille « Intérim » des tâches dues au titre d'un intérim (tableau de bord) */
 .hx-badge--interim{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;vertical-align:middle;background:#fff4e0;color:#9a5b00;border:1px solid #f1c27a}
 .hx-badge--interim .pi{font-size:10px}
+
+/* Fenêtres qui tiennent dans l'écran : toujours centrées (même quand leur contenu grandit après un choix),
+   corps défilant et boutons d'action toujours visibles en bas. */
+body .ui-dialog.hx-dialog-fit { top: 50% !important; transform: translateY(-50%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+body .ui-dialog.hx-dialog-fit > .ui-dialog-titlebar { flex: 0 0 auto; }
+body .ui-dialog.hx-dialog-fit > .ui-dialog-content { flex: 1 1 auto; min-height: 0; height: auto !important; max-height: none !important; overflow-y: auto; }
+body .ui-dialog.hx-dialog-fit .hx-dialog__foot { position: sticky; bottom: -18px; z-index: 2; background: var(--hx-surface); margin-bottom: -18px; padding-bottom: 18px; }
