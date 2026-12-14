@@ -19,6 +19,19 @@
 
     <ui:define name="content">
         <h:form id="frmEval" prependId="false">
+            <ui:fragment rendered="#{not empty ficheView.faitParMonInterim}">
+                <div class="hx-cg__bandeau hx-rh__bandeau"><span><i class="pi pi-history"></i> <b>De retour</b> : fiche #{ficheView.faitParMonInterim}.
+                    Vous pouvez la réviser tant que la DCHT ne l'a pas validée#{ficheView.peutRouvrirN1 and not ficheView.peutReviserAvis and not ficheView.peutReviserVisa ? ' (bouton « Rouvrir mon évaluation »)' : ''}.</span>
+                    <p:commandButton value="Réviser l'avis" icon="pi pi-pencil" styleClass="hx-btn-secondary hx-btn-sm" rendered="#{ficheView.peutReviserAvis}"
+                                     process="@this" actionListener="#{ficheView.reviserApresInterim(true)}" update="@form">
+                        <p:confirm header="Réviser l'avis" message="L'avis donné par votre intérim sera retiré et vous pourrez saisir le vôtre. Continuer ?" icon="pi pi-exclamation-triangle"/>
+                    </p:commandButton>
+                    <p:commandButton value="Réviser le visa" icon="pi pi-pencil" styleClass="hx-btn-secondary hx-btn-sm" rendered="#{ficheView.peutReviserVisa}"
+                                     process="@this" actionListener="#{ficheView.reviserApresInterim(false)}" update="@form">
+                        <p:confirm header="Réviser le visa" message="Le visa donné par votre intérim sera retiré et vous pourrez viser vous-même. Continuer ?" icon="pi pi-exclamation-triangle"/>
+                    </p:commandButton>
+                </div>
+            </ui:fragment>
             <ui:fragment rendered="#{ficheView.consultationRh and not ficheView.intervention}">
                 <div class="hx-cg__bandeau hx-rh__bandeau"><span><i class="pi pi-eye"></i> <b>Consultation RH</b> : fiche affichée en lecture seule, telle qu'elle est aujourd'hui (#{ficheView.e.statutLabel}). Rien n'est modifié par votre consultation.</span>
                     <p:commandButton value="Intervenir à la place du N+1" icon="pi pi-pencil" styleClass="hx-btn-secondary hx-btn-sm" rendered="#{ficheView.peutIntervenirRh}"
@@ -27,7 +40,7 @@
                     </p:commandButton>
                 </div>
             </ui:fragment>
-            <ui:fragment rendered="#{not empty ficheView.interimDe}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{ficheView.interimDe}</b>, en congé : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
+            <ui:fragment rendered="#{not empty ficheView.interimDe}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{ficheView.interimDe}</b>, absent(e) : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
             <div class="hx-page-head">
                 <div>
                     <p class="hx-crumb"><a href="#{request.contextPath}/ui/#{ficheView.moi ? 'mesEvaluations' : 'equipe'}"><i class="pi pi-arrow-left"></i> #{ficheView.moi ? 'Mes évaluations' : 'Mon équipe'}</a></p>

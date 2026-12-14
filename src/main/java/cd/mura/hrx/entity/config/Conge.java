@@ -24,7 +24,7 @@ import java.util.Date;
         @Index(name = "idx_conge_interim", columnList = "interim_id, debut, fin")})
 public class Conge implements Serializable {
 
-    public static final String[] MOTIFS = {"Congé annuel", "Maladie", "Mission", "Formation", "Congé de maternité / paternité", "Autre absence"};
+    public static final String[] MOTIFS = {"Congé annuel", "Déplacement professionnel", "Mission", "Formation", "Maladie", "Congé de maternité / paternité", "Autre absence"};
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include

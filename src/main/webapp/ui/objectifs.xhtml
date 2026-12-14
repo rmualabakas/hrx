@@ -20,7 +20,7 @@
 
     <ui:define name="content">
         <h:form id="frmFiche" prependId="false">
-            <ui:fragment rendered="#{objectifsView.interimN1}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{objectifsView.salarie.superieurHierarchique.nomComplet} (N+1)</b>, en congé : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
+            <ui:fragment rendered="#{objectifsView.interimN1}"><div class="hx-cg__bandeau"><i class="pi pi-user-edit"></i> Vous intervenez <b>par intérim de #{objectifsView.salarie.superieurHierarchique.nomComplet} (N+1)</b>, absent(e) : vos actions sur cette fiche sont tracées à votre nom.</div></ui:fragment>
             <div class="hx-page-head">
                 <div>
                     <p class="hx-crumb"><a href="#{request.contextPath}/ui/#{objectifsView.moi ? 'mesEvaluations' : 'equipe'}"><i class="pi pi-arrow-left"></i> #{objectifsView.moi ? 'Mes évaluations' : 'Mon équipe'}</a></p>

@@ -124,7 +124,7 @@ public class NotificationService {
         if (relai == null) { LOG.info("HRX : " + dest.getLogin() + " en congé, notification " + type + " mise de côté pour son retour"); return; }
         String bandeau = "<div style='margin:0 0 16px;padding:12px 14px;border-radius:8px;background:#fdf3e1;border:1px solid #f0d9a8;font-size:13.5px;line-height:1.5;color:#7a5a12'>"
                 + (parInterim ? "Vous recevez ce message <b>en tant qu'intérim de " + nom(dest) + "</b>"
-                              : "Vous recevez ce message <b>en tant que supérieur de " + nom(dest) + "</b>, en congé " + (c.getInterim() == null ? "sans intérim désigné" : "et dont l'intérim est lui-même absent"))
+                              : "Vous recevez ce message <b>en tant que supérieur de " + nom(dest) + "</b> (" + (c.getInterim() == null ? "aucun intérim désigné" : "son intérim est lui-même absent") + ")")
                 + ", absent(e) jusqu'au " + c.getFin().format(D) + " inclus. Vous pouvez traiter la fiche à sa place ; votre intervention est tracée.</div>";
         String marque = "<td style='background:#ffffff;padding:28px 28px 22px'>";
         String contenu = html.contains(marque) ? html.replaceFirst(java.util.regex.Pattern.quote(marque), java.util.regex.Matcher.quoteReplacement(marque + bandeau)) : bandeau + html;
@@ -147,20 +147,20 @@ public class NotificationService {
                         fiche("Absent(e)", nom(a), "Du", c.getDebut().format(D), "Au (inclus)", c.getFin().format(D), "Durée", conges.joursOuvres(c) + " jour(s) ouvré(s)", "Motif", esc(c.getMotif() == null ? "—" : c.getMotif()))
                                 + "<p style='margin:16px 0 0;font-size:14px;line-height:1.55;color:#374151'>Pendant cette période, vous recevrez les fiches qui l'attendent comme responsable "
                                 + "(évaluations à réaliser, visas, avis du directeur, objectifs à valider) et pourrez les traiter à sa place. Les actions en attente sont listées dans "
-                                + "HRX, rubrique <b>Congés et intérims</b>.</p>",
+                                + "HRX, rubrique <b>Absences et intérims</b>.</p>",
                         "Voir mes intérims", lienConges(), "Intérim"));
     }
 
     /** Congé déclaré par le N+1 ou la DCHT : la personne est informée. */
     public void congeDeclarePourVous(cd.mura.hrx.entity.config.Conge c, Users auteur) {
         Users a = c.getSalarie();
-        envoyer(TypeNotification.CONGE_DECLARE_POUR_VOUS, a, "Congé enregistré pour vous du " + c.getDebut().format(D) + " au " + c.getFin().format(D),
-                gabarit("Congé enregistré dans HRX", "Bonjour " + prenom(a) + ", " + nom(auteur) + " a enregistré votre absence dans HRX.",
+        envoyer(TypeNotification.CONGE_DECLARE_POUR_VOUS, a, "Absence enregistrée pour vous du " + c.getDebut().format(D) + " au " + c.getFin().format(D),
+                gabarit("Absence enregistrée dans HRX", "Bonjour " + prenom(a) + ", " + nom(auteur) + " a enregistré votre absence dans HRX.",
                         fiche("Du", c.getDebut().format(D), "Au (inclus)", c.getFin().format(D), "Durée", conges.joursOuvres(c) + " jour(s) ouvré(s)", "Motif", esc(c.getMotif() == null ? "—" : c.getMotif()),
                                 "Intérim", c.getInterim() == null ? "votre supérieur hiérarchique" : nom(c.getInterim()))
                                 + "<p style='margin:16px 0 0;font-size:14px;line-height:1.55;color:#374151'>Pendant votre absence, vos relances sont suspendues et vos échéances décalées. "
                                 + "Vous recevrez à votre retour un récapitulatif des messages qui vous étaient destinés.</p>",
-                        "Voir mes congés", lienConges(), "Congé"));
+                        "Voir mes absences", lienConges(), "Absence"));
     }
 
     /** Retour de congé : récapitulatif des e-mails non remis pendant l'absence. */
@@ -176,7 +176,7 @@ public class NotificationService {
         envoyer(TypeNotification.CONGE_RECAP_RETOUR, a, "Bon retour : " + l.size() + " message(s) pendant votre absence",
                 gabarit("Bon retour parmi nous", "Bonjour " + prenom(a) + ", voici les messages HRX qui vous étaient destinés pendant votre absence du "
                                 + c.getDebut().format(D) + " au " + c.getFin().format(D) + ". Les actions qui vous attendent encore figurent sur votre tableau de bord.",
-                        t.toString(), "Ouvrir HRX", base() + "/ui/home", "Retour de congé"));
+                        t.toString(), "Ouvrir HRX", base() + "/ui/home", "Retour d'absence"));
     }
 
     /** Vrai si ce type de notification est déclenché (toutes le sont tant que rien n'est décoché). */

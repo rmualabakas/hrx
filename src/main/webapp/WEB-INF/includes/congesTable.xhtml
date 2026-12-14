@@ -28,11 +28,11 @@
                                 <ui:fragment rendered="#{congesView.peutGerer(c)}">
                                     <p:commandButton icon="pi pi-pencil" title="Modifier" styleClass="hx-btn-secondary hx-btn-sm" process="@this"
                                                      actionListener="#{congesView.modifier(c)}" update=":frmCongeEdit" oncomplete="PF('dlgConge').show()"/>
-                                    <p:commandButton icon="pi #{c.enCours ? 'pi-sign-in' : 'pi-times'}" title="#{c.enCours ? 'Retour anticipé' : 'Annuler le congé'}"
+                                    <p:commandButton icon="pi #{c.enCours ? 'pi-sign-in' : 'pi-times'}" title="#{c.enCours ? 'Retour anticipé' : 'Annuler l’absence'}"
                                                      styleClass="hx-btn-secondary hx-btn-sm" process="@this"
                                                      actionListener="#{congesView.annuler(c)}" update=":frmConges:cgZone :globalGrowl">
-                                        <p:confirm header="#{c.enCours ? 'Retour anticipé' : 'Annuler le congé'}"
-                                                   message="#{c.enCours ? 'Le congé de '.concat(c.salarie.nomComplet).concat(' s’arrêtera hier : les notifications lui seront de nouveau adressées.') : 'Annuler ce congé de '.concat(c.salarie.nomComplet).concat(' ?')}"
+                                        <p:confirm header="#{c.enCours ? 'Retour anticipé' : 'Annuler l’absence'}"
+                                                   message="#{c.enCours ? 'L’absence de '.concat(c.salarie.nomComplet).concat(' s’arrêtera hier : les notifications lui seront de nouveau adressées.') : 'Annuler cette absence de '.concat(c.salarie.nomComplet).concat(' ?')}"
                                                    icon="pi pi-exclamation-triangle"/>
                                     </p:commandButton>
                                 </ui:fragment>

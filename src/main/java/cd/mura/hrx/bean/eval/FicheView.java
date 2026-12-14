@@ -606,9 +606,43 @@ public class FicheView implements Serializable {
         boolean auteur = superieur && e.getEvaluePar() != null && e.getEvaluePar().getId() == loginBean.getUsers().getId();
         return n1 || dcht || auteur;
     }
+    /**
+     * Retour d'absence : ce que l'intérim a fait sur cette fiche à ma place (évaluation N+1, avis du directeur, visa N+2), et que je
+     * peux réviser tant que la DCHT n'a pas validé. Null si rien.
+     */
+    public String getFaitParMonInterim() {
+        if (e == null || !isStatut(Evaluation.EVALUEE)) return null;
+        int me = loginBean.getUsers().getId();
+        if (n1 && e.getEvaluePar() != null && conges.aRemplace(e.getEvaluePar().getId(), me, e.getDateEvaluation()))
+            return "évaluée par " + e.getEvaluePar().getNomComplet() + ", votre intérim, pendant votre absence";
+        if (isPeutReviserAvis()) return "avis du directeur donné par " + e.getDirecteur().getNomComplet() + ", votre intérim, pendant votre absence";
+        if (isPeutReviserVisa()) return "visa N+2 donné par " + e.getN2().getNomComplet() + ", votre intérim, pendant votre absence";
+        return null;
+    }
+    public boolean isPeutReviserAvis() {
+        int me = loginBean.getUsers().getId();
+        return e != null && isStatut(Evaluation.EVALUEE) && e.getDateAvisDirecteur() != null && e.getDirecteur() != null && e.getDirecteur().getId() != me
+                && directeurAttendu != null && directeurAttendu.getId() == me && conges.aRemplace(e.getDirecteur().getId(), me, e.getDateAvisDirecteur());
+    }
+    public boolean isPeutReviserVisa() {
+        int me = loginBean.getUsers().getId();
+        return e != null && isStatut(Evaluation.EVALUEE) && e.getDateVisaN2() != null && e.getN2() != null && e.getN2().getId() != me
+                && n2Attendu != null && n2Attendu.getId() == me && conges.aRemplace(e.getN2().getId(), me, e.getDateVisaN2());
+    }
+    public void reviserApresInterim(boolean avis) {
+        if (avis ? !isPeutReviserAvis() : !isPeutReviserVisa()) return;
+        String par = (avis ? e.getDirecteur() : e.getN2()).getNomComplet();
+        e = service.reviserApresInterim(e, loginBean.getUsers(), avis); e = service.charger(e.getId());
+        processus = null;   // la frise des étapes est recalculée
+        if (avis) photographierN1();
+        auditService.updated("Évaluations", "Evaluation", e.getId(), (avis ? "Révision de l'avis du directeur" : "Révision du visa N+2") + " donné par l'intérim " + par,
+                e.getSalarie().getNomComplet());
+        cd.mura.hrx.utils.Dialogue.succes(avis ? "Avis rouvert" : "Visa rouvert", "Vous pouvez maintenant " + (avis ? "donner votre avis." : "viser la fiche."));
+    }
+
     public void rouvrirN1() {
         if (!isPeutRouvrirN1()) return;
-        e = service.rouvrirParN1(e); e = service.charger(e.getId());
+        e = service.rouvrirParN1(e); e = service.charger(e.getId()); processus = null;
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Réouverture de l'évaluation par le N+1", e.getSalarie().getNomComplet());
         cd.mura.hrx.utils.Dialogue.succes("Évaluation rouverte", "Vous pouvez corriger puis transmettre de nouveau.");
     }

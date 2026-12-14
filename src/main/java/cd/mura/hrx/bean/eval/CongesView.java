@@ -43,6 +43,8 @@ public class CongesView implements Serializable {
     @Getter private boolean dcht, aUneEquipe;
     /** Actions en attente, par congé dont j'assure l'intérim. */
     @Getter private Map<Integer, List<Attendu>> actionsInterim = new HashMap<>();
+    /** De retour d'absence : fiches sur lesquelles mon intérim a agi, à revoir. */
+    @Getter private List<cd.mura.hrx.entity.eval.Evaluation> fichesARevoir = List.of();
 
     // formulaire
     @Getter @Setter private Integer editId;
@@ -67,6 +69,7 @@ public class CongesView implements Serializable {
         congesTous = dcht ? service.congesRecents() : List.of();
         interims = service.interimsEnCours(me.getId());
         interimsAVenir = service.interimsAVenir(me.getId());
+        fichesARevoir = service.traiteesParInterim(me.getId());
         actionsInterim = new HashMap<>();
         if (!interims.isEmpty()) {
             Map<Integer, Conge> parAbsent = new HashMap<>();
@@ -89,6 +92,11 @@ public class CongesView implements Serializable {
 
     public String[] getMotifs() { return Conge.MOTIFS; }
 
+    /** RH (DCHT) : congés en cours ou à venir sans intérim désigné, pour en désigner un à la place de la personne. */
+    public List<Conge> getSansInterim() {
+        return congesTous.stream().filter(c -> c.getInterim() == null && !c.isAnnule() && !c.isTermine()).toList();
+    }
+
     /** Jours ouvrés du congé (week-ends et jours fériés exclus). */
     public int joursOuvres(Conge c) { return service.joursOuvres(c); }
 
@@ -98,6 +106,9 @@ public class CongesView implements Serializable {
         this.pourMoi = pourMoi;
         editId = null; salarie = pourMoi ? moi() : null; interim = null; debut = null; fin = null; motif = Conge.MOTIFS[0]; commentaire = null;
     }
+
+    /** Ouvre le formulaire d'un congé existant, prêt à désigner (ou changer) l'intérim. */
+    public void designerInterim(Conge c) { modifier(c); }
 
     public void modifier(Conge c) {
         pourMoi = c.getSalarie().getId() == moi().getId();
@@ -113,7 +124,7 @@ public class CongesView implements Serializable {
             if (c.getSalarie() == null) throw new IllegalArgumentException("Choisissez le collaborateur concerné");
             c.setInterim(interim); c.setDebut(local(debut)); c.setFin(local(fin)); c.setMotif(motif); c.setCommentaire(commentaire);
             Conge ok = service.enregistrer(c, moi());
-            info(editId == null ? "Congé enregistré" : "Congé modifié",
+            info(editId == null ? "Absence enregistrée" : "Absence modifiée",
                     ok.getSalarie().getNomComplet() + " du " + ok.getDebut().format(JJ) + " au " + ok.getFin().format(JJ) + " (" + service.joursOuvres(ok) + " jour(s) ouvré(s))" + (ok.getInterim() == null ? " : sans intérim, les actions iront au supérieur hiérarchique." : " : intérim assuré par " + ok.getInterim().getNomComplet() + "."));
             org.primefaces.PrimeFaces.current().executeScript("PF('dlgConge').hide()");
             recharger();
@@ -126,7 +137,7 @@ public class CongesView implements Serializable {
         try {
             boolean enCours = c.isEnCours();
             service.annuler(c.getId(), moi());
-            info(enCours ? "Retour anticipé enregistré" : "Congé annulé", c.getSalarie().getNomComplet());
+            info(enCours ? "Retour anticipé enregistré" : "Absence annulée", c.getSalarie().getNomComplet());
             recharger();
         } catch (EJBException ex) {
             erreur(ex.getCausedByException() != null ? ex.getCausedByException() : ex);

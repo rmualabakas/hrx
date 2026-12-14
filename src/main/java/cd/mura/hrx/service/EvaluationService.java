@@ -228,6 +228,23 @@ public class EvaluationService {
         return mergeEvaluation(e);
     }
 
+    /**
+     * Retour d'absence : le directeur (ou le N+2) annule l'avis (ou le visa) donné par son intérim pendant son absence, pour le
+     * donner lui-même. Seulement avant la validation DCHT.
+     */
+    public Evaluation reviserApresInterim(Evaluation e, Users titulaire, boolean avis) {
+        requireState(e, Evaluation.EVALUEE);
+        Users par = avis ? e.getDirecteur() : e.getN2();
+        Date quand = avis ? e.getDateAvisDirecteur() : e.getDateVisaN2();
+        if (titulaire == null || par == null || !conges.aRemplace(par.getId(), titulaire.getId(), quand))
+            throw new SecurityException("Seule la personne remplacée peut réviser ce que son intérim a fait pendant son absence");
+        if (avis) {
+            if (directeurAttendu(e) != titulaire.getId()) throw new SecurityException("Vous n'êtes pas le directeur attendu sur cette fiche");
+            e.setDirecteur(null); e.setAvisDirecteur(null); e.setDateAvisDirecteur(null);
+        } else { e.setN2(null); e.setVisaN2(null); e.setDateVisaN2(null); }
+        return mergeEvaluation(e);
+    }
+
     public Evaluation avisDirecteur(Evaluation e, Users directeur, String avis) {
         requireState(e, Evaluation.EVALUEE);
         if (e.getDateAvisDirecteur() != null) throw new IllegalStateException("L'avis du directeur est déjà enregistré");

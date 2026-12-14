@@ -63,9 +63,9 @@ public enum TypeNotification {
     FORMATION_AVIS_FROID(Famille.FORMATION, "Avis attendu sur l'évaluation à froid d'un collaborateur", "N+1"),
 
     // Congés et intérims
-    CONGE_INTERIM_DESIGNE(Famille.CONGES, "Désignation comme intérim d'un collègue en congé", "Intérimaire"),
-    CONGE_DECLARE_POUR_VOUS(Famille.CONGES, "Congé déclaré pour vous par votre N+1 ou la DCHT", "Collaborateur en congé"),
-    CONGE_RECAP_RETOUR(Famille.CONGES, "Récapitulatif des notifications reçues pendant le congé", "Collaborateur de retour"),
+    CONGE_INTERIM_DESIGNE(Famille.CONGES, "Désignation comme intérim d'un collègue absent (congé, déplacement)", "Intérimaire"),
+    CONGE_DECLARE_POUR_VOUS(Famille.CONGES, "Absence déclarée pour vous par votre N+1 ou la DCHT", "Collaborateur absent"),
+    CONGE_RECAP_RETOUR(Famille.CONGES, "Récapitulatif des notifications reçues pendant l'absence", "Collaborateur de retour"),
 
     // Rappels et alertes automatiques (envoyés aux jours et à l'heure de l'onglet Relances)
     RAPPEL_OBJECTIFS_N1(Famille.RAPPELS, "Rappel : objectifs de l'équipe à fixer", "N+1"),
@@ -81,7 +81,7 @@ public enum TypeNotification {
         EQUIPE("Équipe et rattachements", "pi-sitemap"),
         ESSAI("Période d'essai, CDD et stage (MAF 070)", "pi-id-card"),
         FORMATION("Formations", "pi-book"),
-        CONGES("Congés et intérims", "pi-calendar-minus"),
+        CONGES("Absences et intérims", "pi-calendar-minus"),
         RAPPELS("Rappels et alertes automatiques", "pi-bell");
 
         private final String libelle, icone;

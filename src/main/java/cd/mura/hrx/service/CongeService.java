@@ -56,6 +56,38 @@ public class CongeService {
     }
     public boolean remplace(Users acteur, Users titulaire) { return acteur != null && titulaire != null && remplace(acteur.getId(), titulaire.getId()); }
 
+    /**
+     * Vrai si {@code interimId} assurait l'intérim de {@code titulaireId} au moment {@code quand} : l'action faite alors par
+     * l'intérim peut être révisée par le titulaire à son retour.
+     */
+    public boolean aRemplace(Integer interimId, int titulaireId, Date quand) {
+        if (interimId == null || quand == null || interimId == titulaireId) return false;
+        LocalDate j = quand.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        return em.createQuery("select count(c) from Conge c where c.salarie.id = :t and c.interim.id = :i and c.annule = false and c.debut <= :j and c.fin >= :j", Long.class)
+                .setParameter("t", titulaireId).setParameter("i", interimId).setParameter("j", j).getSingleResult() > 0;
+    }
+
+    /**
+     * Évaluations non encore validées sur lesquelles un intérim de la personne a agi pendant une de ses absences des 90 derniers
+     * jours (évaluation à la place du N+1, avis du directeur, visa du N+2) : à revoir au retour.
+     */
+    public List<cd.mura.hrx.entity.eval.Evaluation> traiteesParInterim(int titulaireId) {
+        List<cd.mura.hrx.entity.eval.Evaluation> l = new ArrayList<>();
+        Set<Integer> vus = new HashSet<>();
+        for (Conge c : em.createQuery("select c from Conge c where c.salarie.id = :t and c.annule = false and c.interim is not null and c.fin >= :d and c.debut <= :j", Conge.class)
+                .setParameter("t", titulaireId).setParameter("d", LocalDate.now().minusDays(90)).setParameter("j", LocalDate.now()).getResultList()) {
+            Date de = java.sql.Timestamp.valueOf(c.getDebut().atStartOfDay()), a = java.sql.Timestamp.valueOf(c.getFin().plusDays(1).atStartOfDay());
+            for (cd.mura.hrx.entity.eval.Evaluation e : em.createQuery("""
+                    select e from Evaluation e join fetch e.salarie where e.statut <> 'VALIDEE' and (
+                       (e.evaluePar.id = :i and e.evaluateur.id = :t and e.dateEvaluation >= :de and e.dateEvaluation < :a)
+                    or (e.directeur.id = :i and e.dateAvisDirecteur >= :de and e.dateAvisDirecteur < :a)
+                    or (e.n2.id = :i and e.dateVisaN2 >= :de and e.dateVisaN2 < :a))""", cd.mura.hrx.entity.eval.Evaluation.class)
+                    .setParameter("i", c.getInterim().getId()).setParameter("t", titulaireId).setParameter("de", de).setParameter("a", a).getResultList())
+                if (vus.add(e.getId())) l.add(e);
+        }
+        return l;
+    }
+
     /** Congés en cours dont la personne assure l'intérim. */
     public List<Conge> interimsEnCours(int acteurId) {
         LocalDate j = LocalDate.now();
@@ -150,27 +182,27 @@ public class CongeService {
     public Conge enregistrer(Conge saisie, Users acteur) {
         if (saisie == null || saisie.getSalarie() == null) throw new IllegalArgumentException("Collaborateur requis");
         Users salarie = em.find(Users.class, saisie.getSalarie().getId());
-        if (!peutGerer(acteur, salarie)) throw new SecurityException("Seuls la personne, son N+1 direct ou la DCHT peuvent déclarer ce congé");
+        if (!peutGerer(acteur, salarie)) throw new SecurityException("Seuls la personne, son N+1 direct ou la DCHT peuvent déclarer cette absence");
         if (saisie.getDebut() == null || saisie.getFin() == null) throw new IllegalArgumentException("Indiquez les dates de début et de fin");
         if (saisie.getFin().isBefore(saisie.getDebut())) throw new IllegalArgumentException("La date de fin précède la date de début");
         if (joursOuvresDans(saisie, saisie.getDebut(), saisie.getFin(), calendrier.actifs()) == 0)
-            throw new IllegalArgumentException("Cette période ne compte aucun jour ouvré (week-end ou jours fériés) : aucun congé à déclarer");
-        if (saisie.getFin().isBefore(LocalDate.now())) throw new IllegalArgumentException("Ce congé est déjà terminé : seuls les congés en cours ou à venir se déclarent");
+            throw new IllegalArgumentException("Cette période ne compte aucun jour ouvré (week-end ou jours fériés) : aucune absence à déclarer");
+        if (saisie.getFin().isBefore(LocalDate.now())) throw new IllegalArgumentException("Cette absence est déjà terminée : seules les absences en cours ou à venir se déclarent");
         Users interim = saisie.getInterim() == null ? null : em.find(Users.class, saisie.getInterim().getId());
         if (interim != null) {
             if (interim.getId() == salarie.getId()) throw new IllegalArgumentException("L'intérim doit être assuré par une autre personne");
             if (interim.getStatut() != 1) throw new IllegalArgumentException("Le compte de l'intérim est inactif");
             Long absent = em.createQuery("select count(c) from Conge c where c.salarie.id = :i and c.annule = false and c.debut <= :f and c.fin >= :d", Long.class)
                     .setParameter("i", interim.getId()).setParameter("d", saisie.getDebut()).setParameter("f", saisie.getFin()).getSingleResult();
-            if (absent > 0) throw new IllegalArgumentException(interim.getNomComplet() + " est lui-même en congé sur une partie de cette période : choisissez un autre intérim");
+            if (absent > 0) throw new IllegalArgumentException(interim.getNomComplet() + " est lui-même absent sur une partie de cette période : choisissez un autre intérim");
         }
         Long chevauche = em.createQuery("select count(c) from Conge c where c.salarie.id = :u and c.annule = false and c.id <> :id and c.debut <= :f and c.fin >= :d", Long.class)
                 .setParameter("u", salarie.getId()).setParameter("id", saisie.getId()).setParameter("d", saisie.getDebut()).setParameter("f", saisie.getFin()).getSingleResult();
-        if (chevauche > 0) throw new IllegalArgumentException("Un autre congé est déjà déclaré sur une partie de cette période");
+        if (chevauche > 0) throw new IllegalArgumentException("Une autre absence est déjà déclarée sur une partie de cette période");
 
         boolean nouveau = saisie.getId() == 0;
         Conge c = nouveau ? new Conge() : em.find(Conge.class, saisie.getId());
-        if (c == null || c.isAnnule()) throw new IllegalArgumentException("Congé introuvable ou annulé");
+        if (c == null || c.isAnnule()) throw new IllegalArgumentException("Absence introuvable ou annulée");
         Integer ancienInterim = c.getInterim() == null ? null : c.getInterim().getId();
         c.setSalarie(salarie); c.setDebut(saisie.getDebut()); c.setFin(saisie.getFin()); c.setInterim(interim);
         c.setMotif(saisie.getMotif()); c.setCommentaire(saisie.getCommentaire() == null || saisie.getCommentaire().isBlank() ? null : saisie.getCommentaire().trim());
@@ -178,9 +210,9 @@ public class CongeService {
         else c = em.merge(c);
         em.flush();
 
-        auditService.log(nouveau ? "CREATE" : "UPDATE", "Congés", "Conge", c.getId(), nouveau ? "Déclaration d'un congé" : "Modification d'un congé",
+        auditService.log(nouveau ? "CREATE" : "UPDATE", "Absences", "Conge", c.getId(), nouveau ? "Déclaration d'une absence" : "Modification d'une absence",
                 salarie.getNomComplet() + " du " + c.getDebut() + " au " + c.getFin() + " (" + joursOuvres(c) + " jour(s) ouvré(s))" + (interim == null ? " - sans intérim" : " - intérim : " + interim.getNomComplet())
-                        + (acteur.getId() == salarie.getId() ? "" : " (déclaré par " + acteur.getNomComplet() + ")"), true);
+                        + (acteur.getId() == salarie.getId() ? "" : (nouveau ? " (déclarée par " : " (modifiée par ") + acteur.getNomComplet() + ")"), true);
         try {
             if (interim != null && !Objects.equals(ancienInterim, interim.getId())) notifications.congeInterimDesigne(c);
             if (nouveau && acteur.getId() != salarie.getId()) notifications.congeDeclarePourVous(c, acteur);
@@ -190,13 +222,13 @@ public class CongeService {
 
     public void annuler(int congeId, Users acteur) {
         Conge c = em.find(Conge.class, congeId);
-        if (c == null || c.isAnnule()) throw new IllegalArgumentException("Congé introuvable ou déjà annulé");
-        if (!peutGerer(acteur, c.getSalarie())) throw new SecurityException("Seuls la personne, son N+1 direct ou la DCHT peuvent annuler ce congé");
-        if (c.isTermine()) throw new IllegalArgumentException("Ce congé est terminé");
+        if (c == null || c.isAnnule()) throw new IllegalArgumentException("Absence introuvable ou déjà annulée");
+        if (!peutGerer(acteur, c.getSalarie())) throw new SecurityException("Seuls la personne, son N+1 direct ou la DCHT peuvent annuler cette absence");
+        if (c.isTermine()) throw new IllegalArgumentException("Cette absence est terminée");
         if (c.isEnCours()) { c.setFin(LocalDate.now().minusDays(1)); if (c.getFin().isBefore(c.getDebut())) c.setAnnule(true); }   // retour anticipé : le congé s'arrête hier
         else c.setAnnule(true);
         em.merge(c);
-        auditService.log("UPDATE", "Congés", "Conge", c.getId(), c.isAnnule() ? "Annulation d'un congé" : "Retour anticipé de congé",
+        auditService.log("UPDATE", "Absences", "Conge", c.getId(), c.isAnnule() ? "Annulation d'une absence" : "Retour anticipé",
                 c.getSalarie().getNomComplet() + " - " + c.getDebut() + " au " + c.getFin(), true);
     }
 
