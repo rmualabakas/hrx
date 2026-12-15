@@ -2687,6 +2687,7 @@ body .ui-dialog.hx-dialog-fit .hx-dialog__foot { position: sticky; bottom: -18px
 
 /* Menu contextuel (clic droit) de l'organigramme */
 .hx-ce { cursor: context-menu; }
+a.hx-ctx__item { text-decoration: none; }
 .hx-ce .hx-ce__edit, .hx-ce a, .hx-ce button { cursor: pointer; }
 .hx-ctx { position: fixed; z-index: 2000; min-width: 230px; padding: 6px; background: var(--hx-surface, #fff); border: 1px solid var(--hx-border, #E2E9ED);
   border-radius: 10px; box-shadow: 0 10px 30px rgba(6, 50, 77, .16), 0 2px 6px rgba(6, 50, 77, .08); }

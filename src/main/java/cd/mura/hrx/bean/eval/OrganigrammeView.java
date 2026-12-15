@@ -247,6 +247,12 @@ public class OrganigrammeView implements Serializable {
     }
     public void changerProfondeur() { construireArbre(); }
 
+    /** Menu contextuel : déplier l'arbre sur {@code p} niveaux (20 = tout). */
+    public void deplier(int p) { profondeur = Math.max(1, Math.min(20, p)); vue = "arbre"; construireArbre(); }
+
+    /** Menu contextuel : passer à la vue « arbre » ou « liste ». */
+    public void afficher(String v) { vue = "liste".equals(v) ? "liste" : "arbre"; }
+
     /** Collaborateurs pouvant devenir N+1 de la personne éditée (ni elle-même, ni quelqu'un de sa branche). */
     public List<Users> getN1Possibles() {
         return parId.values().stream().filter(u -> editId == null || !exclus.contains(u.getId()))

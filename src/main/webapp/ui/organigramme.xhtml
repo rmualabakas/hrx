@@ -17,8 +17,8 @@
                 <div>
                     <h2>Organigramme</h2>
                     <p>
-                        <ui:fragment rendered="#{organigrammeView.peutEditer}">Glissez une case sur une autre pour changer le N+1, ou cliquez sur une case pour modifier le N+1, la direction ou le rôle de directeur. Chaque changement est confirmé avant d'être appliqué et inscrit au journal.</ui:fragment>
-                        <ui:fragment rendered="#{not organigrammeView.peutEditer}">Cliquez sur une case pour voir le rattachement d'un collaborateur. Les changements d'organisation sont faits par la DCHT.</ui:fragment>
+                        <ui:fragment rendered="#{organigrammeView.peutEditer}">Glissez une case sur une autre pour changer le N+1, ou cliquez sur une case pour modifier le N+1, la direction ou le rôle de directeur. Chaque changement est confirmé avant d'être appliqué et inscrit au journal. Clic droit pour plus d'actions.</ui:fragment>
+                        <ui:fragment rendered="#{not organigrammeView.peutEditer}">Cliquez sur une case pour voir le rattachement d'un collaborateur. Les changements d'organisation sont faits par la DCHT. Clic droit pour plus d'actions.</ui:fragment>
                     </p>
                 </div>
             </div>
@@ -64,11 +64,11 @@
                         <f:setPropertyActionListener target="#{organigrammeView.vue}" value="liste"/><i class="pi pi-list"></i><span>Liste</span>
                     </p:commandLink>
                 </div>
-                <p:commandButton value="PDF paysage" icon="pi pi-file-pdf" ajax="false" styleClass="hx-btn-secondary" rendered="#{organigrammeView.effectif gt 0}"
+                <p:commandButton id="orgPdf" value="PDF paysage" icon="pi pi-file-pdf" ajax="false" styleClass="hx-btn-secondary" rendered="#{organigrammeView.effectif gt 0}"
                                  title="Organigramme du périmètre affiché, tous niveaux dépliés, sur une page en paysage">
                     <p:fileDownload value="#{organigrammeView.exportPdf}"/>
                 </p:commandButton>
-                <p:commandButton value="Word modifiable" icon="pi pi-file-word" ajax="false" styleClass="hx-btn-secondary" rendered="#{organigrammeView.effectif gt 0}"
+                <p:commandButton id="orgWord" value="Word modifiable" icon="pi pi-file-word" ajax="false" styleClass="hx-btn-secondary" rendered="#{organigrammeView.effectif gt 0}"
                                  title="Organigramme en Word paysage : chaque case est une zone de texte que vous pouvez corriger ou déplacer">
                     <p:fileDownload value="#{organigrammeView.exportWord}"/>
                 </p:commandButton>
@@ -95,7 +95,7 @@
                             </p:organigramNode>
 
                             <p:organigramNode type="directeur" skipLeafHandling="true" expandedIcon="pi pi-chevron-up" collapsedIcon="pi pi-chevron-down" styleClass="hx-org__node hx-org__node--dir">
-                                <div class="hx-org__card #{organigrammeView.stagiaire(n.data.id()) ? 'is-stage' : ''}">
+                                <div class="hx-org__card #{organigrammeView.stagiaire(n.data.id()) ? 'is-stage' : ''}" data-id="#{n.data.id()}">
                                     <span class="hx-avatar hx-avatar--sm #{empty organigrammeView.photo(n.data.id()) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty organigrammeView.photo(n.data.id())}"><img src="#{organigrammeView.photo(n.data.id())}" alt=""/></ui:fragment><ui:fragment rendered="#{empty organigrammeView.photo(n.data.id())}">#{n.data.initiales()}</ui:fragment></span>
                                     <div class="hx-org__txt">
                                         <strong>#{n.data.nom()}</strong>
@@ -106,7 +106,7 @@
                             </p:organigramNode>
 
                             <p:organigramNode type="salarie" skipLeafHandling="true" expandedIcon="pi pi-chevron-up" collapsedIcon="pi pi-chevron-down" styleClass="hx-org__node">
-                                <div class="hx-org__card #{organigrammeView.stagiaire(n.data.id()) ? 'is-stage' : ''}">
+                                <div class="hx-org__card #{organigrammeView.stagiaire(n.data.id()) ? 'is-stage' : ''}" data-id="#{n.data.id()}">
                                     <span class="hx-avatar hx-avatar--sm #{empty organigrammeView.photo(n.data.id()) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty organigrammeView.photo(n.data.id())}"><img src="#{organigrammeView.photo(n.data.id())}" alt=""/></ui:fragment><ui:fragment rendered="#{empty organigrammeView.photo(n.data.id())}">#{n.data.initiales()}</ui:fragment></span>
                                     <div class="hx-org__txt">
                                         <strong>#{n.data.nom()}</strong>
@@ -136,7 +136,7 @@
                                     <thead><tr><th>Collaborateur</th><th>Direction</th><th>N+1</th><th>Encadre</th><th class="hx-teamlist__act"></th></tr></thead>
                                     <tbody>
                                     <ui:repeat value="#{organigrammeView.lignesFiltrees}" var="l">
-                                        <tr class="#{l.niveau() gt 0 ? 'is-indirect' : ''}" style="--hx-level:#{l.niveau()}">
+                                        <tr class="#{l.niveau() gt 0 ? 'is-indirect' : ''}" style="--hx-level:#{l.niveau()}" data-id="#{l.poste().id()}">
                                             <td>
                                                 <div class="hx-teamlist__who">
                                                     <span class="hx-avatar hx-avatar--sm #{empty organigrammeView.photo(l.poste().id()) ? '' : 'has-photo'}"><ui:fragment rendered="#{not empty organigrammeView.photo(l.poste().id())}"><img src="#{organigrammeView.photo(l.poste().id())}" alt=""/></ui:fragment><ui:fragment rendered="#{empty organigrammeView.photo(l.poste().id())}">#{l.poste().initiales()}</ui:fragment></span>
@@ -166,6 +166,85 @@
                     </ui:fragment>
                 </ui:fragment>
             </h:panelGroup>
+            <!-- Menu contextuel (clic droit) -->
+            <p:remoteCommand name="orgCtxOuvrir" process="@this" actionListener="#{organigrammeView.ouvrir(param['id'])}" update=":dlgOrg" oncomplete="PF('dlgOrg').show()"/>
+            <p:remoteCommand name="orgCtxDeplier" process="@this" actionListener="#{organigrammeView.deplier(param['p'])}" update="zone barre"/>
+            <p:remoteCommand name="orgCtxVue" process="@this" actionListener="#{organigrammeView.afficher(param['v'])}" update="zone barre"/>
+            <p:remoteCommand name="orgCtxActualiser" process="@this" actionListener="#{organigrammeView.changerDirection}" update="kpis zone"/>
+            <div id="orgCtx" class="hx-ctx" role="menu" aria-label="Actions sur l'organigramme" hidden="hidden">
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="ouvrir"><i class="pi #{organigrammeView.peutEditer ? 'pi-pencil' : 'pi-eye'}"></i><span></span></button>
+                <div class="hx-ctx__sep" data-for="ouvrir" role="separator"></div>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="tout" data-vue="arbre"><i class="pi pi-angle-double-down"></i><span>Tout déplier</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="replier" data-vue="arbre"><i class="pi pi-angle-double-up"></i><span>Replier sur 2 niveaux</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="liste" data-vue="arbre"><i class="pi pi-list"></i><span>Afficher en liste</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="arbre" data-vue="liste"><i class="pi pi-sitemap"></i><span>Afficher en arbre</span></button>
+                <div class="hx-ctx__sep" role="separator"></div>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="pdf"><i class="pi pi-file-pdf"></i><span>Exporter en PDF paysage</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="word"><i class="pi pi-file-word"></i><span>Exporter en Word modifiable</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="imprimer"><i class="pi pi-print"></i><span>Imprimer</span></button>
+                <div class="hx-ctx__sep" role="separator"></div>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="actualiser"><i class="pi pi-refresh"></i><span>Actualiser</span></button>
+                <a role="menuitem" class="hx-ctx__item" data-act="equipe" href="#{request.contextPath}/ui/constituerEquipe"><i class="pi pi-user-plus"></i><span>Constituer mon équipe</span></a>
+            </div>
+            <script>
+            //<![CDATA[
+            (function () {
+                if (window.hxOrgCtx) return; window.hxOrgCtx = true;
+                var edit = #{organigrammeView.peutEditer ? 'true' : 'false'}, cibleId = null;
+                function menu() { return document.getElementById('orgCtx'); }
+                function fermer() { var m = menu(); if (m && !m.hidden) { m.hidden = true; cibleId = null; } }
+                document.addEventListener('contextmenu', function (ev) {
+                    var zone = ev.target.closest('#zone');
+                    if (!zone || ev.target.closest('input, textarea')) return;
+                    ev.preventDefault();
+                    var m = menu(); if (!m) return;
+                    var el = ev.target.closest('[data-id]');
+                    cibleId = el ? el.getAttribute('data-id') : null;
+                    var nom = el && el.querySelector('strong') ? el.querySelector('strong').firstChild.textContent.trim() : '';
+                    var o = m.querySelector('[data-act="ouvrir"]');
+                    o.hidden = !cibleId; m.querySelector('[data-for="ouvrir"]').hidden = !cibleId;
+                    o.querySelector('span').textContent = (edit ? 'Modifier le rattachement de ' : 'Voir le rattachement de ') + nom;
+                    var vue = document.querySelector('#zone .hx-org') ? 'arbre' : 'liste';
+                    Array.prototype.forEach.call(m.querySelectorAll('[data-vue]'), function (b) { b.hidden = b.getAttribute('data-vue') !== vue; });
+                    var aExport = !!document.getElementById('orgPdf');
+                    m.querySelector('[data-act="pdf"]').hidden = !aExport; m.querySelector('[data-act="word"]').hidden = !aExport;
+                    m.hidden = false;
+                    var w = m.offsetWidth, h = m.offsetHeight;
+                    m.style.left = Math.max(8, Math.min(ev.clientX, window.innerWidth - w - 8)) + 'px';
+                    m.style.top = Math.max(8, Math.min(ev.clientY, window.innerHeight - h - 8)) + 'px';
+                    var p = m.querySelector('.hx-ctx__item:not([hidden])'); if (p) p.focus();
+                });
+                document.addEventListener('click', function (ev) {
+                    var b = ev.target.closest('#orgCtx .hx-ctx__item');
+                    if (!b) { if (!ev.target.closest('#orgCtx')) fermer(); return; }
+                    var act = b.getAttribute('data-act'), id = cibleId;
+                    if (act === 'equipe') { fermer(); return; }
+                    fermer();
+                    if (act === 'ouvrir' && id) orgCtxOuvrir([{name: 'id', value: id}]);
+                    else if (act === 'tout') orgCtxDeplier([{name: 'p', value: 20}]);
+                    else if (act === 'replier') orgCtxDeplier([{name: 'p', value: 2}]);
+                    else if (act === 'liste' || act === 'arbre') orgCtxVue([{name: 'v', value: act}]);
+                    else if (act === 'pdf') document.getElementById('orgPdf').click();
+                    else if (act === 'word') document.getElementById('orgWord').click();
+                    else if (act === 'imprimer') window.print();
+                    else if (act === 'actualiser') orgCtxActualiser();
+                });
+                document.addEventListener('keydown', function (ev) {
+                    var m = menu(); if (!m || m.hidden) return;
+                    if (ev.key === 'Escape') { fermer(); return; }
+                    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+                        ev.preventDefault();
+                        var l = Array.prototype.filter.call(m.querySelectorAll('.hx-ctx__item'), function (x) { return !x.hidden; });
+                        var i = l.indexOf(document.activeElement);
+                        i = ev.key === 'ArrowDown' ? (i + 1) % l.length : (i - 1 + l.length) % l.length;
+                        l[i].focus();
+                    }
+                });
+                window.addEventListener('scroll', fermer, true);
+                window.addEventListener('resize', fermer);
+            })();
+            //]]>
+            </script>
         </h:form>
 
         <!-- Rattachement d'un collaborateur -->
