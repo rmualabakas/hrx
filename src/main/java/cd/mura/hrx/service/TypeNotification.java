@@ -70,9 +70,9 @@ public enum TypeNotification {
     // Rappels et alertes automatiques (envoyés aux jours et à l'heure de l'onglet Relances)
     RAPPEL_OBJECTIFS_N1(Famille.RAPPELS, "Rappel : objectifs de l'équipe à fixer", "N+1"),
     RAPPEL_OBJECTIFS_DCHT(Famille.RAPPELS, "Point d'avancement de la fixation des objectifs par direction", "DCHT"),
-    ALERTES_ACTEUR(Famille.RAPPELS, "Alertes regroupées : actions en attente", "Tout acteur concerné"),
-    ALERTES_CRITIQUES_RESPONSABLE(Famille.RAPPELS, "Actions en retard critique d'un collaborateur (copie)", "Supérieur hiérarchique"),
-    ALERTES_CRITIQUES_DCHT(Famille.RAPPELS, "Fiches de non-conformité à établir", "DCHT");
+    ALERTES_ACTEUR(Famille.RAPPELS, "Rappels et relances regroupés : actions en attente", "Tout acteur concerné"),
+    ALERTES_CRITIQUES_RESPONSABLE(Famille.RAPPELS, "Actions d'un collaborateur en attente après plusieurs relances (copie pour information)", "Supérieur hiérarchique"),
+    ALERTES_CRITIQUES_DCHT(Famille.RAPPELS, "Suivi des relances restées sans suite", "DCHT");
 
     public enum Famille {
         CAMPAGNE("Campagne d'évaluation", "pi-megaphone"),

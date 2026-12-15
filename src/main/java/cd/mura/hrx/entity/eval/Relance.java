@@ -12,7 +12,7 @@ import java.util.Date;
 /**
  * Suivi d'une action attendue d'un acteur (fixation des objectifs, auto-évaluation, évaluation du N+1, avis du
  * directeur, évaluation de fin de période d'essai) : rappels avant l'échéance, relances après, et niveau
- * d'alerte qui monte avec le nombre de relances jusqu'à « critique » (fiche de non-conformité annoncée).
+ * d'alerte qui monte avec le nombre de relances (rappel puis relances, sur un ton modéré).
  * Une ligne est close (resolue) dès que l'action n'est plus attendue.
  */
 @Getter @Setter
@@ -44,7 +44,7 @@ public class Relance implements Serializable {
     @Column(name = "nb_relances", nullable = false) private int nbRelances;
     @Column(nullable = false, length = 12) private String niveau = RAPPEL;
     @Column(name = "dernier_envoi") private LocalDate dernierEnvoi;
-    /** Date à laquelle le niveau critique a été atteint (fiche de non-conformité annoncée). */
+    /** Date à laquelle le niveau critique a été atteint (copie d'information au supérieur et à la DCHT). */
     @Column(name = "date_critique") private LocalDate dateCritique;
 
     @Column(nullable = false) private boolean resolue;
@@ -56,7 +56,7 @@ public class Relance implements Serializable {
     }
     public static String niveauLabel(String niveau) {
         return switch (niveau == null ? RAPPEL : niveau) {
-            case CRITIQUE -> "Critique"; case URGENT -> "Urgent"; case RELANCE -> "Relance"; default -> "Rappel";
+            case RAPPEL -> "Rappel"; default -> "Relance";
         };
     }
     public String getNiveauLabel() { return niveauLabel(niveau); }

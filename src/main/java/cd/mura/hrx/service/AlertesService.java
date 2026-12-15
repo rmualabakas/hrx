@@ -26,8 +26,8 @@ import java.util.logging.Logger;
  *   <li>Avant l'échéance : rappel à J-{@value #RAPPEL_1} et à J-{@value #RAPPEL_2}.</li>
  *   <li>Après l'échéance : relance tous les {@value #INTERVALLE_RELANCE} jours. Le niveau monte avec le nombre de
  *       relances : 1 = relance, 2 = urgent, {@value #SEUIL_CRITIQUE} et plus = critique.</li>
- *   <li>Au niveau critique, le message annonce qu'une fiche de non-conformité sera établie à l'encontre du
- *       responsable ; son supérieur hiérarchique et la DCHT reçoivent une copie.</li>
+ *   <li>Les messages restent de simples rappels, sans menace ; au niveau critique (niveau interne), le
+ *       supérieur hiérarchique et la DCHT reçoivent une copie pour information.</li>
  * </ul>
  * Un seul e-mail par destinataire et par passage, qui regroupe toutes ses actions en attente.
  */

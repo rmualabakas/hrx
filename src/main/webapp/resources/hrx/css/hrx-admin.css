@@ -1925,19 +1925,17 @@ body.hx-wait-on { overflow: hidden; }
 .hx-alertes.is-crit { border-left-color: var(--hx-danger); }
 .hx-alertes h3 .pi { color: var(--hx-warning); margin-right: 4px; }
 .hx-alertes.is-crit h3 .pi { color: var(--hx-danger); }
-.hx-alertes__dcht { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--hx-danger-soft); color: var(--hx-danger); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.hx-alertes__dcht { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--hx-surface-2, #F3F6F8); color: var(--hx-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .hx-alertes__list { list-style: none; margin: 0; padding: 0; }
 .hx-alertes__list li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: var(--hx-s3); align-items: center; padding: 10px var(--hx-s5); border-top: 1px solid var(--hx-border); }
 .hx-alertes__lvl { justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; border: 1px solid currentColor; white-space: nowrap; }
 .hx-alertes__list li.is-rappel .hx-alertes__lvl { color: var(--hx-primary); }
 .hx-alertes__list li.is-relance .hx-alertes__lvl { color: var(--hx-warning); }
-.hx-alertes__list li.is-urgent .hx-alertes__lvl { color: #c2410c; background: #fff4ec; }
-.hx-alertes__list li.is-critique .hx-alertes__lvl { color: #fff; background: var(--hx-danger); border-color: var(--hx-danger); }
-.hx-alertes__list li.is-critique { background: var(--hx-danger-soft); }
+.hx-alertes__list li.is-urgent .hx-alertes__lvl { color: var(--hx-warning); }
+.hx-alertes__list li.is-critique .hx-alertes__lvl { color: var(--hx-warning); }
 .hx-alertes__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hx-alertes__txt strong { font-size: var(--hx-fs-sm); color: var(--hx-text-strong); }
 .hx-alertes__txt small { color: var(--hx-muted); font-size: 12px; }
-.hx-alertes__list li.is-critique .hx-alertes__txt small b { color: var(--hx-danger); }
 @media (max-width: 700px) { .hx-alertes__list li { grid-template-columns: 1fr auto; } .hx-alertes__lvl { grid-column: 1 / -1; } }
 
 /* Fiche d'objectifs : import d'une fiche par l'agent automatisé et revue */

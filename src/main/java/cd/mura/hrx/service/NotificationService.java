@@ -527,91 +527,70 @@ public class NotificationService {
                             corps, "Consulter l'évaluation", lienEssai(e), "Validée"));
     }
 
-    // Alertes graduées (rappels, relances, niveau critique)
-    private static String couleurNiveau(String n) {
-        return switch (n == null ? "" : n) { case Relance.CRITIQUE -> "#b91c1c"; case Relance.URGENT -> "#c2410c"; case Relance.RELANCE -> "#b8872b"; default -> "#0a5c8f"; };
-    }
+    // Rappels et relances : ton modéré, sans menace ni mention de non-conformité
     private static String pastilleNiveau(Relance r) {
-        String c = couleurNiveau(r.getNiveau());
-        String txt = r.getNiveauLabel() + (r.getNbRelances() > 0 ? " · relance n°" + r.getNbRelances() : "");
-        return "<span style='display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid " + c + ";color:" + c + ";font-size:11px;font-weight:700;white-space:nowrap'>" + esc(txt) + "</span>";
+        boolean rappel = r.getNbRelances() <= 0;
+        String c = rappel ? "#005A8D" : "#8A6A1F";
+        String txt = rappel ? "Rappel" : "Relance n°" + r.getNbRelances();
+        return "<span style='display:inline-block;padding:2px 9px;border-radius:999px;border:1px solid " + c + ";color:" + c + ";font-size:11.5px;font-weight:600;white-space:nowrap'>" + esc(txt) + "</span>";
     }
     private static String echeanceTexte(Relance r) {
         if (r.getEcheance() == null) return "—";
         long j = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), r.getEcheance());
-        if (j < 0 && r.isObjectifs()) return "<span style='color:#b91c1c;font-weight:700'>" + esc(r.getMessageRetard()) + "</span>";
+        if (j < 0 && r.isObjectifs()) return esc(r.getMessageRetard());
         String date = r.getEcheance().format(D);
-        if (j > 0) return date + " <span style='color:#6b7280'>(dans " + j + " j)</span>";
-        if (j == 0) return date + " <span style='color:#b8872b;font-weight:700'>(aujourd'hui)</span>";
-        return date + " <span style='color:#b91c1c;font-weight:700'>(dépassée de " + (-j) + " j)</span>";
+        if (j > 0) return date + " <span style='color:#5F7483'>(dans " + j + " j)</span>";
+        if (j == 0) return date + " <span style='color:#5F7483'>(aujourd'hui)</span>";
+        return date + " <span style='color:#5F7483'>(passée de " + (-j) + " j)</span>";
     }
     private String tableAlertes(List<Relance> l, boolean avecLien) {
-        StringBuilder t = new StringBuilder("<table role='presentation' cellspacing='0' cellpadding='0' style='width:100%;border:1px solid #e5e9ee;border-radius:8px;border-collapse:separate;overflow:hidden'>")
-                .append("<tr>").append(TH).append("Action attendue</th>").append(TH).append("Échéance</th>").append(TH).append("Niveau</th></tr>");
+        StringBuilder t = new StringBuilder("<table role='presentation' cellspacing='0' cellpadding='0' style='width:100%;border:1px solid #E2E9ED;border-radius:10px;border-collapse:separate;overflow:hidden'>")
+                .append("<tr>").append(TH).append("Action attendue</th>").append(TH).append("Échéance</th>").append(TH).append("</th></tr>");
         for (Relance r : l) {
             String lib = esc(r.getLibelle());
-            if (avecLien && r.getLien() != null) lib = "<a href='" + base() + r.getLien() + "' style='color:#0a5c8f;text-decoration:none;font-weight:600'>" + lib + "</a>";
+            if (avecLien && r.getLien() != null) lib = "<a href='" + base() + r.getLien() + "' style='color:#005A8D;text-decoration:none;font-weight:600'>" + lib + "</a>";
             t.append("<tr>").append(TD).append(lib).append("</td>").append(TD).append(echeanceTexte(r)).append("</td>").append(TD).append(pastilleNiveau(r)).append("</td></tr>");
         }
         return t.append("</table>").toString();
     }
-    private static final String AVERTISSEMENT_NC = "<div style='margin:16px 0 0;padding:12px 16px;border-left:4px solid #b91c1c;background:#fdecec;font-size:14px;color:#7f1d1d'>"
-            + "<b>Situation critique.</b> Malgré les relances successives, ces actions ne sont toujours pas réalisées. "
-            + "<b>Une fiche de non-conformité sera établie à l'encontre du responsable</b> et transmise à la Direction du Capital Humain. "
-            + "Votre supérieur hiérarchique et la DCHT sont informés.</div>";
-    private static final String AVERTISSEMENT_URGENT = "<div style='margin:16px 0 0;padding:12px 16px;border-left:4px solid #c2410c;background:#fff4ec;font-size:14px;color:#7c2d12'>"
-            + "<b>Dernier avertissement.</b> À la prochaine relance, ces actions passeront au niveau critique : une fiche de non-conformité sera alors établie à l'encontre du responsable.</div>";
+    private static final String NOTE_RAPPEL = "<p style='margin:16px 0 0;font-size:13.5px;line-height:21px;color:#5F7483'>"
+            + "Merci d'y donner suite dès que possible. Si c'est déjà fait, ne tenez pas compte de ce message.</p>";
 
-    /** Alerte regroupée à un acteur : toutes ses actions en attente, du plus grave au moins grave. */
+    /** Rappel regroupé à un acteur : toutes ses actions en attente, sur un ton modéré. */
     public void alertes(Users dest, List<Relance> l) {
         if (l.isEmpty()) return;
-        String max = l.stream().map(Relance::getNiveau).max(java.util.Comparator.comparingInt(Relance::rang)).orElse(Relance.RAPPEL);
-        long enRetard = l.stream().filter(r -> r.getNbRelances() > 0).count();
-        String accroche = "Bonjour " + prenom(dest) + ", " + (l.size() > 1 ? l.size() + " actions sont attendues" : "une action est attendue") + " de votre part"
-                + (enRetard > 0 ? ", dont <b>" + enRetard + " en dépassement de délai</b>" : "") + ".";
-        String corps = tableAlertes(l, true);
-        if (Relance.CRITIQUE.equals(max)) corps += AVERTISSEMENT_NC;
-        else if (Relance.URGENT.equals(max)) corps += AVERTISSEMENT_URGENT;
-        else if (Relance.RELANCE.equals(max)) corps += "<p style='margin:14px 0 0;font-size:13px;color:#6b7280'>Sans action de votre part, vous serez relancé tous les " + cd.mura.hrx.service.AlertesService.INTERVALLE_RELANCE
-                + " jours ; à la " + cd.mura.hrx.service.AlertesService.SEUIL_CRITIQUE + "<sup>e</sup> relance, la situation devient critique et donne lieu à une fiche de non-conformité.</p>";
-        String sujet = switch (max) {
-            case Relance.CRITIQUE -> "CRITIQUE - fiche de non-conformité : actions en retard";
-            case Relance.URGENT -> "URGENT - actions en retard à régulariser";
-            case Relance.RELANCE -> "Relance - délai dépassé";
-            default -> "Rappel - échéance proche";
-        };
-        String titre = switch (max) {
-            case Relance.CRITIQUE -> "Situation critique : actions toujours en attente";
-            case Relance.URGENT -> "Actions urgentes à régulariser";
-            case Relance.RELANCE -> "Délai dépassé : merci de régulariser";
-            default -> "Échéance proche";
-        };
-        envoyer(TypeNotification.ALERTES_ACTEUR, dest, sujet, gabarit(titre, accroche, corps, "Ouvrir HRX", base() + "/ui/home", Relance.niveauLabel(max)));
+        boolean relance = l.stream().anyMatch(r -> r.getNbRelances() > 0);
+        String accroche = "Bonjour " + prenom(dest) + ", " + (l.size() > 1 ? l.size() + " actions vous attendent" : "une action vous attend") + " dans HRX"
+                + (relance ? " : l'échéance est passée." : " : l'échéance approche.");
+        String corps = tableAlertes(l, true) + NOTE_RAPPEL;
+        String sujet = relance ? "Relance - action en attente dans HRX" : "Rappel - échéance proche dans HRX";
+        String titre = relance ? "Petit rappel : des actions vous attendent" : "Échéance proche";
+        envoyer(TypeNotification.ALERTES_ACTEUR, dest, sujet, gabarit(titre, accroche, corps, "Ouvrir HRX", base() + "/ui/home", relance ? "Relance" : "Rappel"));
     }
 
-    /** Copie au supérieur hiérarchique d'un acteur arrivé au niveau critique. */
+    /** Copie d'information au supérieur hiérarchique quand des actions restent en attente après plusieurs relances. */
     public void alertesCritiquesResponsable(Users chef, Users dest, List<Relance> l) {
-        String accroche = "Bonjour " + prenom(chef) + ", malgré plusieurs relances, <b>" + nom(dest) + "</b> n'a pas réalisé les actions ci-dessous. "
-                + "La situation est critique : une fiche de non-conformité sera établie à son encontre.";
-        envoyer(TypeNotification.ALERTES_CRITIQUES_RESPONSABLE, chef, "CRITIQUE - actions en retard de " + dest.getNomComplet(),
-                gabarit("Collaborateur en situation critique", accroche, tableAlertes(l, false), "Ouvrir HRX", base() + "/ui/home", "Critique"));
+        String accroche = "Bonjour " + prenom(chef) + ", pour information, <b>" + nom(dest) + "</b> a encore des actions en attente malgré plusieurs relances. "
+                + "Un mot de votre part l'aidera peut-être à les finaliser.";
+        envoyer(TypeNotification.ALERTES_CRITIQUES_RESPONSABLE, chef, "Pour information - actions en attente de " + dest.getNomComplet(),
+                gabarit("Actions en attente d'un collaborateur", accroche, tableAlertes(l, false), "Ouvrir HRX", base() + "/ui/home", "Pour information"));
     }
 
-    /** Synthèse DCHT des acteurs au niveau critique (fiches de non-conformité à établir). */
+    /** Point de suivi DCHT : responsables ayant encore des actions en attente après plusieurs relances. */
     public void alertesCritiquesDcht(Users rh, java.util.Map<Users, List<Relance>> m) {
-        StringBuilder t = new StringBuilder("<table role='presentation' cellspacing='0' cellpadding='0' style='width:100%;border:1px solid #e5e9ee;border-radius:8px;border-collapse:separate;overflow:hidden'>")
-                .append("<tr>").append(TH).append("Responsable</th>").append(TH).append("Actions en retard</th>").append(TH).append("Relances</th></tr>");
+        StringBuilder t = new StringBuilder("<table role='presentation' cellspacing='0' cellpadding='0' style='width:100%;border:1px solid #E2E9ED;border-radius:10px;border-collapse:separate;overflow:hidden'>")
+                .append("<tr>").append(TH).append("Responsable</th>").append(TH).append("Actions en attente</th>").append(TH).append("Relances</th></tr>");
         for (java.util.Map.Entry<Users, List<Relance>> e : m.entrySet()) {
             StringBuilder actions = new StringBuilder();
             int maxRel = 0;
-            for (Relance r : e.getValue()) { actions.append("• ").append(esc(r.getLibelle())).append(" <span style='color:#b91c1c'>").append(r.isObjectifs() ? "(délai dépassé)" : "(+" + r.getJoursRetard() + " j)").append("</span><br>"); maxRel = Math.max(maxRel, r.getNbRelances()); }
+            for (Relance r : e.getValue()) { actions.append("• ").append(esc(r.getLibelle())).append(" <span style='color:#5F7483'>").append(r.isObjectifs() ? "(échéance passée)" : "(+" + r.getJoursRetard() + " j)").append("</span><br>"); maxRel = Math.max(maxRel, r.getNbRelances()); }
             t.append("<tr>").append(TD).append("<b>").append(nom(e.getKey())).append("</b></td>").append(TD).append(actions).append("</td>").append(TDN).append(maxRel).append("</td></tr>");
         }
         t.append("</table>");
-        String accroche = "Bonjour " + prenom(rh) + ", " + (m.size() > 1 ? m.size() + " responsables sont" : "un responsable est")
-                + " en situation critique après plusieurs relances restées sans effet. Une fiche de non-conformité est à établir pour chacun.";
-        envoyer(TypeNotification.ALERTES_CRITIQUES_DCHT, rh, "Fiches de non-conformité à établir : " + m.size() + " responsable(s)",
-                gabarit("Responsables en situation critique", accroche, t.toString(), "Ouvrir HRX", base() + "/ui/home", "Non-conformité"));
+        String accroche = "Bonjour " + prenom(rh) + ", " + (m.size() > 1 ? m.size() + " responsables ont" : "un responsable a")
+                + " encore des actions en attente après plusieurs relances. Pour votre suivi :";
+        envoyer(TypeNotification.ALERTES_CRITIQUES_DCHT, rh, "Suivi des relances : " + m.size() + " responsable(s) avec des actions en attente",
+                gabarit("Suivi des relances", accroche, t.toString(), "Ouvrir HRX", base() + "/ui/home", "Suivi"));
     }
 
     // Évaluation à chaud
