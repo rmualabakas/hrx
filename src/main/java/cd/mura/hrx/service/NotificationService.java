@@ -568,31 +568,6 @@ public class NotificationService {
         envoyer(TypeNotification.ALERTES_ACTEUR, dest, sujet, gabarit(titre, accroche, corps, "Ouvrir HRX", base() + "/ui/home", relance ? "Relance" : "Rappel"));
     }
 
-    /** Copie d'information au supérieur hiérarchique quand des actions restent en attente après plusieurs relances. */
-    public void alertesCritiquesResponsable(Users chef, Users dest, List<Relance> l) {
-        String accroche = "Bonjour " + prenom(chef) + ", pour information, <b>" + nom(dest) + "</b> a encore des actions en attente malgré plusieurs relances. "
-                + "Un mot de votre part l'aidera peut-être à les finaliser.";
-        envoyer(TypeNotification.ALERTES_CRITIQUES_RESPONSABLE, chef, "Pour information - actions en attente de " + dest.getNomComplet(),
-                gabarit("Actions en attente d'un collaborateur", accroche, tableAlertes(l, false), "Ouvrir HRX", base() + "/ui/home", "Pour information"));
-    }
-
-    /** Point de suivi DCHT : responsables ayant encore des actions en attente après plusieurs relances. */
-    public void alertesCritiquesDcht(Users rh, java.util.Map<Users, List<Relance>> m) {
-        StringBuilder t = new StringBuilder("<table role='presentation' cellspacing='0' cellpadding='0' style='width:100%;border:1px solid #E2E9ED;border-radius:10px;border-collapse:separate;overflow:hidden'>")
-                .append("<tr>").append(TH).append("Responsable</th>").append(TH).append("Actions en attente</th>").append(TH).append("Relances</th></tr>");
-        for (java.util.Map.Entry<Users, List<Relance>> e : m.entrySet()) {
-            StringBuilder actions = new StringBuilder();
-            int maxRel = 0;
-            for (Relance r : e.getValue()) { actions.append("• ").append(esc(r.getLibelle())).append(" <span style='color:#5F7483'>").append(r.isObjectifs() ? "(échéance passée)" : "(+" + r.getJoursRetard() + " j)").append("</span><br>"); maxRel = Math.max(maxRel, r.getNbRelances()); }
-            t.append("<tr>").append(TD).append("<b>").append(nom(e.getKey())).append("</b></td>").append(TD).append(actions).append("</td>").append(TDN).append(maxRel).append("</td></tr>");
-        }
-        t.append("</table>");
-        String accroche = "Bonjour " + prenom(rh) + ", " + (m.size() > 1 ? m.size() + " responsables ont" : "un responsable a")
-                + " encore des actions en attente après plusieurs relances. Pour votre suivi :";
-        envoyer(TypeNotification.ALERTES_CRITIQUES_DCHT, rh, "Suivi des relances : " + m.size() + " responsable(s) avec des actions en attente",
-                gabarit("Suivi des relances", accroche, t.toString(), "Ouvrir HRX", base() + "/ui/home", "Suivi"));
-    }
-
     // Évaluation à chaud
     public void evalChaudOuverte(EvalChaud c, Users u, boolean relance) {
         String corps = fiche("Formation", esc(c.getIntitule()), "Organisme", esc(c.getOrganisme() == null || c.getOrganisme().isBlank() ? "—" : c.getOrganisme()),

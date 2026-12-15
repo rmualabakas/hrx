@@ -26,8 +26,8 @@ import java.util.logging.Logger;
  *   <li>Avant l'échéance : rappel à J-{@value #RAPPEL_1} et à J-{@value #RAPPEL_2}.</li>
  *   <li>Après l'échéance : relance tous les {@value #INTERVALLE_RELANCE} jours. Le niveau monte avec le nombre de
  *       relances : 1 = relance, 2 = urgent, {@value #SEUIL_CRITIQUE} et plus = critique.</li>
- *   <li>Les messages restent de simples rappels, sans menace ; au niveau critique (niveau interne), le
- *       supérieur hiérarchique et la DCHT reçoivent une copie pour information.</li>
+ *   <li>Les messages restent de simples rappels, sans menace, adressés au seul acteur concerné :
+ *       ni copie au supérieur hiérarchique ni à la DCHT.</li>
  * </ul>
  * Un seul e-mail par destinataire et par passage, qui regroupe toutes ses actions en attente.
  */
@@ -150,7 +150,7 @@ public class AlertesService {
 
     /**
      * Rythme du circuit court, en jours ouvrés : rappel la veille et le jour de l'échéance,
-     * puis relance critique chaque jour ouvré (copie au supérieur et à la DCHT). Rien n'est envoyé un week-end ou un jour férié.
+     * puis relance chaque jour ouvré, au seul acteur concerné. Rien n'est envoyé un week-end ou un jour férié.
      */
     boolean planifierCourt(Relance r, LocalDate jour, List<cd.mura.hrx.entity.config.JourFerie> feries) {
         if (jour.equals(r.getDernierEnvoi()) || !CalendrierService.estOuvre(jour, feries)) return false;
@@ -278,24 +278,17 @@ public class AlertesService {
         em.flush();
 
         int n = 0;
-        Map<Users, List<Relance>> critiques = new LinkedHashMap<>();
+        int critiques = 0;
         for (Map.Entry<Integer, List<Relance>> e : aEnvoyer.entrySet()) {
             Users dest = userDAO.findAccountById(e.getKey());
             if (dest == null || dest.getStatut() != 1) continue;
             List<Relance> l = e.getValue();
             l.sort(Comparator.comparingInt((Relance r) -> -Relance.rang(r.getNiveau())).thenComparing(Relance::getEcheance));
             try { notifications.alertes(dest, l); n++; } catch (Exception ex) { LOG.log(Level.WARNING, "HRX alertes : envoi à " + dest.getLogin(), ex); }
-            List<Relance> crit = l.stream().filter(Relance::isCritique).toList();
-            if (!crit.isEmpty()) {
-                critiques.put(dest, crit);
-                Users chef = dest.getSuperieurHierarchique();
-                if (chef != null) try { notifications.alertesCritiquesResponsable(chef, dest, crit); n++; } catch (Exception ex) { LOG.log(Level.WARNING, "HRX alertes : copie au supérieur", ex); }
-            }
+            // seul l'acteur concerné est relancé : aucune copie au supérieur ni à la DCHT
+            if (l.stream().anyMatch(Relance::isCritique)) critiques++;
         }
-        if (!critiques.isEmpty())
-            for (Users rh : notifications.destinatairesDcht())
-                try { notifications.alertesCritiquesDcht(rh, critiques); n++; } catch (Exception ex) { LOG.log(Level.WARNING, "HRX alertes : synthèse DCHT", ex); }
-        LOG.info("HRX alertes du " + jour + " : " + attendus.size() + " action(s) attendue(s) dont " + geles + " gelée(s) pour congé, " + aEnvoyer.size() + " destinataire(s) alerté(s), " + critiques.size() + " en situation critique");
+        LOG.info("HRX alertes du " + jour + " : " + attendus.size() + " action(s) attendue(s) dont " + geles + " gelée(s) pour congé, " + aEnvoyer.size() + " destinataire(s) alerté(s), " + critiques + " après plusieurs relances");
         return n;
     }
 
