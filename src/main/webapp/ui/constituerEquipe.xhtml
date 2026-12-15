@@ -47,7 +47,7 @@
                 <!-- Mini organigramme -->
                 <section class="hx-card hx-ce" aria-label="Mon organigramme">
                     <div class="hx-card__head"><div><h3><i class="pi pi-sitemap"></i> Mon organigramme</h3>
-                        <small>Les liens en pointillés attendent la validation de l'autre personne.</small></div></div>
+                        <small>Les liens en pointillés attendent la validation de l'autre personne. Clic droit pour plus d'actions.</small></div></div>
 
                     <div class="hx-ce__tree">
                         <!-- N+1 -->
@@ -179,6 +179,84 @@
                     </section>
                 </ui:fragment>
             </h:panelGroup>
+            <!-- Menu contextuel de l'organigramme (clic droit) -->
+            <p:remoteCommand name="ceCtxCollab" process="@this" actionListener="#{constituerEquipeView.nouvelleDemande('collaborateur')}" update=":dlgDemande" oncomplete="PF('dlgDemande').show()"/>
+            <p:remoteCommand name="ceCtxN1" process="@this" actionListener="#{constituerEquipeView.nouvelleDemande('n1')}" update=":dlgDemande" oncomplete="PF('dlgDemande').show()"/>
+            <p:remoteCommand name="ceCtxActualiser" process="@this" actionListener="#{constituerEquipeView.charger}" update=":ceZone"/>
+            <div id="ceCtx" class="hx-ctx" role="menu" aria-label="Actions sur l'organigramme" hidden="hidden">
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="modifier"><i class="pi pi-pencil"></i><span>Modifier</span></button>
+                <div class="hx-ctx__sep" data-for="modifier" role="separator"></div>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="collab"><i class="pi pi-user-plus"></i><span>Ajouter un collaborateur</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="n1"><i class="pi pi-arrow-up"></i><span>Indiquer mon N+1</span></button>
+                <div class="hx-ctx__sep" data-for="nav" role="separator"></div>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="inbox"><i class="pi pi-inbox"></i><span>Demandes à valider</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="sent"><i class="pi pi-send"></i><span>Mes demandes en attente</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="histo"><i class="pi pi-history"></i><span>Réponses récentes</span></button>
+                <div class="hx-ctx__sep" role="separator"></div>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="actualiser"><i class="pi pi-refresh"></i><span>Actualiser l'organigramme</span></button>
+                <button type="button" role="menuitem" class="hx-ctx__item" data-act="imprimer"><i class="pi pi-print"></i><span>Imprimer l'organigramme</span></button>
+            </div>
+            <script>
+            //<![CDATA[
+            (function () {
+                if (window.hxCeCtx) return; window.hxCeCtx = true;
+                var cible = null;
+                function menu() { return document.getElementById('ceCtx'); }
+                function fermer() { var m = menu(); if (m && !m.hidden) { m.hidden = true; cible = null; } }
+                function voir(sel) { var e = document.querySelector(sel); if (e) { var s = e.closest('section') || e; s.scrollIntoView({behavior: 'smooth', block: 'start'}); } }
+                function montre(act, oui) { var b = menu().querySelector('[data-act="' + act + '"]'); if (b) b.hidden = !oui; }
+                document.addEventListener('contextmenu', function (ev) {
+                    var zone = ev.target.closest('.hx-ce');
+                    if (!zone || ev.target.closest('input, textarea, a[href]')) return;
+                    ev.preventDefault();
+                    var m = menu(); if (!m) return;
+                    var noeud = ev.target.closest('.hx-ce__node, .hx-ce__subitem');
+                    cible = noeud ? noeud.querySelector('.hx-ce__edit') : null;
+                    var nom = noeud && noeud.querySelector('strong') ? noeud.querySelector('strong').textContent.trim() : '';
+                    var mod = m.querySelector('[data-act="modifier"]');
+                    mod.hidden = !cible; mod.querySelector('span').textContent = 'Modifier ' + nom;
+                    m.querySelector('[data-for="modifier"]').hidden = !cible;
+                    var aN1 = !document.querySelector('.hx-ce .hx-ce__node.is-empty');
+                    m.querySelector('[data-act="n1"] span').textContent = aN1 ? 'Changer mon N+1' : 'Indiquer mon N+1';
+                    montre('inbox', !!document.getElementById('ceInbox'));
+                    montre('sent', !!document.getElementById('ceSent'));
+                    montre('histo', !!document.getElementById('ceHisto'));
+                    m.querySelector('[data-for="nav"]').hidden = !(document.getElementById('ceInbox') || document.getElementById('ceSent') || document.getElementById('ceHisto'));
+                    m.hidden = false;
+                    var w = m.offsetWidth, h = m.offsetHeight;
+                    m.style.left = Math.max(8, Math.min(ev.clientX, window.innerWidth - w - 8)) + 'px';
+                    m.style.top = Math.max(8, Math.min(ev.clientY, window.innerHeight - h - 8)) + 'px';
+                    var p = m.querySelector('.hx-ctx__item:not([hidden])'); if (p) p.focus();
+                });
+                document.addEventListener('click', function (ev) {
+                    var b = ev.target.closest('#ceCtx .hx-ctx__item');
+                    if (!b) { if (!ev.target.closest('#ceCtx')) fermer(); return; }
+                    var act = b.getAttribute('data-act'), c = cible; fermer();
+                    if (act === 'modifier' && c) c.click();
+                    else if (act === 'collab') ceCtxCollab();
+                    else if (act === 'n1') ceCtxN1();
+                    else if (act === 'inbox') voir('#ceInbox');
+                    else if (act === 'sent') voir('#ceSent');
+                    else if (act === 'histo') voir('#ceHisto');
+                    else if (act === 'actualiser') ceCtxActualiser();
+                    else if (act === 'imprimer') window.print();
+                });
+                document.addEventListener('keydown', function (ev) {
+                    var m = menu(); if (!m || m.hidden) return;
+                    if (ev.key === 'Escape') { fermer(); return; }
+                    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+                        ev.preventDefault();
+                        var l = Array.prototype.filter.call(m.querySelectorAll('.hx-ctx__item'), function (x) { return !x.hidden; });
+                        var i = l.indexOf(document.activeElement);
+                        i = ev.key === 'ArrowDown' ? (i + 1) % l.length : (i - 1 + l.length) % l.length;
+                        l[i].focus();
+                    }
+                });
+                window.addEventListener('scroll', fermer, true);
+                window.addEventListener('resize', fermer);
+            })();
+            //]]>
+            </script>
             <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="460">
                 <p:commandButton value="Annuler" type="button" styleClass="ui-confirmdialog-no hx-btn-secondary" icon="pi pi-times"/>
                 <p:commandButton value="Confirmer" type="button" styleClass="ui-confirmdialog-yes" icon="pi pi-check"/>

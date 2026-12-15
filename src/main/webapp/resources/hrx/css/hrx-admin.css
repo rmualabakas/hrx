@@ -2684,3 +2684,17 @@ body .ui-dialog.hx-dialog-fit { top: 50% !important; transform: translateY(-50%)
 body .ui-dialog.hx-dialog-fit > .ui-dialog-titlebar { flex: 0 0 auto; }
 body .ui-dialog.hx-dialog-fit > .ui-dialog-content { flex: 1 1 auto; min-height: 0; height: auto !important; max-height: none !important; overflow-y: auto; }
 body .ui-dialog.hx-dialog-fit .hx-dialog__foot { position: sticky; bottom: -18px; z-index: 2; background: var(--hx-surface); margin-bottom: -18px; padding-bottom: 18px; }
+
+/* Menu contextuel (clic droit) de l'organigramme */
+.hx-ce { cursor: context-menu; }
+.hx-ce .hx-ce__edit, .hx-ce a, .hx-ce button { cursor: pointer; }
+.hx-ctx { position: fixed; z-index: 2000; min-width: 230px; padding: 6px; background: var(--hx-surface, #fff); border: 1px solid var(--hx-border, #E2E9ED);
+  border-radius: 10px; box-shadow: 0 10px 30px rgba(6, 50, 77, .16), 0 2px 6px rgba(6, 50, 77, .08); }
+.hx-ctx[hidden], .hx-ctx [hidden] { display: none !important; }
+.hx-ctx__item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 13.5px; color: var(--hx-text, #2F4555); text-align: left; cursor: pointer; }
+.hx-ctx__item .pi { width: 16px; font-size: 14px; color: var(--hx-muted, #5F7483); }
+.hx-ctx__item:hover, .hx-ctx__item:focus-visible { background: var(--hx-hover, #F3F6F8); color: var(--hx-text-strong, #0B2233); outline: none; }
+.hx-ctx__item:hover .pi, .hx-ctx__item:focus-visible .pi { color: var(--hx-primary, #005A8D); }
+.hx-ctx__sep { height: 1px; margin: 5px 6px; background: var(--hx-border, #E2E9ED); }
+@media print { .hx-ctx { display: none !important; } }
