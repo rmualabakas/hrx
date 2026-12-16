@@ -1,5 +1,8 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="jakarta.faces.facelets">
     <!-- Circuit d'évaluation d'un collaborateur en lecture seule. Paramètre : u (Users). -->
+    <ui:fragment rendered="#{not empty circuitDg.note(uid)}">
+        <div class="hx-alert hx-alert--info"><i class="pi pi-building"></i><div><strong>Circuit Direction générale</strong><span>#{circuitDg.note(uid)}. Il remplace le circuit ci-dessous tant que son N+1 est membre de la DG (exclusions : Campagnes &gt; Direction générale).</span></div></div>
+    </ui:fragment>
     <div class="hx-proc hx-proc--edit hx-proc--ro">
         <ol class="hx-proc__steps">
             <li class="hx-proc__step hx-cstep2 #{u.etapeAuto ? '' : 'is-skip'}"><span class="hx-proc__node"><i class="pi pi-user-edit"></i></span>

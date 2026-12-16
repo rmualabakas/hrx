@@ -307,7 +307,7 @@
                     </ui:fragment>
                     <div class="hx-field">
                         <span class="hx-field__lbl" style="font-weight:600">Circuit de son évaluation</span>
-                        <ui:include src="/WEB-INF/includes/circuit-editeur.xhtml"><ui:param name="u" value="#{userAdminView.edit}"/><ui:param name="pfx" value="uCirc"/></ui:include>
+                        <ui:include src="/WEB-INF/includes/circuit-editeur.xhtml"><ui:param name="u" value="#{userAdminView.edit}"/><ui:param name="pfx" value="uCirc"/><ui:param name="uid" value="#{userAdminView.edit.id}"/></ui:include>
                     </div>
 
                     <h4 class="hx-form__section">Accès</h4>

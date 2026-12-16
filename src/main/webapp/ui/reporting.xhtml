@@ -54,6 +54,61 @@
                         <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-book"></i> Besoins de formation</span><span class="hx-kpi__value">#{reportingView.nbBesoins}</span><span class="hx-kpi__delta">#{reportingView.formations.size()} formation#{reportingView.formations.size() gt 1 ? 's' : ''} distincte#{reportingView.formations.size() gt 1 ? 's' : ''}</span></div>
                     </section>
 
+                    <!-- Agent : qui demande quoi ? -->
+                    <h:panelGroup id="agentZone" layout="block">
+                        <section class="hx-card hx-dash__row hx-agt">
+                            <div class="hx-card__head">
+                                <div><h3><i class="pi pi-sparkles"></i> Que demandent les collaborateurs ?</h3><small>#{reportingView.agentDisponible ? 'L’agent automatisé lit les souhaits, commentaires et avis des fiches soumises de votre périmètre' : 'Agent automatisé désactivé : recherche par souhaits cochés et mots-clés'}</small></div>
+                                <ui:fragment rendered="#{not empty reportingView.agentReponse}">
+                                    <div class="hx-agt__outils">
+                                        <p:commandButton value="Excel" icon="pi pi-file-excel" styleClass="hx-btn-secondary hx-btn-sm" ajax="false" process="@this" rendered="#{reportingView.peutExporter and not empty reportingView.agentReponse.lignes()}">
+                                            <p:fileDownload value="#{reportingView.exportAgent}"/>
+                                        </p:commandButton>
+                                        <p:commandButton value="Effacer" icon="pi pi-times" styleClass="hx-btn-secondary hx-btn-sm" process="@this" update="agentZone" actionListener="#{reportingView.effacerAgent}"/>
+                                    </div>
+                                </ui:fragment>
+                            </div>
+                            <div class="hx-card__body">
+                                <div class="hx-agt__themes">
+                                    <ui:repeat value="#{reportingView.agentThemes}" var="t">
+                                        <p:commandLink styleClass="hx-agt__theme #{not empty reportingView.agentReponse and reportingView.agentReponse.question() eq t.question() ? 'is-on' : ''}" title="#{t.question()}" process="@this" update=":agentZone :globalGrowl"
+                                                       actionListener="#{reportingView.demanderTheme(t.code())}" onstart="hxAttente.ouvrir({titre:'Lecture des fiches', icone:'pi-sparkles', etapes:['Préparation des fiches','Lecture des souhaits et commentaires','Rédaction de la réponse'], rythme:[2,10], note:'Quelques secondes selon le nombre de fiches.'})" oncomplete="hxAttente.fermer()"><i class="pi #{t.icone()}"></i> #{t.libelle()}</p:commandLink>
+                                    </ui:repeat>
+                                </div>
+                                <div class="hx-agt__saisie">
+                                    <p:inputText id="agentQ" value="#{reportingView.agentQuestion}" maxlength="500" placeholder="Votre question : qui veut travailler dans une agence de province ?" aria-label="Question à l'agent" onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); PF('agentBtn').jq.click(); }"/>
+                                    <p:commandButton value="Demander" icon="pi pi-send" widgetVar="agentBtn" process="@this agentQ" update="agentZone :globalGrowl" actionListener="#{reportingView.demander}" onstart="hxAttente.ouvrir({titre:'Lecture des fiches', icone:'pi-sparkles', etapes:['Préparation des fiches','Lecture des souhaits et commentaires','Rédaction de la réponse'], rythme:[2,10], note:'Quelques secondes selon le nombre de fiches.'})" oncomplete="hxAttente.fermer()"/>
+                                </div>
+                                <ui:fragment rendered="#{not empty reportingView.agentReponse}">
+                                    <div class="hx-agt__rep" aria-live="polite">
+                                        <p class="hx-agt__q">#{reportingView.agentReponse.question()}</p>
+                                        <p class="hx-agt__synth">#{reportingView.agentReponse.synthese()}</p>
+                                        <small class="hx-muted">#{reportingView.agentReponse.nbPersonnes()} collaborateur(s) sur #{reportingView.agentReponse.nbFiches()} fiche(s) soumise(s).<ui:fragment rendered="#{reportingView.agentReponse.parAgent()}"> Réponse préparée par l'agent automatisé : ouvrez la fiche avant de décider.</ui:fragment></small>
+                                        <ui:fragment rendered="#{not empty reportingView.agentReponse.avertissement()}"><div class="hx-alert hx-alert--warn"><i class="pi pi-exclamation-triangle"></i><div><span>#{reportingView.agentReponse.avertissement()}</span></div></div></ui:fragment>
+                                    </div>
+                                    <ui:fragment rendered="#{not empty reportingView.agentReponse.lignes()}">
+                                        <div class="hx-rpt__scroll">
+                                            <table class="hx-dirtable hx-agt__table">
+                                                <thead><tr><th>Collaborateur</th><th>Direction</th><th>Ce que dit la fiche</th><th>Exprimé par</th><th></th></tr></thead>
+                                                <tbody>
+                                                <ui:repeat value="#{reportingView.agentReponse.lignes()}" var="l">
+                                                    <tr>
+                                                        <td><strong>#{l.nom()}</strong><small class="hx-suivi__etape">#{l.fonction()}</small></td>
+                                                        <td><small>#{l.direction()}</small></td>
+                                                        <td><ui:fragment rendered="#{not empty l.reponse()}"><span>#{l.reponse()}</span></ui:fragment><ui:fragment rendered="#{not empty l.extrait()}"><q class="hx-agt__extrait">#{l.extrait()}</q></ui:fragment></td>
+                                                        <td><span class="hx-badge #{l.hierarchie() ? 'hx-badge--draft' : 'hx-badge--info'}">#{l.hierarchie() ? 'Hiérarchie' : 'Collaborateur'}</span><small class="hx-suivi__etape">#{l.source()}</small><ui:fragment rendered="#{l.aConfirmer()}"><small class="hx-ko">À confirmer</small></ui:fragment></td>
+                                                        <td><a class="hx-link-sm" href="#{request.contextPath}/ui/fiche?id=#{l.evaluationId()}">Ouvrir la fiche</a></td>
+                                                    </tr>
+                                                </ui:repeat>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </ui:fragment>
+                                </ui:fragment>
+                            </div>
+                        </section>
+                    </h:panelGroup>
+
                     <!-- Par direction -->
                     <section class="hx-card hx-dash__row">
                         <div class="hx-card__head">
@@ -182,5 +237,6 @@
                 </ui:fragment>
             </h:panelGroup>
         </h:form>
+        <ui:include src="/WEB-INF/includes/attente.xhtml"/>
     </ui:define>
 </ui:composition>

@@ -97,6 +97,7 @@ public class EquipeView implements Serializable {
         niveaux.clear();
         collecter(moi.getId(), 1, new HashSet<>());
         ajouterEntitesDirigees(moi.getId());
+        ajouterSuivisDg(moi.getId());
         fiches.clear();
         exercice = campagne != null ? campagne.getExercice() : java.time.Year.now().getValue();
         moisEssai = periodeEssai.dureeMois();
@@ -152,6 +153,14 @@ public class EquipeView implements Serializable {
             membres.add(u);
             niveaux.put(u.getId(), 2);
         }
+    }
+
+    @EJB private cd.mura.hrx.service.CircuitDgService circuitDg;
+    /** Directeur général : collaborateurs évalués par un autre membre de la DG et dont l'évaluation passe par son avis. */
+    private void ajouterSuivisDg(int moiId) {
+        Set<Integer> deja = new HashSet<>();
+        for (Users u : membres) deja.add(u.getId());
+        for (Users u : circuitDg.suivisPar(moiId)) if (u.getId() != moiId && deja.add(u.getId())) { membres.add(u); niveaux.put(u.getId(), 2); }
     }
 
     /** Objectifs d'un collaborateur indirect signés par lui et en attente de la signature côté N+1 : je peux les valider à sa place. */

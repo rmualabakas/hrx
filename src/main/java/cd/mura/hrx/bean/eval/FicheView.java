@@ -348,23 +348,32 @@ public class FicheView implements Serializable {
         if (processus == null) processus = service.processus(e, isVisaN2Requis() ? n2Attendu : null);
         return processus;
     }
-    private boolean etapeSalarie(String etape) { return e == null || userDAO.findAccountById(e.getSalarie().getId()).etape(etape); }
+    private boolean etapeSalarie(String etape) {
+        if (e == null) return true;
+        // évalué par le Directeur général lui-même : pas d'avis supplémentaire
+        if (Users.ETAPE_DIRECTEUR.equals(etape) && isCircuitDg()) return directeurAttendu != null;
+        return service.etape(e.getSalarie(), e.getEvaluateur(), etape);
+    }
+    /** Circuit Direction générale : N+1 membre de la DG, avis du Directeur général, DCHT. */
+    public boolean isCircuitDg() { return service.isCircuitDg(e); }
+    public String getTitreAvis() { return service.titreAvis(e); }
+    private String destinataireAvis() { return isCircuitDg() ? "Directeur général" : "directeur"; }
     public String getLibelleTransmission() {
-        return directeurAttendu != null ? "Transmettre au directeur" : etapeSalarie(Users.ETAPE_DCHT) ? "Transmettre à la DCHT" : "Finaliser l'évaluation";
+        return directeurAttendu != null ? "Transmettre au " + destinataireAvis() : etapeSalarie(Users.ETAPE_DCHT) ? "Transmettre à la DCHT" : "Finaliser l'évaluation";
     }
     public String getMessageTransmission() {
-        if (directeurAttendu != null) return "La note /20 sera calculée et la fiche transmise au N+2 (visa), au directeur (avis)" + (etapeSalarie(Users.ETAPE_DCHT) ? " puis à la DCHT (validation)" : ", dont l'avis la rendra définitive") + ". Vous pourrez la rouvrir tant qu'elle n'est pas validée.";
-        if (etapeSalarie(Users.ETAPE_DCHT)) return "La note /20 sera calculée et la fiche transmise directement à la DCHT pour validation (le circuit de ce collaborateur ne passe pas par le directeur). Vous pourrez la rouvrir tant qu'elle n'est pas validée.";
+        if (directeurAttendu != null) return "La note /20 sera calculée et la fiche transmise " + (isCircuitDg() ? "au Directeur général (avis)" : "au N+2 (visa), au directeur (avis)") + (etapeSalarie(Users.ETAPE_DCHT) ? " puis à la DCHT (validation)" : ", dont l'avis la rendra définitive") + ". Vous pourrez la rouvrir tant qu'elle n'est pas validée.";
+        if (etapeSalarie(Users.ETAPE_DCHT)) return "La note /20 sera calculée et la fiche transmise directement à la DCHT pour validation " + (isCircuitDg() ? "" : " (le circuit de ce collaborateur ne passe pas par le directeur)") + ". Vous pourrez la rouvrir tant qu'elle n'est pas validée.";
         return "La note /20 sera calculée et la fiche deviendra définitive : le circuit de ce collaborateur s'arrête à votre évaluation.";
     }
     /** Le circuit du collaborateur comporte une auto-évaluation (sinon pas de retour vers lui). */
-    public boolean isAvecAutoEvaluation() { return e != null && userDAO.findAccountById(e.getSalarie().getId()).etape(Users.ETAPE_AUTO); }
+    public boolean isAvecAutoEvaluation() { return e != null && etapeSalarie(Users.ETAPE_AUTO); }
     public String getParcoursLabel() {
-        String p = e == null ? null : userDAO.findAccountById(e.getSalarie().getId()).getParcoursLabel();
-        return p == null ? "" : p.substring(0, 1).toLowerCase() + p.substring(1);
+        String p = e == null ? null : service.parcours(e);
+        return p == null || p.isEmpty() ? "" : p.substring(0, 1).toLowerCase() + p.substring(1);
     }
-    public String getCircuitLabel() { return e == null ? "" : userDAO.findAccountById(e.getSalarie().getId()).getCircuitLabel(); }
-    public boolean isCircuitComplet() { return e == null || userDAO.findAccountById(e.getSalarie().getId()).isCircuitComplet(); }
+    public String getCircuitLabel() { return e == null ? "" : isCircuitDg() ? service.parcours(e) : userDAO.findAccountById(e.getSalarie().getId()).getCircuitLabel(); }
+    public boolean isCircuitComplet() { return e == null || !isCircuitDg() && userDAO.findAccountById(e.getSalarie().getId()).isCircuitComplet(); }
     public boolean isSaisieSalarie() { return moi && (isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE)); }
     /** Le salarié peut commenter (« commentaires et propositions du salarié ») jusqu'à validation. */
     public boolean isCommentaireSalarie() { return moi && !isStatut(Evaluation.VALIDEE); }
@@ -373,7 +382,7 @@ public class FicheView implements Serializable {
     public boolean isALaPlaceDuN1() { return superieur && !n1 && isSaisieN1(); }
     public boolean isSuperieur() { return superieur; }
     public boolean isDirecteur() { return directeur; }
-    public boolean isSaisieN1() { return (n1 || superieur || dcht && (!isConsultationRh() || intervention)) && isEtapeN1(); }
+    public boolean isSaisieN1() { return (n1 || superieur || dcht && !moi && (!isConsultationRh() || intervention)) && isEtapeN1(); }
     private boolean isEtapeN1() { return isStatut(Evaluation.SOUMISE) || isStatut(Evaluation.INITIEE) || isStatut(Evaluation.RETOURNEE); }
 
     /**
@@ -401,10 +410,10 @@ public class FicheView implements Serializable {
      * Visa N+2 : étape distincte seulement si le N+2 n'est pas le directeur. Quand le N+1 rapporte directement au directeur,
      * l'avis du directeur tient lieu de visa N+2 (pas de double signature). Seul le N+2 réel vise : ni le N+1, ni la DCHT.
      */
-    public boolean isVisaN2Requis() { return n2Attendu != null && (directeurAttendu == null || n2Attendu.getId() != directeurAttendu.getId()); }
+    public boolean isVisaN2Requis() { return n2Attendu != null && !isCircuitDg() && (directeurAttendu == null || n2Attendu.getId() != directeurAttendu.getId()); }
     public boolean isSaisieN2() { return n2 && !directeur && isVisaN2Requis() && isStatut(Evaluation.EVALUEE) && e.getDateVisaN2() == null; }
     /** Avis du directeur : le directeur de la direction ; la DCHT ne le remplace que si la direction n'a pas de directeur. */
-    public boolean isSaisieDirecteur() { return (directeur || dcht && directeurAttendu == null) && isStatut(Evaluation.EVALUEE) && e.getDateAvisDirecteur() == null; }
+    public boolean isSaisieDirecteur() { return (directeur || dcht && !moi && directeurAttendu == null) && isStatut(Evaluation.EVALUEE) && e.getDateAvisDirecteur() == null; }
     /** Le directeur désigné peut réviser l'évaluation du N+1 (pourcentages, NA, commentaires, compétences) tant qu'il n'a pas rendu son avis. */
     public boolean isRevisionDirecteur() { return directeur && isStatut(Evaluation.EVALUEE) && e.getDateAvisDirecteur() == null; }
     /** Colonne « N+1 » éditable : par le N+1 pendant l'évaluation, ou par le directeur en révision. */
@@ -555,7 +564,7 @@ public class FicheView implements Serializable {
             return;
         }
         cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". "
-                + (directeurAttendu == null ? "Le collaborateur et la DCHT sont notifiés par e-mail." : "Le collaborateur, le N+2, le directeur et la DCHT sont notifiés par e-mail."));
+                + (directeurAttendu == null ? "Le collaborateur et la DCHT sont notifiés par e-mail." : "Le collaborateur, " + (isCircuitDg() ? "le Directeur général" : "le N+2, le directeur") + " et la DCHT sont notifiés par e-mail."));
     }
 
     public void retournerAuSalarie() {

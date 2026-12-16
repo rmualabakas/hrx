@@ -1,6 +1,9 @@
 <ui:composition xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="jakarta.faces.facelets" xmlns:h="jakarta.faces.html"
                 xmlns:p="http://primefaces.org/ui">
     <!-- Éditeur du circuit d'évaluation d'un collaborateur, présenté comme le processus. Paramètres : u (Users), pfx (préfixe d'id unique). -->
+    <ui:fragment rendered="#{not empty circuitDg.note(uid)}">
+        <div class="hx-alert hx-alert--info"><i class="pi pi-building"></i><div><strong>Circuit Direction générale</strong><span>#{circuitDg.note(uid)}. Il remplace le circuit ci-dessous tant que son N+1 est membre de la DG (exclusions : Campagnes &gt; Direction générale).</span></div></div>
+    </ui:fragment>
     <div class="hx-proc hx-proc--edit">
         <ol class="hx-proc__steps">
             <ui:include src="/WEB-INF/includes/circuit-etape.xhtml"><ui:param name="cid" value="#{pfx}Auto"/><ui:param name="num" value="1"/><ui:param name="prop" value="etapeAuto"/>

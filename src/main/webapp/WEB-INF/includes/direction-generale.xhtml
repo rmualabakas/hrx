@@ -8,7 +8,10 @@
                         <h:panelGroup id="dgZone" layout="block" styleClass="hx-dg">
                             <div class="hx-dg__membres">
                                 <ui:repeat value="#{directionGeneraleView.membres}" var="m">
-                                    <span class="hx-dg__chip"><i class="pi pi-building"></i> <strong>#{m.nomComplet}</strong><small>#{m.fonction}</small>
+                                    <span class="hx-dg__chip #{m.directeurGeneral ? 'is-dg' : ''}"><i class="pi #{m.directeurGeneral ? 'pi-star-fill' : 'pi-building'}"></i> <strong>#{m.nomComplet}</strong><small>#{m.fonction}</small>
+                                        <ui:fragment rendered="#{m.directeurGeneral}"><span class="hx-badge hx-badge--info">Directeur général</span></ui:fragment>
+                                        <p:commandLink title="Désigner comme Directeur général : il donnera l'avis final avant la DCHT" process="@this" update="dgZone :globalGrowl" actionListener="#{directionGeneraleView.designer(m)}"
+                                                       rendered="#{directionGeneraleView.peutModifier and not m.directeurGeneral}"><i class="pi pi-star"></i></p:commandLink>
                                         <p:commandLink title="Retirer de la Direction générale" process="@this" update="dgZone :globalGrowl" actionListener="#{directionGeneraleView.retirer(m)}"
                                                        rendered="#{directionGeneraleView.peutModifier}"><i class="pi pi-times"></i></p:commandLink></span>
                                 </ui:repeat>
@@ -24,14 +27,21 @@
                                     <p:commandButton value="Ajouter" icon="pi pi-plus" styleClass="hx-btn-secondary" process="@this dgChoix" update="dgZone :globalGrowl" actionListener="#{directionGeneraleView.ajouter}"/>
                                 </div>
                             </ui:fragment>
+                            <ui:fragment rendered="#{not empty directionGeneraleView.membres and not directionGeneraleView.directeurGeneralDesigne}">
+                                <p class="hx-field__help"><i class="pi pi-exclamation-triangle"></i> Cliquez sur l'étoile du Directeur général. Sans désignation, l'avis final revient au plus haut membre de la DG au-dessus du N+1.</p>
+                            </ui:fragment>
                             <ui:fragment rendered="#{not empty directionGeneraleView.rattaches}">
+                                <p class="hx-field__help"><b>Circuit Direction générale</b> : auto-évaluation → N+1 (DG ou DGA) → Directeur général → DCHT. <b>#{directionGeneraleView.nbCircuitDg()}</b> collaborateur(s) le suivent. Les fonctions en exception gardent le circuit de leur compte, comme les personnes que vous excluez ci-dessous.</p>
                                 <p class="hx-field__help"><b>#{directionGeneraleView.nbFicheDg()}</b> collaborateur(s) sur #{directionGeneraleView.rattaches.size()} rattaché(s) à la DG recevront la fiche Direction générale (selon les comptes enregistrés) :</p>
                                 <table class="hx-dg__table">
-                                    <thead><tr><th>Collaborateur</th><th>Fonction</th><th>N+1</th><th>Fiche</th></tr></thead>
+                                    <thead><tr><th>Collaborateur</th><th>Fonction</th><th>N+1</th><th>Fiche</th><th>Circuit</th><th></th></tr></thead>
                                     <tbody>
                                         <ui:repeat value="#{directionGeneraleView.rattaches}" var="r">
                                             <tr><td>#{r.collaborateur().nomComplet}</td><td>#{r.collaborateur().fonction}</td><td>#{r.membre().nomComplet}</td>
-                                                <td><span class="hx-badge #{r.ficheDg() ? 'hx-badge--info' : 'hx-badge--draft'}" title="#{r.motif()}">#{r.ficheDg() ? 'Direction générale' : 'Standard'}</span></td></tr>
+                                                <td><span class="hx-badge #{r.ficheDg() ? 'hx-badge--info' : 'hx-badge--draft'}" title="#{r.motif()}">#{r.ficheDg() ? 'Direction générale' : 'Standard'}</span></td>
+                                                <td><span class="hx-badge #{r.circuitDg() ? 'hx-badge--info' : 'hx-badge--draft'}">#{r.circuitDg() ? 'Direction générale' : 'Son compte'}</span><small class="hx-suivi__etape">#{r.parcours()}</small></td>
+                                                <td><p:commandLink value="#{r.exclu() ? 'Remettre' : 'Exclure'}" title="#{r.exclu() ? 'Remettre dans le circuit Direction générale' : 'Exclure du circuit Direction générale'}" styleClass="hx-link-sm" process="@this" update="dgZone :globalGrowl"
+                                                                   actionListener="#{directionGeneraleView.basculerCircuit(r)}" rendered="#{directionGeneraleView.peutModifier and (r.circuitDg() or r.exclu())}"/></td></tr>
                                         </ui:repeat>
                                     </tbody>
                                 </table>

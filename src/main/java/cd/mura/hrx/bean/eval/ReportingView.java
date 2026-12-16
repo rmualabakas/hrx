@@ -153,7 +153,63 @@ public class ReportingView implements Serializable {
     private boolean isRoot() { return loginBean.getUsers().getProfil() != null && loginBean.getUsers().getProfil().getId() == 1; }
     public boolean isPeutExporter() { return isRoot() || privilegeBean.hasPrivilege("RPT_EXPORT"); }
 
-    public void changerCampagne() { calculer(); }
+    public void changerCampagne() { calculer(); agentReponse = null; }
+
+    // ------------------------------------------------------------------ agent : qui demande quoi ?
+
+    @Inject private cd.mura.hrx.service.ReportingAgentService agent;
+    private String agentQuestion;
+    private cd.mura.hrx.service.ReportingAgentService.Reponse agentReponse;
+
+    public List<cd.mura.hrx.service.ReportingAgentService.Theme> getAgentThemes() { return cd.mura.hrx.service.ReportingAgentService.THEMES; }
+    private Boolean agentDisponible;
+    public boolean isAgentDisponible() {
+        if (agentDisponible == null) agentDisponible = cd.mura.hrx.service.recrutement.ClaudeCvService.disponible(appDAO.findFirst());
+        return agentDisponible;
+    }
+
+    public void demanderTheme(String code) {
+        cd.mura.hrx.service.ReportingAgentService.Theme t = cd.mura.hrx.service.ReportingAgentService.theme(code);
+        if (t == null) return;
+        agentQuestion = t.question();
+        interroger(t);
+    }
+    public void demander() {
+        if (agentQuestion == null || agentQuestion.trim().length() < 5) {
+            cd.mura.hrx.utils.Dialogue.alerte("Question à préciser", "Écrivez votre question, ou cliquez sur l'une des questions proposées."); return;
+        }
+        agentQuestion = agentQuestion.trim();
+        interroger(getAgentThemes().stream().filter(t -> t.question().equals(agentQuestion)).findFirst().orElse(null));
+    }
+    public void effacerAgent() { agentQuestion = null; agentReponse = null; }
+
+    /** Les fiches lues sont celles du périmètre affiché, dans leur état du moment ; seules celles déjà soumises sont prises en compte. */
+    private void interroger(cd.mura.hrx.service.ReportingAgentService.Theme theme) {
+        if (campagne == null) return;
+        calculer();
+        Map<Integer, String> dirs = parIdDirection();
+        List<cd.mura.hrx.service.ReportingAgentService.Fiche> l = new ArrayList<>();
+        for (Evaluation e : fiches) {
+            cd.mura.hrx.service.ReportingAgentService.Fiche f = cd.mura.hrx.service.ReportingAgentService.fiche(l.size() + 1, e, dirs.getOrDefault(e.getSalarie().getId(), "Sans direction"));
+            if (f != null) l.add(f);
+        }
+        if (l.isEmpty()) { agentReponse = null; cd.mura.hrx.utils.Dialogue.alerte("Aucune fiche à lire", "Aucune auto-évaluation n'a encore été soumise sur ce périmètre."); return; }
+        Set<String> noms = new HashSet<>();
+        for (Users u : userDAO.findActifsAvecDirection()) { noms.add(u.getNom()); noms.add(u.getPostnom()); noms.add(u.getPrenom()); }
+        for (Evaluation e : fiches) { noms.add(e.getSalarie().getNom()); noms.add(e.getSalarie().getPostnom()); noms.add(e.getSalarie().getPrenom()); }
+        agentReponse = agent.interroger(appDAO.findFirst(), agentQuestion, theme, l, noms);
+        auditService.log("UI_ACTION", "Reporting", "Campagne", campagne.getId(), "Question posée à l'agent du reporting",
+                agentQuestion + "\n" + campagne.getLibelle() + " : " + perimetreLibelle + " - " + l.size() + " fiche(s) lue(s), " + agentReponse.lignes().size() + " ligne(s) en réponse"
+                        + (agentReponse.parAgent() ? "" : " (sans l'agent)"), true);
+    }
+
+    public StreamedContent getExportAgent() {
+        authorization.requirePrivilege("RPT_EXPORT");
+        if (!isPeutExporter() || campagne == null || agentReponse == null) return null;
+        byte[] data = exportService.excelAgent(agentReponse, campagne.getLibelle(), perimetreLibelle);
+        auditService.log("EXPORT", "Reporting", "Campagne", campagne.getId(), "Export Excel d'une réponse de l'agent", agentReponse.question(), true);
+        return DefaultStreamedContent.builder().name(nomFichier("xlsx").replace("reporting", "demandes")).contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").stream(() -> new ByteArrayInputStream(data)).build();
+    }
 
     public void calculer() {
         directions = new ArrayList<>(); appreciations = new ArrayList<>(); niveaux = new ArrayList<>(); souhaits = new ArrayList<>();

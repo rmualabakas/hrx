@@ -24,6 +24,7 @@ public class OrganisationService {
 
     @PersistenceContext(unitName = "PU")
     private EntityManager em;
+    @jakarta.ejb.EJB private CircuitDgService circuitDg;
 
     /** Ce que touche un changement de N+1 pour ce collaborateur. */
     public record Impact(long directs, long branche, long evaluationsOuvertes, long fichesObjectifsOuvertes) implements Serializable { }
@@ -162,7 +163,7 @@ public class OrganisationService {
         }
 
         int evals = 0, fiches = 0;
-        if (n1Change && transferer && nouveauN1 != null && u.etape(Users.ETAPE_N1)) {
+        if (n1Change && transferer && nouveauN1 != null && (u.etape(Users.ETAPE_N1) || circuitDg.applicable(u, nouveauN1))) {
             evals = em.createQuery("update Evaluation e set e.evaluateur = :n1 where e.salarie.id = :id and e.statut in :st")
                     .setParameter("n1", nouveauN1).setParameter("id", salarieId).setParameter("st", EVAL_OUVERTES).executeUpdate();
         }

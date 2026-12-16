@@ -171,6 +171,33 @@
                 </div>
             </h:form>
         </p:dialog>
+        <p:dialog id="dlgLot" widgetVar="dlgLot" header="#{objectifsView.lotRefus ? 'Refuser les propositions sélectionnées' : 'Valider les objectifs sélectionnés'}" modal="true" responsive="true" width="620" closeOnEscape="true" showEffect="fade" hideEffect="fade">
+            <h:form id="frmLot">
+                <div class="hx-form">
+                    <div class="hx-alert hx-alert--warn"><i class="pi pi-exclamation-triangle"></i>
+                        <div><strong>Attention : #{objectifsView.lot.size()} objectif(s) d'un seul coup</strong>
+                            <span>#{objectifsView.lotRefus ? 'Assurez-vous de les avoir tous lus. Ils seront refusés avec le même motif ; une modification refusée rétablit la version d’origine.' : 'Assurez-vous d’avoir tout lu : libellé, indicateur, cible et période. Ces objectifs serviront à évaluer le collaborateur.'}</span></div></div>
+                    <ol class="hx-lot__liste" tabindex="0" aria-label="Objectifs sélectionnés">
+                        <ui:repeat value="#{objectifsView.lot}" var="o"><li><b>#{o.libelle}</b><small>#{empty o.indicateur ? 'Sans indicateur' : o.indicateur}#{empty o.cible ? '' : ' · cible : '.concat(o.cible)} · #{o.periodeLabel}#{o.modifie ? ' · modification d’un objectif existant' : ''}</small></li></ui:repeat>
+                    </ol>
+                    <ui:fragment rendered="#{objectifsView.lotRefus}">
+                        <div class="hx-field"><p:outputLabel for="lMotif" value="Motif communiqué au collaborateur"/><p:inputTextarea id="lMotif" value="#{objectifsView.motifRefus}" rows="3" autoResize="true" maxlength="500" required="true" requiredMessage="Indiquez le motif du refus"/></div>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not objectifsView.lotRefus}">
+                        <p:selectBooleanCheckbox id="lLu" value="#{objectifsView.lotLu}" itemLabel="Je confirme avoir lu #{objectifsView.lot.size() gt 1 ? 'ces '.concat(objectifsView.lot.size()).concat(' objectifs') : 'cet objectif'} et je les valide en connaissance de cause.">
+                            <p:ajax process="@this" update="lotOk"/>
+                        </p:selectBooleanCheckbox>
+                    </ui:fragment>
+                </div>
+                <div class="hx-form__actions">
+                    <p:commandButton value="Annuler" type="button" styleClass="hx-btn-secondary" onclick="PF('dlgLot').hide()"/>
+                    <p:commandButton id="lotOk" value="#{objectifsView.lotRefus ? 'Refuser' : 'Valider'} #{objectifsView.lot.size()} objectif(s)" icon="pi #{objectifsView.lotRefus ? 'pi-ban' : 'pi-check'}" styleClass="#{objectifsView.lotRefus ? 'hx-btn-danger' : ''}"
+                                     disabled="#{not objectifsView.lotRefus and not objectifsView.lotLu}" process="@form" update=":frmFiche :globalGrowl" actionListener="#{objectifsView.traiterLot}"
+                                     oncomplete="if (args &amp;&amp; args.ok) PF('dlgLot').hide(); if (window.hxLot) hxLot.reprendre()"/>
+                </div>
+            </h:form>
+        </p:dialog>
+        <h:outputScript library="hrx" name="js/hrx-lot.js" target="body"/>
         <p:dialog id="dlgContester" widgetVar="dlgContester" header="Demander la révision de l’objectif" modal="true" responsive="true" width="560" closeOnEscape="true" showEffect="fade" hideEffect="fade">
             <h:form id="frmContester">
                 <div class="hx-form">

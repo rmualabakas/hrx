@@ -45,7 +45,7 @@
                 <div>
                     <p class="hx-crumb"><a href="#{request.contextPath}/ui/#{ficheView.moi ? 'mesEvaluations' : 'equipe'}"><i class="pi pi-arrow-left"></i> #{ficheView.moi ? 'Mes évaluations' : 'Mon équipe'}</a></p>
                     <h2>Fiche d'évaluation individuelle <span class="hx-muted">#{ficheView.e.campagne.typeLabel} #{ficheView.e.campagne.exercice}</span></h2>
-                    <p>Circuit de #{ficheView.e.salarie.prenom} : #{ficheView.parcoursLabel}#{ficheView.circuitComplet ? '' : ' (circuit adapté)'}.</p>
+                    <p>Circuit de #{ficheView.e.salarie.prenom} : #{ficheView.parcoursLabel}#{ficheView.circuitDg ? ' (circuit Direction générale)' : (ficheView.circuitComplet ? '' : ' (circuit adapté)')}.</p>
                 </div>
                 <div class="hx-page-head__actions">
                     <p:commandButton value="Word" icon="pi pi-file-word" styleClass="hx-btn-secondary hx-btn-sm" ajax="false"><p:fileDownload value="#{ficheView.exportDocx}"/></p:commandButton>
@@ -361,7 +361,7 @@
                         </section>
 
                         <section class="hx-appr hx-appr--dir #{ficheView.saisieDirecteur ? 'is-moi' : ''}" style="#{empty ficheView.directeurAttendu and empty ficheView.e.dateAvisDirecteur and not ficheView.etape('DIRECTEUR') ? 'display:none' : ''}">
-                            <header><strong>#{ficheView.visaN2Requis or empty ficheView.n2Attendu ? 'Avis du directeur' : 'Avis du directeur (N+2)'}<ui:fragment rendered="#{ficheView.saisieDirecteur}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{empty ficheView.e.directeur ? '' : ficheView.e.directeur.nomComplet}<ui:fragment rendered="#{not empty ficheView.e.dateAvisDirecteur}"> · <h:outputText value="#{ficheView.e.dateAvisDirecteur}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
+                            <header><strong>#{ficheView.circuitDg or ficheView.visaN2Requis or empty ficheView.n2Attendu ? ficheView.titreAvis : 'Avis du directeur (N+2)'}<ui:fragment rendered="#{ficheView.saisieDirecteur}"><span class="hx-appr__moi"><i class="pi pi-pencil"></i> À vous de saisir</span></ui:fragment></strong><small>#{empty ficheView.e.directeur ? '' : ficheView.e.directeur.nomComplet}<ui:fragment rendered="#{not empty ficheView.e.dateAvisDirecteur}"> · <h:outputText value="#{ficheView.e.dateAvisDirecteur}"><f:convertDateTime pattern="dd/MM/yyyy HH:mm"/></h:outputText></ui:fragment></small></header>
                             <ui:fragment rendered="#{ficheView.saisieDirecteur}">
                                 <p:outputLabel value="Appréciation générale du travail du collaborateur" styleClass="hx-appr__lbl"/>
                                 <p:inputTextarea value="#{ficheView.e.avisDirecteur}" rows="3" autoResize="true" maxlength="4000" styleClass="hx-appr__ta"/>

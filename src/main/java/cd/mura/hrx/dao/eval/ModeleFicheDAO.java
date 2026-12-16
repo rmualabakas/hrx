@@ -87,7 +87,7 @@ public class ModeleFicheDAO implements Serializable {
     public boolean definirMembreDg(int userId, boolean membre) {
         Users u = em.find(Users.class, userId);
         if (u == null || u.isMembreDg() == membre) return false;
-        u.setMembreDg(membre); u.setDateMaj(new java.util.Date());
+        u.setMembreDg(membre); if (!membre) u.setDirecteurGeneral(null); u.setDateMaj(new java.util.Date());
         em.flush();
         return true;
     }
@@ -115,7 +115,7 @@ public class ModeleFicheDAO implements Serializable {
 
     public List<String> fonctionsStandardDg() {
         List<String> l = em.createQuery("select a.dgFonctionsStandard from App a order by a.id", String.class).setMaxResults(1).getResultList();
-        String v = l.isEmpty() || l.get(0) == null ? cd.mura.hrx.entity.config.App.DG_FONCTIONS_STANDARD_DEFAUT : l.get(0);
+        String v = l.isEmpty() || l.get(0) == null || l.get(0).isBlank() ? cd.mura.hrx.entity.config.App.DG_FONCTIONS_STANDARD_DEFAUT : l.get(0);
         return java.util.Arrays.stream(v.split("[,;\\n]")).map(String::trim).filter(x -> !x.isEmpty()).toList();
     }
 

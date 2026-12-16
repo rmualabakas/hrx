@@ -211,6 +211,16 @@ public class Users implements Serializable {
     @Column(name = "membre_dg", nullable = false)
     private boolean membreDg;
 
+    /** Directeur général : donne l'avis final avant la DCHT dans le circuit Direction générale (un seul parmi les membres de la DG). */
+    @Column(name = "directeur_general")
+    private Boolean directeurGeneral;
+    public boolean isDirecteurGeneral() { return Boolean.TRUE.equals(directeurGeneral); }
+
+    /** Exclu du circuit Direction générale : garde son propre circuit même s'il est évalué par un membre de la DG. */
+    @Column(name = "hors_circuit_dg")
+    private Boolean horsCircuitDg;
+    public boolean isHorsCircuitDg() { return Boolean.TRUE.equals(horsCircuitDg); }
+
     /** Fiche d'évaluation imposée : null = automatique, STANDARD (même sous un membre de la DG) ou DG. */
     @Column(name = "fiche_evaluation", length = 10)
     private String ficheEvaluation;

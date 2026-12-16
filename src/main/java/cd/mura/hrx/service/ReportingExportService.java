@@ -52,6 +52,28 @@ public class ReportingExportService implements Serializable {
 
     // Excel
 
+    /** Réponse de l'agent du reporting, une ligne par demande. */
+    public byte[] excelAgent(cd.mura.hrx.service.ReportingAgentService.Reponse rep, String campagne, String perimetre) {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles st = new Styles(wb);
+            Sheet s = wb.createSheet("Réponse");
+            int r = 0;
+            for (String v : new String[]{rep.question(), "Campagne : " + campagne + " - périmètre : " + perimetre, rep.synthese(),
+                    rep.parAgent() ? "Réponse préparée par l'agent automatisé : à vérifier dans les fiches." : rep.avertissement()}) {
+                Row row = s.createRow(r++); row.createCell(0).setCellValue(v == null ? "" : v);
+            }
+            r = ligneEntete(s, st, r + 1, new String[]{"Collaborateur", "Fonction", "Direction", "Étape de la fiche", "Exprimé par", "Source", "Lecture de l'agent", "Texte de la fiche", "À confirmer"});
+            for (cd.mura.hrx.service.ReportingAgentService.Ligne l : rep.lignes()) {
+                Row row = s.createRow(r++);
+                String[] v = {l.nom(), l.fonction(), l.direction(), l.statut(), l.hierarchie() ? "Hiérarchie" : "Collaborateur", l.source(), l.reponse(), l.extrait(), l.aConfirmer() ? "Oui" : ""};
+                for (int i = 0; i < v.length; i++) txt(row, i, v[i], st.cell);
+            }
+            largeurs(s, 30, 32, 34, 22, 16, 30, 50, 70, 12);
+            wb.write(out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) { throw new IllegalStateException("Export impossible", e); }
+    }
+
     public byte[] excel(Donnees d) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Styles st = new Styles(wb);

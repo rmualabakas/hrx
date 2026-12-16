@@ -108,6 +108,8 @@ public class ObjectifsView implements Serializable {
         hierarchie |= interimN1;
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE");
         if (!moi && !hierarchie && !dcht) { redirect("/ui/home"); return; }
+        // Sur sa propre fiche, chacun est un collaborateur : les droits RH ne permettent ni de fixer ni de valider ses propres objectifs.
+        if (moi) { n1 = false; hierarchie = false; dcht = false; }
         natures = natureObjectifDAO.findPourExercice(exercice);
         // rubriques désactivées depuis mais encore portées par des objectifs existants : on les garde visibles
         for (Objectif o : objectifs) if (o.getNature() != null && natures.stream().noneMatch(n -> n.getId() == o.getNature().getId())) natures.add(o.getNature());
@@ -119,10 +121,32 @@ public class ObjectifsView implements Serializable {
             boolean revisionPermise = cd.mura.hrx.entity.eval.Campagne.MI_PARCOURS.equals(ev.getCampagne().getType()) && ev.isFinalisee();
             if (!revisionPermise) { evaluationBloquante = ev; break; }
         }
+        if (moi) requalifierAutoValides(courant.getId());
         exercices = objectifDAO.exercices(salarie.getId());
         int annee = Year.now().getValue();
         for (int a : new int[]{annee + 1, annee}) if (!exercices.contains(a)) exercices.add(a);
         exercices.sort(Comparator.reverseOrder());
+    }
+
+    /**
+     * Objectifs qu'un collaborateur ayant des droits RH avait saisis sur sa propre fiche et qui avaient été enregistrés comme fixés par
+     * la hiérarchie : ils redeviennent ses propositions, à signer et à soumettre à son N+1. Sans effet dès que le N+1 est intervenu.
+     */
+    private void requalifierAutoValides(int moiId) {
+        if (fiche == null || !ouverte() || fiche.isTransmise() || fiche.isSigneeN1() || fiche.isSigneeSalarie()) return;
+        int n = 0;
+        for (Objectif o : objectifs) {
+            if (!isAutoValide(o, moiId)) continue;
+            o.setOrigine(Objectif.ORIGINE_SALARIE); o.setStatut(Objectif.PROPOSE); o.setValidePar(null); o.setDateValidation(null);
+            objectifDAO.save(o); n++;
+        }
+        if (n == 0) return;
+        objectifs = objectifDAO.objectifs(fiche.getId());
+        auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), "Objectifs saisis par le collaborateur remis en proposition",
+                salarie.getNomComplet() + " : " + exercice + " (" + n + " objectif(s) à soumettre au N+1)");
+    }
+    static boolean isAutoValide(Objectif o, int moiId) {
+        return o.isValide() && o.getCreePar() == moiId && o.getValidePar() != null && o.getValidePar() == moiId;
     }
 
     private boolean estDansMaLigne(Users u, int chefId) {
@@ -398,7 +422,8 @@ public class ObjectifsView implements Serializable {
             if (fiche.isSignee()) apresSignatureComplete();
             else {
                 try { notifications.ficheObjectifsSoumise(objectifDAO.findFiche(fiche.getId()), aRevoir); } catch (Exception ex) { }
-                cd.mura.hrx.utils.Dialogue.succes("Fiche signée et soumise", "Votre N+1 est prévenu par e-mail. "
+                cd.mura.hrx.utils.Dialogue.succes("Fiche signée et soumise", (salarie.getSuperieurHierarchique() == null
+                        ? "Aucun N+1 n'est enregistré sur votre compte : demandez à la DCHT de le renseigner pour que votre fiche soit revue. " : "Votre N+1 est prévenu par e-mail. ")
                         + (aRevoir > 0 ? "Il verra vos propositions et modifications ; s'il les accepte, il signe et la fiche est définitive." : "Dès qu'il aura signé, la fiche sera définitive."));
             }
         } else if (pilote()) {
@@ -525,10 +550,7 @@ public class ObjectifsView implements Serializable {
     public void valider(Objectif o) {
         if (!isPeutFixer()) return;
         Objectif x = objectifDAO.find(o.getId());
-        x.setStatut(Objectif.VALIDE); x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date()); x.setMotifRefus(null); x.setVersionPrecedente(null);
-        boolean revision = x.isContestationEnAttente();
-        if (revision) { x.setContestationStatut(Objectif.CONTEST_REVISE); x.setDateReponseContestation(new Date()); x.setContestationReponse("Proposition du collaborateur acceptée."); }
-        objectifDAO.save(x);
+        boolean revision = accepter(x);
         if (revision) { try { notifications.contestationTraitee(objectifDAO.findFiche(fiche.getId()), x); } catch (Exception ex) { } }
         auditService.updated("Objectifs", "Objectif", x.getId(), "Validation d'un objectif proposé", salarie.getNomComplet() + " : " + x.getLibelle());
         try { notifications.objectifTraite(objectifDAO.findFiche(fiche.getId()), x, true); } catch (Exception ex) { }
@@ -541,18 +563,81 @@ public class ObjectifsView implements Serializable {
     public void refuser() {
         if (!isPeutFixer() || edit == null) return;
         Objectif x = objectifDAO.find(edit.getId());
-        boolean modification = x.isModifie();
-        if (modification) {   // refus d'une modification : l'objectif revient à sa version d'origine
-            x.restaurerVersion(natureObjectifDAO::find);
-            x.setStatut(Objectif.VALIDE); x.setMotifRefus(motifRefus);
-        } else { x.setStatut(Objectif.REFUSE); x.setMotifRefus(motifRefus); }
-        x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date());
-        objectifDAO.save(x);
+        boolean modification = rejeter(x);
         annulerTransmissionSiModifiee();
         auditService.updated("Objectifs", "Objectif", x.getId(), "Refus d'un objectif proposé", salarie.getNomComplet() + " : " + x.getLibelle());
         try { notifications.objectifTraite(objectifDAO.findFiche(fiche.getId()), x, false); } catch (Exception ex) { }
         info(modification ? "Modification refusée : version d'origine rétablie" : "Proposition refusée", x.getLibelle());
         charger();
+    }
+
+    /** @return true si l'objectif faisait l'objet d'une demande de révision, close par cette acceptation */
+    private boolean accepter(Objectif x) {
+        x.setStatut(Objectif.VALIDE); x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date()); x.setMotifRefus(null); x.setVersionPrecedente(null);
+        boolean revision = x.isContestationEnAttente();
+        if (revision) { x.setContestationStatut(Objectif.CONTEST_REVISE); x.setDateReponseContestation(new Date()); x.setContestationReponse("Proposition du collaborateur acceptée."); }
+        objectifDAO.save(x);
+        return revision;
+    }
+    /** @return true s'il s'agissait d'une modification : l'objectif revient alors à sa version d'origine */
+    private boolean rejeter(Objectif x) {
+        boolean modification = x.isModifie();
+        if (modification) {
+            x.restaurerVersion(natureObjectifDAO::find);
+            x.setStatut(Objectif.VALIDE); x.setMotifRefus(motifRefus);
+        } else { x.setStatut(Objectif.REFUSE); x.setMotifRefus(motifRefus); }
+        x.setValidePar(loginBean.getUsers().getId()); x.setDateValidation(new Date());
+        objectifDAO.save(x);
+        return modification;
+    }
+
+    // ------------------------------------------------------------------ validation ou refus de plusieurs propositions à la fois
+
+    /** Identifiants cochés, séparés par des virgules. */
+    private String lotIds;
+    private boolean lotRefus, lotLu;
+    private List<Objectif> lot = new ArrayList<>();
+
+    /** Barre de sélection : dès deux propositions à traiter. */
+    public boolean isPeutTraiterLot() { return isPeutFixer() && getNbProposes() > 1; }
+
+    /** Propositions cochées, relues dans la fiche : un identifiant étranger à la fiche ou déjà traité est ignoré. */
+    static List<Objectif> selection(List<Objectif> objectifs, String ids) {
+        Set<String> choisis = ids == null ? Set.of() : new HashSet<>(Arrays.asList(ids.trim().split("\\s*,\\s*")));
+        return objectifs.stream().filter(Objectif::isPropose).filter(o -> choisis.contains(String.valueOf(o.getId()))).toList();
+    }
+
+    public void preparerLot(boolean refus) {
+        if (!isPeutFixer()) return;
+        objectifs = objectifDAO.objectifs(fiche.getId());
+        lot = selection(objectifs, lotIds);
+        lotRefus = refus; lotLu = false; motifRefus = null;
+        if (lot.isEmpty()) { cd.mura.hrx.utils.Dialogue.alerte("Aucune proposition sélectionnée", "Cochez les objectifs à traiter, ou cliquez sur « Tout sélectionner »."); return; }
+        org.primefaces.PrimeFaces.current().ajax().addCallbackParam("ok", true);
+    }
+
+    public void traiterLot() {
+        if (!isPeutFixer() || lot.isEmpty()) return;
+        if (lotRefus && (motifRefus == null || motifRefus.isBlank())) { error("Motif requis", "Indiquez le motif du refus : il est communiqué au collaborateur."); return; }
+        if (!lotRefus && !lotLu) { error("Lecture à confirmer", "Confirmez que vous avez lu les objectifs avant de les valider."); return; }
+        List<Objectif> traites = new ArrayList<>();
+        for (Objectif o : lot) {
+            Objectif x = objectifDAO.find(o.getId());
+            if (x == null || !x.isPropose()) continue;   // traité entre-temps
+            if (lotRefus) rejeter(x); else accepter(x);
+            traites.add(x);
+        }
+        if (traites.isEmpty()) { lot = new ArrayList<>(); lotIds = null; charger(); error("Aucun objectif traité", "Ces propositions ont déjà été traitées."); return; }
+        if (lotRefus) annulerTransmissionSiModifiee();
+        int n = traites.size();
+        auditService.updated("Objectifs", "FicheObjectifs", fiche.getId(), (lotRefus ? "Refus" : "Validation") + " de " + n + " objectif(s) proposés en une fois",
+                salarie.getNomComplet() + " : " + exercice + (lotRefus ? "\nMotif : " + motifRefus : "\nLecture des objectifs confirmée") + "\n- " + String.join("\n- ", traites.stream().map(Objectif::getLibelle).toList()));
+        try { notifications.objectifsTraites(objectifDAO.findFiche(fiche.getId()), traites, !lotRefus, motifRefus); } catch (Exception ex) { }
+        lot = new ArrayList<>(); lotIds = null; lotLu = false;
+        org.primefaces.PrimeFaces.current().ajax().addCallbackParam("ok", true);
+        charger();
+        long reste = getNbProposes();
+        info(n + " objectif" + (n > 1 ? "s" : "") + (lotRefus ? " refusé" : " validé") + (n > 1 ? "s" : ""), reste == 0 ? "Plus aucune proposition en attente." : reste + " proposition(s) encore à traiter.");
     }
 
     // contestation d'un objectif par le collaborateur

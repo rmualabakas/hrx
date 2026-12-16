@@ -4,6 +4,7 @@
                 xmlns:h="jakarta.faces.html"
                 xmlns:f="jakarta.faces.core"
                 xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
                 xmlns:p="http://primefaces.org/ui">
 
             <div class="hx-fiche__bar">
@@ -120,6 +121,21 @@
                         </p:confirmDialog>
                     </ui:fragment>
 
+                    <ui:fragment rendered="#{objectifsView.peutTraiterLot}">
+                        <div class="hx-lot is-vide" role="toolbar" aria-label="Traiter plusieurs propositions">
+                            <h:inputHidden id="lotSel" value="#{objectifsView.lotIds}" pt:class="hx-lot__ids"/>
+                            <div class="hx-lot__txt"><strong>#{objectifsView.nbProposes} propositions à traiter</strong><small class="hx-lot__nb" aria-live="polite">aucune sélectionnée</small></div>
+                            <div class="hx-lot__sel">
+                                <a href="#" class="hx-link-sm" onclick="hxLot.tout(true); return false;"><i class="pi pi-check-square"></i> Tout sélectionner</a>
+                                <a href="#" class="hx-link-sm" onclick="hxLot.tout(false); return false;"><i class="pi pi-stop"></i> Tout désélectionner</a>
+                            </div>
+                            <div class="hx-lot__act">
+                                <p:commandButton value="Refuser" icon="pi pi-ban" styleClass="hx-btn-secondary hx-btn-sm" process="@this lotSel" update=":dlgLot :globalGrowl" actionListener="#{objectifsView.preparerLot(true)}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgLot').show()"/>
+                                <p:commandButton value="Valider la sélection" icon="pi pi-check" styleClass="hx-btn-sm" process="@this lotSel" update=":dlgLot :globalGrowl" actionListener="#{objectifsView.preparerLot(false)}" oncomplete="if (args &amp;&amp; args.ok) PF('dlgLot').show()"/>
+                            </div>
+                        </div>
+                    </ui:fragment>
+
                     <!-- Objectifs par groupe / rubrique (paramétrés par la DCHT) -->
                     <ui:fragment rendered="#{empty objectifsView.groupes}">
                         <div class="hx-card"><div class="hx-empty"><i class="pi pi-list"></i><strong>Aucune rubrique d'objectifs pour l'exercice #{objectifsView.exercice}</strong>La DCHT définit les rubriques de la fiche (Tronc commun, Management…) dans Évaluations → Rubriques d'objectifs.</div></div>
@@ -145,7 +161,8 @@
                                                 <div class="hx-objtab__row #{o.propose ? 'is-proposed' : ''} #{o.statut eq 'REFUSE' ? 'is-refused' : ''} #{o.contestationEnAttente ? 'is-contested' : ''}">
                                                     <div class="hx-objtab__obj">
                                                         <ui:fragment rendered="#{not empty o.activite}"><small class="hx-objtab__act">#{o.activite}</small></ui:fragment>
-                                                        <span><b>Objectif #{st.index + 1} :</b> #{o.libelle}</span>
+                                                        <ui:fragment rendered="#{o.propose and objectifsView.peutTraiterLot}"><label class="hx-lot__choix"><input type="checkbox" class="hx-lot__case" data-id="#{o.id}" autocomplete="off"/><span><b>Objectif #{st.index + 1} :</b> #{o.libelle}</span></label></ui:fragment>
+                                                        <ui:fragment rendered="#{not (o.propose and objectifsView.peutTraiterLot)}"><span><b>Objectif #{st.index + 1} :</b> #{o.libelle}</span></ui:fragment>
                                                         <div class="hx-objtab__tags">
                                                             <ui:fragment rendered="#{o.parSalarie}"><span class="hx-tag">proposé par le collaborateur</span></ui:fragment>
                                                             <ui:fragment rendered="#{o.modifie}"><span class="hx-tag">modifié par le collaborateur</span></ui:fragment>
@@ -261,7 +278,7 @@
                             </ui:fragment>
                             <p:commandButton value="#{objectifsView.peutSignerN1 ? (objectifsView.nbProposes gt 0 ? 'Valider et signer' : 'Signer la fiche') : (objectifsView.nbProposes gt 0 ? 'Signer et soumettre à mon N+1' : 'Signer la fiche')}" icon="pi pi-pencil" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.signer}"
                                              rendered="#{objectifsView.peutSignerSalarie or objectifsView.peutSignerN1}">
-                                <p:confirm header="Signer la fiche d'objectifs" message="#{objectifsView.peutSignerSalarie ? (objectifsView.fiche.signeeN1 and objectifsView.nbProposes eq 0 ? 'Vous acceptez vos objectifs : votre N+1 a déjà signé, la fiche sera définitive.' : 'Vous signez la fiche et la soumettez à votre N+1, qui passera vos propositions et modifications en revue.') : (objectifsView.nbProposes gt 0 ? 'Les propositions et modifications du collaborateur seront validées et la fiche signée : elle sera définitive.' : 'Votre signature rend la fiche définitive.')}" icon="pi pi-pencil"/>
+                                <p:confirm header="Signer la fiche d'objectifs" message="#{objectifsView.peutSignerSalarie ? (objectifsView.fiche.signeeN1 and objectifsView.nbProposes eq 0 ? 'Vous acceptez vos objectifs : votre N+1 a déjà signé, la fiche sera définitive.' : 'Vous signez la fiche et la soumettez à votre N+1, qui passera vos propositions et modifications en revue.') : (objectifsView.nbProposes gt 0 ? 'Attention : '.concat(objectifsView.nbProposes).concat(' proposition(s) ou modification(s) seront validées d’un coup et la fiche sera définitive. Assurez-vous d’avoir tout lu.') : 'Votre signature rend la fiche définitive.')}" icon="pi pi-pencil"/>
                             </p:commandButton>
                             <p:commandButton value="Rouvrir la fiche" icon="pi pi-unlock" styleClass="hx-btn-secondary" process="@this" update="@form :globalGrowl" actionListener="#{objectifsView.rouvrir}"
                                              rendered="#{objectifsView.peutRouvrir}">

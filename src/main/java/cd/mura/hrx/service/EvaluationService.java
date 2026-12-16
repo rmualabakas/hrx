@@ -21,6 +21,23 @@ public class EvaluationService {
 
     @EJB private UserDAO userDAO;
     @EJB private CongeService conges;
+    @EJB private CircuitDgService circuitDg;
+
+    /** Étape présente dans le circuit du collaborateur : le circuit Direction générale, complet, remplace celui de son compte. */
+    public boolean etape(Users salarie, Users evaluateur, String code) {
+        Users s = salarie == null ? null : em.find(Users.class, salarie.getId());
+        return s == null || s.etape(code) || circuitDg.applicable(s, evaluateur);
+    }
+    private boolean etape(Evaluation e, String code) { return etape(e.getSalarie(), e.getEvaluateur(), code); }
+    public boolean isCircuitDg(Evaluation e) { return e != null && circuitDg.applicable(e.getSalarie(), e.getEvaluateur()); }
+    /** Intitulé de l'avis donné après le N+1. */
+    public String titreAvis(Evaluation e) { return isCircuitDg(e) ? "Avis du Directeur général" : "Avis du directeur"; }
+    public String parcours(Evaluation e) {
+        if (e == null) return "";
+        if (isCircuitDg(e)) return circuitDg.parcours(e.getSalarie(), e.getEvaluateur());
+        Users s = em.find(Users.class, e.getSalarie().getId());
+        return s == null || s.getParcoursLabel() == null ? "" : s.getParcoursLabel();
+    }
 
     /** Crée la fiche d'un salarié pour une campagne : lignes d'objectifs depuis la fiche de fixation validée, critères depuis le modèle. */
     public Evaluation initier(Campagne campagne, Users salarie, Users evaluateur, ModeleFiche modele, FicheObjectifs ficheObjectifs) {
@@ -48,8 +65,8 @@ public class EvaluationService {
         if (evaluateur != null) e.setEvaluateur(em.getReference(Users.class, evaluateur.getId()));
         // circuit propre au collaborateur : sans auto-évaluation, la fiche part directement chez l'évaluateur ;
         // sans étape N+1, c'est le directeur de sa direction qui évalue (le N+1 initie la fiche pour lui).
-        if (!s.etape(Users.ETAPE_AUTO)) e.setStatut(Evaluation.SOUMISE);
-        if (!s.etape(Users.ETAPE_N1) && s.getDirection() != null) {
+        if (!etape(s, evaluateur, Users.ETAPE_AUTO)) e.setStatut(Evaluation.SOUMISE);
+        if (!etape(s, evaluateur, Users.ETAPE_N1) && s.getDirection() != null) {
             int dir = Direction.responsableAvis(s.getDirection(), s.getId(), -1, id -> em.find(Direction.class, id));
             if (dir > 0 && dir != s.getId()) e.setEvaluateur(em.getReference(Users.class, dir));
         }
@@ -354,16 +371,15 @@ public class EvaluationService {
     public java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> processus(Evaluation e, Users n2Visa) {
         java.util.List<cd.mura.hrx.entity.eval.EtapeProcessus> l = new java.util.ArrayList<>();
         if (e == null) return l;
-        Users s = em.find(Users.class, e.getSalarie().getId());
         String st = e.getStatut();
         boolean evaluee = Evaluation.EVALUEE.equals(st), validee = Evaluation.VALIDEE.equals(st);
         String FAIT = cd.mura.hrx.entity.eval.EtapeProcessus.FAIT, COURS = cd.mura.hrx.entity.eval.EtapeProcessus.EN_COURS, AVENIR = cd.mura.hrx.entity.eval.EtapeProcessus.A_VENIR;
-        if (s == null || s.etape(Users.ETAPE_AUTO) || e.getDateSoumission() != null) {
+        if (etape(e, Users.ETAPE_AUTO) || e.getDateSoumission() != null) {
             String et = Evaluation.RETOURNEE.equals(st) ? cd.mura.hrx.entity.eval.EtapeProcessus.RETOURNEE : Evaluation.INITIEE.equals(st) ? COURS : FAIT;
             l.add(new cd.mura.hrx.entity.eval.EtapeProcessus("Auto-évaluation", "pi-user-edit", nom(e.getSalarie()), et, e.getDateSoumission(),
                     Evaluation.RETOURNEE.equals(st) ? "Retournée pour correction" : null, false));
         }
-        boolean parN1 = s == null || s.etape(Users.ETAPE_N1);
+        boolean parN1 = etape(e, Users.ETAPE_N1);
         l.add(new cd.mura.hrx.entity.eval.EtapeProcessus(parN1 ? "Évaluation N+1" : "Évaluation par le directeur", "pi-star",
                 e.getEvaluePar() != null ? nom(e.getEvaluePar()) : nom(e.getEvaluateur()),
                 evaluee || validee ? FAIT : Evaluation.SOUMISE.equals(st) ? COURS : AVENIR, e.getDateEvaluation(),
@@ -374,10 +390,10 @@ public class EvaluationService {
         }
         int dir = directeurAttendu(e);
         if (dir > 0 || e.getDateAvisDirecteur() != null) {
-            l.add(new cd.mura.hrx.entity.eval.EtapeProcessus("Avis du directeur", "pi-briefcase", e.getDirecteur() != null ? nom(e.getDirecteur()) : dir > 0 ? nom(em.find(Users.class, dir)) : null,
+            l.add(new cd.mura.hrx.entity.eval.EtapeProcessus(titreAvis(e), "pi-briefcase", e.getDirecteur() != null ? nom(e.getDirecteur()) : dir > 0 ? nom(em.find(Users.class, dir)) : null,
                     e.getDateAvisDirecteur() != null ? FAIT : evaluee ? COURS : AVENIR, e.getDateAvisDirecteur(), null, false));
         }
-        boolean dcht = s == null || s.etape(Users.ETAPE_DCHT);
+        boolean dcht = etape(e, Users.ETAPE_DCHT);
         boolean attenteDir = (dir > 0) && e.getDateAvisDirecteur() == null;
         l.add(new cd.mura.hrx.entity.eval.EtapeProcessus(dcht ? "Validation DCHT" : "Fiche définitive", dcht ? "pi-verified" : "pi-lock",
                 dcht ? "Direction du Capital Humain" : null, validee ? FAIT : evaluee && !attenteDir ? COURS : AVENIR, e.getDateValidation(),
@@ -390,6 +406,7 @@ public class EvaluationService {
 
     public int directeurAttendu(Evaluation e) {
         Users s = e == null || e.getSalarie() == null ? null : em.find(Users.class, e.getSalarie().getId());
+        if (isCircuitDg(e)) return circuitDg.avisAttendu(s, e.getEvaluateur());
         if (s == null || s.getDirection() == null || !s.etape(Users.ETAPE_DIRECTEUR)) return 0;
         java.util.function.IntFunction<Direction> charger = id -> em.find(Direction.class, id);
         Direction dir = em.find(Direction.class, s.getDirection().getId());
@@ -399,14 +416,13 @@ public class EvaluationService {
 
     /** Sans étape DCHT dans le circuit du collaborateur, la dernière étape rend la fiche définitive. */
     private void finaliserSansDcht(Evaluation e) {
-        Users s = em.find(Users.class, e.getSalarie().getId());
-        if (s != null && !s.etape(Users.ETAPE_DCHT)) { e.setStatut(Evaluation.VALIDEE); e.setDateValidation(new Date()); }
+        if (!etape(e, Users.ETAPE_DCHT)) { e.setStatut(Evaluation.VALIDEE); e.setDateValidation(new Date()); }
     }
 
     /** Le circuit d'un collaborateur a changé : sans auto-évaluation, ses fiches encore à l'étape « auto-évaluation » passent à l'évaluateur. */
     public int appliquerCircuit(int salarieId) {
         Users s = em.find(Users.class, salarieId);
-        if (s == null || s.etape(Users.ETAPE_AUTO)) return 0;
+        if (s == null || etape(s, null, Users.ETAPE_AUTO)) return 0;
         return em.createQuery("update Evaluation e set e.statut = :soumise where e.salarie.id = :id and e.statut in :st")
                 .setParameter("soumise", Evaluation.SOUMISE).setParameter("id", salarieId).setParameter("st", List.of(Evaluation.INITIEE, Evaluation.RETOURNEE)).executeUpdate();
     }

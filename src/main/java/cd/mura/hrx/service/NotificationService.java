@@ -283,6 +283,20 @@ public class NotificationService {
                         "Voir mes objectifs", lienObjectifs(f), valide ? "Validé" : "Refusé"));
     }
 
+    /** Plusieurs propositions traitées en une fois : un seul e-mail récapitulatif. */
+    public void objectifsTraites(FicheObjectifs f, List<Objectif> l, boolean valide, String motif) {
+        if (l.size() == 1) { objectifTraite(f, l.get(0), valide); return; }
+        String quoi = l.size() + " objectifs " + (valide ? "validés" : "refusés");
+        StringBuilder liste = new StringBuilder();
+        l.stream().limit(10).forEach(o -> liste.append("<li>").append(esc(o.getLibelle())).append("</li>"));
+        if (l.size() > 10) liste.append("<li>et ").append(l.size() - 10).append(" autre(s)</li>");
+        envoyer(TypeNotification.OBJ_TRAITE, f.getSalarie(), quoi + " par votre N+1",
+                gabarit(quoi, "Bonjour " + prenom(f.getSalarie()) + ", votre supérieur hiérarchique a " + (valide ? "validé" : "refusé") + " <b>" + l.size() + " objectifs</b> que vous aviez proposés.",
+                        (valide ? "" : "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(motif) + "</blockquote>")
+                                + "<ul style='margin:0 0 14px;padding-left:18px;font-size:14px;line-height:22px;color:#2F4555'>" + liste + "</ul>",
+                        "Voir mes objectifs", lienObjectifs(f), valide ? "Validés" : "Refusés"));
+    }
+
     public void objectifConteste(FicheObjectifs f, Objectif o) {
         Users n1 = f.getSalarie().getSuperieurHierarchique();
         String corps = "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'><b>"
