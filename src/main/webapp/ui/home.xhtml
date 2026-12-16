@@ -235,19 +235,21 @@
             </ui:fragment>
         </ui:fragment>
 
-        <!-- Ma direction (directeur désigné) -->
-        <ui:fragment rendered="#{tableauBordView.directeur and tableauBordView.campagneOuverte}">
+        <!-- Ma direction (directeur désigné), ou seulement les avis attendus (Directeur général sans direction à son nom) -->
+        <ui:fragment rendered="#{(tableauBordView.directeur or tableauBordView.directionAvisAttendus gt 0) and tableauBordView.campagneOuverte}">
             <div class="hx-dash__section">
-                <div><span class="hx-dash__eyebrow">Ma direction</span><h3>#{tableauBordView.directionsLibelle}</h3></div>
+                <div><span class="hx-dash__eyebrow">#{tableauBordView.directeur ? 'Ma direction' : 'Direction générale'}</span><h3>#{tableauBordView.directeur ? tableauBordView.directionsLibelle : 'Avis du Directeur général'}</h3></div>
             </div>
-            <div class="hx-grid hx-grid--2 hx-dash__row">
+            <div class="hx-grid #{tableauBordView.directeur ? 'hx-grid--2' : ''} hx-dash__row">
+                <ui:fragment rendered="#{tableauBordView.directeur}">
                 <section class="hx-grid hx-grid--kpi hx-kpis-compact" style="align-content:start; margin:0;">
                     <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-users"></i> Effectif évaluable</span><span class="hx-kpi__value">#{tableauBordView.directionEffectif}</span><span class="hx-kpi__delta">#{tableauBordView.directionFiches} fiche#{tableauBordView.directionFiches gt 1 ? 's' : ''} initiée#{tableauBordView.directionFiches gt 1 ? 's' : ''}</span></div>
                     <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-briefcase"></i> Avis attendus</span><span class="hx-kpi__value #{tableauBordView.directionAvisAttendus gt 0 ? 'hx-kpi__value--primary' : ''}">#{tableauBordView.directionAvisAttendus}</span><span class="hx-kpi__delta">fiches transmises par les N+1</span></div>
                     <div class="hx-kpi"><span class="hx-kpi__label"><i class="pi pi-percentage"></i> Taux de réalisation</span><span class="hx-kpi__value hx-kpi__value--gold">#{tableauBordView.directionTaux} %</span><div class="hx-kpi__bar hx-kpi__bar--gold"><span style="width:#{tableauBordView.directionTaux}%"></span></div><span class="hx-kpi__delta">#{tableauBordView.directionValidees} validées</span></div>
                 </section>
+                </ui:fragment>
                 <section class="hx-card">
-                    <div class="hx-card__head"><div><h3>Fiches en attente de votre avis</h3><small>Partie V - avis du directeur</small></div></div>
+                    <div class="hx-card__head"><div><h3>Fiches en attente de votre avis</h3><small>Partie V - appréciations et commentaires</small></div></div>
                     <div class="hx-card__body hx-card__body--flush">
                         <ui:fragment rendered="#{empty tableauBordView.directionFichesAViser}"><div class="hx-empty hx-empty--sm"><i class="pi pi-check"></i><strong>Aucune fiche transmise</strong></div></ui:fragment>
                         <ul class="hx-dash__list">

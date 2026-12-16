@@ -49,6 +49,7 @@ public class TableauBordView implements Serializable {
     @EJB private cd.mura.hrx.service.EquipeService equipeService;
     @EJB private cd.mura.hrx.service.EvalChaudService evalChaud;
     @EJB private cd.mura.hrx.service.CongeService conges;
+    @EJB private cd.mura.hrx.service.EvaluationService evaluationService;
     /** Fixation des objectifs de l'année en cours (DCHT). */
     private cd.mura.hrx.service.SuiviObjectifsService.Agregat objectifsAnnee;
 
@@ -86,6 +87,8 @@ public class TableauBordView implements Serializable {
     // --- direction(s) dirigée(s)
     private List<Direction> directionsDirigees = new ArrayList<>();
     private List<Evaluation> fichesDirection = new ArrayList<>();
+    /** Fiches évaluées qui attendent mon avis, selon le circuit de chacun (directeur de la direction ou Directeur général). */
+    private List<Evaluation> fichesAViser = new ArrayList<>();
 
     // --- pilotage DCHT
     private List<Users> evaluables = new ArrayList<>();
@@ -154,11 +157,17 @@ public class TableauBordView implements Serializable {
         directionsDirigees = directionDAO.findPerimetreDirige(moi.getId());
         directeur = !directionsDirigees.isEmpty();
         fichesDirection = new ArrayList<>();
-        if (!directeur || campagne == null) return;
+        fichesAViser = new ArrayList<>();
+        Users compte = userDAO.findAccountById(moi.getId());   // relu : l'appartenance à la DG peut avoir changé depuis la connexion
+        if (campagne == null || !directeur && (compte == null || !compte.isMembreDg())) return;
+        List<Evaluation> fiches = evaluationDAO.findByCampagne(campagne.getId());
+        fichesAViser = fiches.stream().filter(e -> Evaluation.EVALUEE.equals(e.getStatut()) && e.getDateAvisDirecteur() == null && evaluationService.directeurAttendu(e) == moi.getId())
+                .sorted(Comparator.comparing(Evaluation::getDateEvaluation, Comparator.nullsLast(Comparator.<Date>naturalOrder()))).toList();
+        if (!directeur) return;
         Set<Integer> ids = directionsDirigees.stream().map(Direction::getId).collect(Collectors.toSet());
         Map<Integer, Integer> dirParUser = new HashMap<>();
         for (Users u : userDAO.findActifsAvecDirection()) if (u.getDirection() != null) dirParUser.put(u.getId(), u.getDirection().getId());
-        for (Evaluation e : evaluationDAO.findByCampagne(campagne.getId())) {
+        for (Evaluation e : fiches) {
             Integer d = dirParUser.get(e.getSalarie().getId());
             if (d != null && ids.contains(d)) fichesDirection.add(e);
         }
@@ -384,11 +393,12 @@ public class TableauBordView implements Serializable {
                         "Constituez votre population évaluable pour « " + campagne.getLibelle() + " ».", "/ui/equipe", "warn"));
             }
         }
-        // --- directeur
-        if (directeur) {
+        // --- directeur, Directeur général
+        {
             long avis = getDirectionAvisAttendus();
             if (avis > 0) taches.add(new Tache("pi-briefcase", pluriel(avis, "fiche transmise", "fiches transmises") + " en attente de votre avis",
-                    "Évaluations de votre direction transmises par les N+1.", "/ui/evaluations", "primary"));
+                    avis == 1 ? "Évaluation de " + fichesAViser.get(0).getSalarie().getNomComplet() + ", transmise par son N+1." : "Évaluations transmises par les N+1 ; commencez par la plus ancienne.",
+                    "/ui/fiche?id=" + fichesAViser.get(0).getId(), "primary"));
         }
         if (dcht && objectifsAnnee != null && objectifsAnnee.getRestants() > 0)
             taches.add(new Tache("pi-flag", pluriel(objectifsAnnee.getRestants(), "fiche d'objectifs non signée", "fiches d'objectifs non signées") + " pour " + Year.now().getValue(),
@@ -485,7 +495,7 @@ public class TableauBordView implements Serializable {
 
     public String getDirectionsLibelle() { return directionsDirigees.stream().map(Direction::getNom).collect(Collectors.joining(", ")); }
     public long getDirectionFiches() { return fichesDirection.size(); }
-    public long getDirectionAvisAttendus() { return fichesDirection.stream().filter(e -> Evaluation.EVALUEE.equals(e.getStatut()) && e.getDateAvisDirecteur() == null).count(); }
+    public long getDirectionAvisAttendus() { return fichesAViser.size(); }
     public long getDirectionValidees() { return fichesDirection.stream().filter(Evaluation::isFinalisee).count(); }
     public long getDirectionEffectif() {
         Set<Integer> ids = directionsDirigees.stream().map(Direction::getId).collect(Collectors.toSet());
@@ -493,8 +503,7 @@ public class TableauBordView implements Serializable {
     }
     public int getDirectionTaux() { long ef = getDirectionEffectif(); return ef == 0 ? 0 : (int) Math.round(100.0 * getDirectionValidees() / ef); }
     public List<Evaluation> getDirectionFichesAViser() {
-        return fichesDirection.stream().filter(e -> Evaluation.EVALUEE.equals(e.getStatut()) && e.getDateAvisDirecteur() == null)
-                .sorted(Comparator.comparing(Evaluation::getDateEvaluation, Comparator.nullsLast(Comparator.<Date>naturalOrder()))).limit(6).toList();
+        return fichesAViser.stream().limit(6).toList();
     }
 
     // mon espace

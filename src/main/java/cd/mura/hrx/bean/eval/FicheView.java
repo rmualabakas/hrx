@@ -595,12 +595,12 @@ public class FicheView implements Serializable {
         }
         if (isRevisionDirecteur()) historiserCommentaires();
         e = service.avisDirecteur(e, loginBean.getUsers(), e.getAvisDirecteur()); e = service.charger(e.getId()); photographierCommentaires();
-        auditService.updated("Évaluations", "Evaluation", e.getId(), "Avis du directeur", e.getSalarie().getNomComplet());
+        auditService.updated("Évaluations", "Evaluation", e.getId(), service.titreAvis(e), e.getSalarie().getNomComplet());
         if (!corrections.isEmpty())
             auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation révisée par le directeur (" + corrections.size() + " correction" + (corrections.size() > 1 ? "s" : "") + ")",
                     e.getSalarie().getNomComplet() + " - nouvelle note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")\n" + String.join("\n", corrections));
         if (e.isFinalisee()) try { notifications.ficheValidee(e); } catch (Exception ex) { }
-        cd.mura.hrx.utils.Dialogue.succes(e.isFinalisee() ? "Avis enregistré, fiche finalisée" : "Avis enregistré", corrections.isEmpty() ? "" : corrections.size() + " correction(s) apportée(s) à l'évaluation du N+1 ; note recalculée : " + e.getNoteGlobale() + "/20.");
+        cd.mura.hrx.utils.Dialogue.succes(e.isFinalisee() ? "Avis enregistré, fiche finalisée" : "Avis enregistré", (e.isFinalisee() ? "" : "La fiche passe à la validation DCHT. ") + (corrections.isEmpty() ? "" : corrections.size() + " correction(s) apportée(s) à l'évaluation du N+1 ; note recalculée : " + e.getNoteGlobale() + "/20."));
     }
 
     /** Brouillon du directeur : enregistre ses corrections sans rendre l'avis. */
