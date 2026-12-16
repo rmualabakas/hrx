@@ -30,7 +30,7 @@
                             <p class="hx-field__help"><i class="pi pi-info-circle"></i> Rendez ensuite votre avis dans la section « #{ficheView.titreAvis} », en bas de la fiche : la note sera recalculée avec vos corrections.</p>
                         </ui:fragment>
                         <ui:fragment rendered="#{ficheView.peutRouvrirN1}">
-                            <p:commandButton value="Rouvrir mon évaluation" icon="pi pi-unlock" styleClass="hx-btn-secondary" process="@this" update="@form :globalGrowl" actionListener="#{ficheView.rouvrirN1}">
+                            <p:commandButton value="#{ficheView.monEvaluation ? 'Rouvrir mon évaluation' : 'Rouvrir l’évaluation du N+1'}" icon="pi pi-unlock" styleClass="hx-btn-secondary" process="@this" update="@form :globalGrowl" actionListener="#{ficheView.rouvrirN1}">
                                 <p:confirm header="Rouvrir l'évaluation" message="La fiche revient à l'étape « évaluation N+1 » pour correction, puis devra être retransmise." icon="pi pi-unlock"/>
                             </p:commandButton>
                         </ui:fragment>
@@ -40,7 +40,8 @@
                             </p:commandButton>
                             <p:commandButton value="Retourner au N+1" icon="pi pi-undo" styleClass="hx-btn-secondary" process="@this" update=":dlgRetour" oncomplete="PF('dlgRetour').show()"/>
                         </ui:fragment>
+                        <ui:fragment rendered="#{ficheView.attenteAutreDcht}"><p class="hx-muted"><i class="pi pi-hourglass"></i> Votre propre évaluation : la validation DCHT revient à un autre membre de la DCHT.</p></ui:fragment>
                         <ui:fragment rendered="#{ficheView.attenteDirecteurDcht}"><p class="hx-muted"><i class="pi pi-hourglass"></i> En attente de l'avis du #{ficheView.circuitDg ? 'Directeur général' : 'directeur'} (#{ficheView.directeurAttendu.nomComplet}) : la validation DCHT sera possible ensuite.</p></ui:fragment>
                         <ui:fragment rendered="#{not ficheView.circuitComplet}"><p class="hx-field__help"><i class="pi pi-sitemap"></i> Circuit de ce collaborateur : #{ficheView.circuitLabel}.</p></ui:fragment>
-                        <ui:fragment rendered="#{ficheView.lectureSeule and not ficheView.attenteDirecteurDcht}"><p class="hx-muted"><i class="pi pi-lock"></i> Lecture seule à cette étape.</p></ui:fragment>
+                        <ui:fragment rendered="#{ficheView.lectureSeule and not ficheView.attenteDirecteurDcht and not ficheView.attenteAutreDcht}"><p class="hx-muted"><i class="pi pi-lock"></i> Lecture seule à cette étape.</p></ui:fragment>
 </ui:composition>

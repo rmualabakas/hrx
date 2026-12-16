@@ -33,7 +33,8 @@
                 </div>
             </ui:fragment>
             <ui:fragment rendered="#{ficheView.consultationRh and not ficheView.intervention}">
-                <div class="hx-cg__bandeau hx-rh__bandeau"><span><i class="pi pi-eye"></i> <b>Consultation RH</b> : fiche affichée en lecture seule, telle qu'elle est aujourd'hui (#{ficheView.e.statutLabel}). Rien n'est modifié par votre consultation.</span>
+                <div class="hx-cg__bandeau hx-rh__bandeau"><ui:fragment rendered="#{ficheView.validationDcht}"><span><i class="pi pi-verified"></i> <b>Contrôle DCHT</b> : cette fiche attend votre validation. L'évaluation elle-même n'est pas modifiable ; vous pouvez la valider, la rouvrir ou la retourner au N+1 en bas de la fiche.</span></ui:fragment>
+                    <ui:fragment rendered="#{not ficheView.validationDcht}"><span><i class="pi pi-eye"></i> <b>Consultation RH</b> : fiche affichée en lecture seule, telle qu'elle est aujourd'hui (#{ficheView.e.statutLabel}). Rien n'est modifié par votre consultation.</span></ui:fragment>
                     <p:commandButton value="Intervenir à la place du N+1" icon="pi pi-pencil" styleClass="hx-btn-secondary hx-btn-sm" rendered="#{ficheView.peutIntervenirRh}"
                                      process="@this" actionListener="#{ficheView.intervenir}" update="@form">
                         <p:confirm header="Intervenir sur la fiche" message="Vous allez pouvoir évaluer à la place du N+1. Votre intervention sera tracée. Continuer ?" icon="pi pi-exclamation-triangle"/>

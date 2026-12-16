@@ -63,6 +63,9 @@ public class SuiviEvaluationsView implements Serializable {
         private final List<String> anomalies = new ArrayList<>();
         private int completudeSalarie = -1, completudeN1 = -1;   // -1 = sans objet
         private String etape;
+        /** Directeur (ou Directeur général) dont l'avis est encore attendu, null si aucun. */
+        private Users avisDe;
+        private boolean avisDg;
 
         Ligne(Users salarie, Evaluation fiche, FicheObjectifs objectifs) { this.salarie = salarie; this.fiche = fiche; this.objectifs = objectifs; }
         public int getId() { return salarie.getId(); }
@@ -93,7 +96,7 @@ public class SuiviEvaluationsView implements Serializable {
             if (fiche == null) return salarie.getSuperieurHierarchique();
             return switch (fiche.getStatut()) {
                 case Evaluation.SOUMISE -> fiche.getEvaluateur();
-                case Evaluation.EVALUEE -> fiche.getDirecteur() != null ? fiche.getDirecteur() : null;
+                case Evaluation.EVALUEE -> avisDe;   // avis rendu : c'est à la DCHT, personne à relancer
                 case Evaluation.VALIDEE -> null;
                 default -> salarie;
             };
@@ -102,12 +105,13 @@ public class SuiviEvaluationsView implements Serializable {
             if (fiche == null) return "N+1 (intégration à la campagne)";
             return switch (fiche.getStatut()) {
                 case Evaluation.SOUMISE -> "N+1 (évaluation à réaliser)";
-                case Evaluation.EVALUEE -> "Directeur (avis à donner)";
+                case Evaluation.EVALUEE -> (avisDg ? "Directeur général" : "Directeur") + " (avis à donner)";
                 case Evaluation.VALIDEE -> "—";
                 default -> "Collaborateur (auto-évaluation)";
             };
         }
         public boolean isRelancable() { return getCibleRelance() != null && (fiche == null || !fiche.isFinalisee()); }
+        void attendreAvis(Users de, boolean dg) { avisDe = de; avisDg = dg; }
         void setCompletude(int s, int n1) { completudeSalarie = s; completudeN1 = n1; }
     }
 
@@ -208,9 +212,13 @@ public class SuiviEvaluationsView implements Serializable {
             if (apresEval && (e.getCommentaireEvaluateur() == null || e.getCommentaireEvaluateur().isBlank())) l.anomalies.add("Appréciation générale absente");
             if (apresEval && e.getNoteGlobale() == null) l.anomalies.add("Note non calculée");
         }
+        if (Evaluation.EVALUEE.equals(e.getStatut()) && e.getDateAvisDirecteur() == null) {
+            int dir = service.directeurAttendu(e);   // selon le circuit du collaborateur
+            if (dir > 0) l.attendreAvis(userDAO.findAccountById(dir), service.isCircuitDg(e));
+        }
         l.etape = switch (e.getStatut()) {
             case Evaluation.SOUMISE -> "Chez le N+1";
-            case Evaluation.EVALUEE -> e.getDateAvisDirecteur() == null ? "Avis directeur / DCHT" : "Validation DCHT";
+            case Evaluation.EVALUEE -> l.avisDe != null ? service.titreAvis(e) : "Validation DCHT";
             case Evaluation.VALIDEE -> "Terminée";
             case Evaluation.RETOURNEE -> "Chez le collaborateur (correction)";
             default -> "Chez le collaborateur";
@@ -279,15 +287,16 @@ public class SuiviEvaluationsView implements Serializable {
 
     public boolean isPeutValider() { return dcht; }
     /** Validable depuis le suivi : statut « évaluée » et avis du directeur rendu (si la direction en a un). */
-    public boolean validable(Ligne l) { return dcht && l.getFiche() != null && Evaluation.EVALUEE.equals(l.getFiche().getStatut()) && !service.avisDirecteurEnAttente(l.getFiche()); }
+    public boolean validable(Ligne l) { return dcht && l.getFiche() != null && l.getSalarie().getId() != moi.getId() && Evaluation.EVALUEE.equals(l.getFiche().getStatut()) && !service.avisDirecteurEnAttente(l.getFiche()); }
     public boolean isPeutRelancer() { return dcht || privilegeBean.hasPrivilege("EVAL_ANOM"); }
 
     public void valider(Ligne l) {
         authorization.requirePrivilege("EVAL_DCHT");
         if (!dcht || l.getFiche() == null || !Evaluation.EVALUEE.equals(l.getFiche().getStatut())) return;
+        if (l.getSalarie().getId() == moi.getId()) { cd.mura.hrx.utils.Dialogue.alerte("Votre propre évaluation", "Elle doit être validée par un autre membre de la DCHT."); return; }
         Evaluation e = service.charger(l.getFiche().getId());
         if (service.avisDirecteurEnAttente(e)) { cd.mura.hrx.utils.Dialogue.alerte("Avis du directeur attendu", "La fiche de " + e.getSalarie().getNomComplet() + " ne peut être validée qu'après l'avis du directeur de sa direction."); return; }
-        e = service.valider(e, e.getCommentaireDcht()); e = service.charger(e.getId());
+        e = service.valider(e, e.getCommentaireDcht(), moi); e = service.charger(e.getId());
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Fiche validée par la DCHT (suivi)", e.getSalarie().getNomComplet() + " : " + campagne.getLibelle());
         try { notifications.ficheValidee(e); } catch (Exception ex) { }
         charger();
@@ -304,7 +313,7 @@ public class SuiviEvaluationsView implements Serializable {
             relanceMessage = "Bonjour " + prenom + ",\n\n" + l.getSalarie().getNomComplet() + " fait partie de votre équipe et n'a pas encore de fiche d'évaluation pour la campagne « " + campagne.getLibelle() + " ». Merci de constituer votre population évaluable depuis Mon équipe" + (l.getNbObjectifs() == 0 ? ", après avoir fixé et validé ses objectifs" : "") + "." + ech;
         } else switch (l.getFiche().getStatut()) {
             case Evaluation.SOUMISE -> { relanceObjet = "Évaluation à réaliser : " + l.getSalarie().getNomComplet(); relanceMessage = "Bonjour " + prenom + ",\n\nL'auto-évaluation de " + l.getSalarie().getNomComplet() + " vous a été soumise. Merci de faire son évaluation et de la transmettre au directeur." + ech; }
-            case Evaluation.EVALUEE -> { relanceObjet = "Avis du directeur attendu : " + l.getSalarie().getNomComplet(); relanceMessage = "Bonjour " + prenom + ",\n\nL'évaluation de " + l.getSalarie().getNomComplet() + " attend votre avis. Merci de le donner pour que la DCHT puisse valider la fiche." + ech; }
+            case Evaluation.EVALUEE -> { relanceObjet = (l.avisDg ? "Avis du Directeur général attendu : " : "Avis du directeur attendu : ") + l.getSalarie().getNomComplet(); relanceMessage = "Bonjour " + prenom + ",\n\nL'évaluation de " + l.getSalarie().getNomComplet() + " attend votre avis. Merci de le donner pour que la DCHT puisse valider la fiche." + ech; }
             default -> { relanceObjet = "Auto-évaluation à renseigner : " + campagne.getLibelle(); relanceMessage = "Bonjour " + prenom + ",\n\nVotre fiche d'auto-évaluation pour la campagne « " + campagne.getLibelle() + " » est toujours en attente" + (Evaluation.RETOURNEE.equals(l.getFiche().getStatut()) ? " de correction" : "") + ". Merci de la compléter et de la soumettre à votre N+1." + ech; }
         }
     }

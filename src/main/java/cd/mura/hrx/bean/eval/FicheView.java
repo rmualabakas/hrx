@@ -419,7 +419,9 @@ public class FicheView implements Serializable {
     /** Colonne « N+1 » éditable : par le N+1 pendant l'évaluation, ou par le directeur en révision. */
     public boolean isRevisionN1() { return isSaisieN1() || isRevisionDirecteur(); }
     /** La DCHT ne clôture qu'après l'avis du directeur (sauf direction sans directeur). */
-    public boolean isValidationDcht() { return dcht && isStatut(Evaluation.EVALUEE) && (directeurAttendu == null || e.getDateAvisDirecteur() != null); }
+    public boolean isValidationDcht() { return dcht && !moi && isStatut(Evaluation.EVALUEE) && (directeurAttendu == null || e.getDateAvisDirecteur() != null); }
+    /** Membre de la DCHT devant sa propre fiche, au stade de la validation : un collègue doit la valider. */
+    public boolean isAttenteAutreDcht() { return dcht && moi && isStatut(Evaluation.EVALUEE) && (directeurAttendu == null || e.getDateAvisDirecteur() != null); }
     /** DCHT en attente de l'avis du directeur avant de pouvoir valider. */
     public boolean isAttenteDirecteurDcht() { return dcht && !directeur && isStatut(Evaluation.EVALUEE) && directeurAttendu != null && e.getDateAvisDirecteur() == null; }
     public boolean isLectureSeule() { return !isSaisieSalarie() && !isRevisionN1() && !isSaisieN2() && !isSaisieDirecteur() && !isCommentaireSalarie() && !isPeutRouvrirN1() && !isValidationDcht(); }
@@ -617,7 +619,7 @@ public class FicheView implements Serializable {
 
     public void valider() {
         if (!isValidationDcht()) return;
-        e = service.valider(e, e.getCommentaireDcht()); e = service.charger(e.getId());
+        e = service.valider(e, e.getCommentaireDcht(), loginBean.getUsers()); e = service.charger(e.getId());
         auditService.updated("Évaluations", "Evaluation", e.getId(), "Fiche validée par la DCHT", e.getSalarie().getNomComplet() + " : " + e.getCampagne().getLibelle());
         try { notifications.ficheValidee(e); } catch (Exception ex) { }
         cd.mura.hrx.utils.Dialogue.succes("Fiche validée", "L'évaluation est définitive et archivée.");
@@ -635,8 +637,11 @@ public class FicheView implements Serializable {
     /** Le N+1 reprend la main sur une fiche déjà transmise (avant validation DCHT). */
     public boolean isPeutRouvrirN1() {
         if (!isStatut(Evaluation.EVALUEE)) return false;
-        boolean auteur = superieur && e.getEvaluePar() != null && e.getEvaluePar().getId() == loginBean.getUsers().getId();
-        return n1 || dcht || auteur;
+        return isMonEvaluation() || dcht && !moi;
+    }
+    /** J'ai fait cette évaluation (N+1, ou supérieur qui a évalué à sa place) ; sinon la DCHT intervient sur celle d'un autre. */
+    public boolean isMonEvaluation() {
+        return n1 || superieur && e.getEvaluePar() != null && e.getEvaluePar().getId() == loginBean.getUsers().getId();
     }
     /**
      * Retour d'absence : ce que l'intérim a fait sur cette fiche à ma place (évaluation N+1, avis du directeur, visa N+2), et que je
@@ -674,9 +679,10 @@ public class FicheView implements Serializable {
 
     public void rouvrirN1() {
         if (!isPeutRouvrirN1()) return;
+        boolean mienne = isMonEvaluation();
         e = service.rouvrirParN1(e); e = service.charger(e.getId()); processus = null;
-        auditService.updated("Évaluations", "Evaluation", e.getId(), "Réouverture de l'évaluation par le N+1", e.getSalarie().getNomComplet());
-        cd.mura.hrx.utils.Dialogue.succes("Évaluation rouverte", "Vous pouvez corriger puis transmettre de nouveau.");
+        auditService.updated("Évaluations", "Evaluation", e.getId(), "Réouverture de l'évaluation par " + (mienne ? "le N+1" : "la DCHT"), e.getSalarie().getNomComplet());
+        cd.mura.hrx.utils.Dialogue.succes("Évaluation rouverte", (mienne ? "Vous pouvez" : "Le N+1 peut") + " corriger puis transmettre de nouveau.");
     }
     public List<String> getNiveauxAtteinte() { return List.of("ATTEINTS", "MOYENNEMENT", "FAIBLEMENT", "NON_ATTEINTS"); }
     public List<String> getSouhaits() { return List.of("BIEN_POSTE", "ACCOMPAGNEMENT", "CHANGER_POSTE", "AUTRES"); }

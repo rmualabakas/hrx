@@ -273,7 +273,11 @@ public class EvaluationService {
         return mergeEvaluation(e);
     }
 
-    public Evaluation valider(Evaluation e, String commentaireDcht) {
+    /** Un membre de la DCHT ne clôture pas sa propre évaluation : un autre membre s'en charge. */
+    public static boolean estEvalue(Evaluation e, Users u) { return e != null && e.getSalarie() != null && u != null && e.getSalarie().getId() == u.getId(); }
+
+    public Evaluation valider(Evaluation e, String commentaireDcht, Users valideur) {
+        if (valideur == null || estEvalue(e, valideur)) throw new SecurityException("Votre propre évaluation doit être validée par un autre membre de la DCHT");
         requireState(e, Evaluation.EVALUEE);
         Evaluation enBase = em.find(Evaluation.class, e.getId());
         if (directeurAttendu(e) > 0 && (enBase == null || enBase.getDateAvisDirecteur() == null))

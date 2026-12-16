@@ -409,7 +409,9 @@ public class TableauBordView implements Serializable {
                 if (privilegeBean.hasPrivilege("CAMP_CREATE") || (moi.getProfil() != null && moi.getProfil().getId() == 1))
                     taches.add(new Tache("pi-megaphone", "Aucune campagne ouverte", "Lancez la campagne de mi-parcours ou de fin d'année pour démarrer les évaluations.", "/ui/campagnes", "info"));
             } else {
-                long aValider = toutes.stream().filter(e -> Evaluation.EVALUEE.equals(e.getStatut())).count();
+                // à valider par moi : avis rendu (ou non requis), et jamais ma propre fiche
+                long aValider = toutes.stream().filter(e -> Evaluation.EVALUEE.equals(e.getStatut()) && e.getSalarie().getId() != moi.getId()
+                        && (e.getDateAvisDirecteur() != null || evaluationService.directeurAttendu(e) <= 0)).count();
                 if (aValider > 0) taches.add(new Tache("pi-verified", pluriel(aValider, "fiche évaluée", "fiches évaluées") + " à valider par la DCHT",
                         "Clôturez le circuit : validation finale des fiches transmises.", "/ui/evaluations", "primary"));
                 long rest = getRestantes();
