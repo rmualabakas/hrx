@@ -32,7 +32,7 @@ import java.util.*;
 @Stateless
 public class PeriodeEssaiService {
 
-    /** Les échéances de CDD ou de stage plus anciennes ne sont plus signalées (antérieures à la mise en service). */
+    /** Les échéances de CDD ou de stage plus anciennes ne sont plus signalées (antérieures à la mise en service). Une fin d'essai, elle, reste due tant qu'elle n'est pas évaluée. */
     public static final int FENETRE_DETECTION_MOIS = 12;
     /** Les fins de période d'essai à venir dans ce délai sont annoncées. */
     public static final int PREAVIS_JOURS = 30;
@@ -151,6 +151,28 @@ public class PeriodeEssaiService {
         return e == null ? null : e.plusMonths(mois);
     }
 
+    /**
+     * Fin de période d'essai survenue avant l'ajout du collaborateur dans HRX (date de création de son compte) :
+     * elle est réputée faite avant l'application et n'est jamais réclamée.
+     */
+    public static boolean anterieureAHrx(Users u, LocalDate fin) {
+        LocalDate c = u == null ? null : local(u.getDateCreation());
+        return fin != null && c != null && fin.isBefore(c);
+    }
+
+    /**
+     * Parmi ces collaborateurs, ceux dont la fin de période d'essai est atteinte sans évaluation (et postérieure à leur ajout
+     * dans HRX) : ils restent hors campagne tant que cette évaluation n'est pas faite.
+     */
+    public Set<Integer> essaisDus(Collection<Integer> ids) {
+        Set<Integer> r = new HashSet<>();
+        if (ids == null || ids.isEmpty()) return r;
+        List<Users> l = em.createQuery("select u from Users u where u.id in :ids", Users.class).setParameter("ids", ids).getResultList();
+        for (Echeance e : aEvaluer(l)) if (!e.isParPeriode()) r.add(e.salarie().getId());
+        return r;
+    }
+    public boolean essaiDu(int salarieId) { return essaisDus(List.of(salarieId)).contains(salarieId); }
+
     /** Vrai si la recrue n'a pas encore atteint la fin de sa période d'essai à la date donnée. */
     public static boolean enEssai(Users u, LocalDate ref, int mois) {
         LocalDate fin = finEssai(u, mois);
@@ -220,9 +242,9 @@ public class PeriodeEssaiService {
             if (!candidat(u)) continue;
             for (Echeance e : echeances(u, mois, moisStage)) {
                 if (couverte(deja, e)) continue;
-                // Seules les périodes d'essai en cours sont suivies : une fin d'essai passée est considérée comme faite,
-                // sans régularisation après coup (le jour même de la fin d'essai compte encore).
-                boolean ok = atteintes ? !e.date().isAfter(auj) && !e.date().isBefore(e.isParPeriode() ? limite : auj)
+                // Fin d'essai : réclamée jusqu'à ce que l'évaluation soit faite, sauf si elle est antérieure à l'ajout
+                // du collaborateur dans HRX (réputée faite avant l'application, pas de régularisation après coup).
+                boolean ok = atteintes ? !e.date().isAfter(auj) && (e.isParPeriode() ? !e.date().isBefore(limite) : !anterieureAHrx(u, e.date()))
                         : e.date().isAfter(auj) && !e.date().isAfter(auj.plusDays(e.getPreavis()));
                 if (ok) l.add(e);
             }
@@ -388,8 +410,8 @@ public class PeriodeEssaiService {
                     : ech.isFinCdd()
                     ? "L'évaluation de fin de CDD peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_CDD_JOURS + " jours avant le terme)"
                     : "La période d'essai se termine le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : l'évaluation peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_JOURS + " jours avant). Si la fin d'essai a été avancée, corrigez d'abord la date sur la fiche du collaborateur.");
-        if (!ech.isParPeriode() && ech.date().isBefore(LocalDate.now()))
-            throw new IllegalStateException("La période d'essai de ce collaborateur est terminée depuis le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : elle est considérée comme faite, aucune évaluation n'est attendue.");
+        if (!ech.isParPeriode() && anterieureAHrx(s, ech.date()))
+            throw new IllegalStateException("La période d'essai de ce collaborateur s'est terminée le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ", avant son ajout dans HRX : elle est réputée faite, aucune évaluation n'est attendue.");
         if (couverte(dejaCouvertes(), ech)) throw new IllegalStateException("Une évaluation existe déjà pour cette échéance (" + ech.getTypeLabel() + ")");
         if (!em.createQuery("select e.id from EvaluationEssai e where e.salarie.id = :s and e.statut <> :v", Integer.class)
                 .setParameter("s", s.getId()).setParameter("v", EvaluationEssai.VALIDEE).getResultList().isEmpty())

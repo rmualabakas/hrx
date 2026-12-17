@@ -207,6 +207,7 @@ public class EquipeView implements Serializable {
         if (u.isStagiaire()) return "Stagiaire";
         if (u.getEvaluable() != 1) return "Non évaluable";
         if (essaiNonClos(u)) return "Éval. d'essai en cours";
+        if (essaiDu(u)) return "Éval. d'essai à faire";
         if (enEssai(u)) return "Période d'essai";
         if (campagne == null) return "Hors campagne";
         Evaluation e = fiche(u);
@@ -230,13 +231,16 @@ public class EquipeView implements Serializable {
 
     /** Recrue qui n'a pas encore l'ancienneté requise au début de la campagne : non éligible. */
     public boolean enEssai(Users u) {
-        return essaiNonClos(u) || cd.mura.hrx.service.PeriodeEssaiService.enEssai(u, cd.mura.hrx.service.PeriodeEssaiService.reference(campagne), moisEssai);
+        return essaiNonClos(u) || essaiDu(u) || cd.mura.hrx.service.PeriodeEssaiService.enEssai(u, cd.mura.hrx.service.PeriodeEssaiService.reference(campagne), moisEssai);
     }
     /** Évaluation de fin d'essai ouverte mais pas encore validée par la DCHT : toujours non éligible. */
     private Set<Integer> essaisNonClos = new HashSet<>();
     public boolean essaiNonClos(Users u) { return essaisNonClos.contains(u.getId()); }
+    /** Fin d'essai atteinte sans évaluation : non éligible aux campagnes tant que l'évaluation n'est pas faite. */
+    public boolean essaiDu(Users u) { return essaisAEvaluer.stream().anyMatch(e -> !e.isParPeriode() && e.salarie().getId() == u.getId()); }
     public String essaiInfo(Users u) {
         if (essaiNonClos(u)) return "Évaluation de fin de période d'essai en cours : non éligible aux campagnes tant qu'elle n'est pas validée par la DCHT";
+        if (essaiDu(u)) return "Période d'essai terminée : son évaluation de fin de période d'essai est à faire avant toute évaluation de campagne";
         java.time.LocalDate f = finEssai(u);
         return f == null ? "" : "Période d'essai jusqu'au " + f.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : non éligible aux campagnes";
     }

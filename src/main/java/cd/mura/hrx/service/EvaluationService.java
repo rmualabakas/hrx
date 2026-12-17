@@ -19,6 +19,7 @@ public class EvaluationService {
     @PersistenceContext(unitName = "PU")
     private EntityManager em;
 
+    @EJB private PeriodeEssaiService periodeEssai;
     @EJB private UserDAO userDAO;
     @EJB private CongeService conges;
     @EJB private CircuitDgService circuitDg;
@@ -62,6 +63,9 @@ public class EvaluationService {
         }
         if (essaiNonClos(s.getId())) {
             throw new IllegalStateException("L'évaluation de fin de période d'essai de ce collaborateur n'est pas encore validée par la DCHT");
+        }
+        if (periodeEssai.essaiDu(s.getId())) {
+            throw new IllegalStateException("La période d'essai de ce collaborateur est terminée mais son évaluation de fin de période d'essai n'est pas faite : elle doit l'être avant toute évaluation de campagne");
         }
         Evaluation e = new Evaluation();
         e.setCampagne(em.getReference(Campagne.class, campagne.getId()));

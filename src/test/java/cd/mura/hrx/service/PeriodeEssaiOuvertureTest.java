@@ -24,4 +24,20 @@ class PeriodeEssaiOuvertureTest {
         var e = new PeriodeEssaiService.Echeance(new Users(), EvaluationEssai.FIN_CDD, fin);
         assertEquals(fin.minusDays(45), PeriodeEssaiService.ouvrableLe(e));
     }
+
+    private static Users creeLe(LocalDate d) {
+        Users u = new Users(); u.setDateCreation(java.sql.Date.valueOf(d)); return u;
+    }
+
+    @Test
+    void finEssaiAvantAjoutDansHrxReputeeFaite() {
+        assertTrue(PeriodeEssaiService.anterieureAHrx(creeLe(LocalDate.of(2026, 11, 20)), LocalDate.of(2026, 7, 8)));
+    }
+
+    @Test
+    void finEssaiApresAjoutDansHrxResteDue() {
+        Users u = creeLe(LocalDate.of(2026, 11, 20));
+        assertFalse(PeriodeEssaiService.anterieureAHrx(u, LocalDate.of(2026, 11, 20)));
+        assertFalse(PeriodeEssaiService.anterieureAHrx(u, LocalDate.of(2026, 12, 15)));
+    }
 }

@@ -382,6 +382,8 @@ public class EquipeService {
         if (u.getEvaluable() != 1) return nom + " n'est pas intégré(e) à la campagne : son compte est marqué non évaluable.";
         if (evaluationService.essaiNonClos(u.getId()) || PeriodeEssaiService.enEssai(u, PeriodeEssaiService.reference(c), periodeEssai.dureeMois()))
             return nom + " n'est pas intégré(e) à la campagne : il (elle) est en période d'essai.";
+        if (periodeEssai.essaiDu(u.getId()))
+            return nom + " n'est pas intégré(e) à la campagne : son évaluation de fin de période d'essai est attendue.";
         FicheObjectifs f = objectifDAO.findFiche(u.getId(), c.getExercice());
         if (f == null || !f.isSignee())
             return nom + " sera intégré(e) automatiquement à la campagne « " + c.getLibelle() + " » dès que sa fiche d'objectifs " + c.getExercice() + " sera signée.";
