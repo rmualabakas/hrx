@@ -38,6 +38,7 @@ public class FicheView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.ConfidentialiteService confidentialite;
     @EJB private cd.mura.hrx.service.CongeService conges;
     @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private PrivilegeBean privilegeBean;
@@ -163,7 +164,8 @@ public class FicheView implements Serializable {
         moi = s.getId() == me.getId();
         n1 = e.getEvaluateur() != null && e.getEvaluateur().getId() == me.getId();
         Users chefN1 = e.getEvaluateur() == null ? null : userDAO.findAccountById(e.getEvaluateur().getId()).getSuperieurHierarchique();
-        n2 = !n1 && (chefN1 != null && chefN1.getId() == me.getId() || estAuDessus(e.getEvaluateur(), me.getId()));
+        boolean interdit = !moi && confidentialite.interdit(me.getId(), s.getId());   // jamais la fiche d'un supérieur ni d'un collègue de même niveau
+        n2 = !n1 && !interdit && (chefN1 != null && chefN1.getId() == me.getId() || estAuDessus(e.getEvaluateur(), me.getId()));
         // Directeur : relu en base (compte complet du salarié + direction fraîche), sans dépendre d'un proxy paresseux.
         Users sal = userDAO.findAccountById(s.getId());
         Direction dir = sal == null || sal.getDirection() == null ? null : directionDAO.find(sal.getDirection().getId());
@@ -173,7 +175,7 @@ public class FicheView implements Serializable {
         directeur = directeurAttendu != null && directeurAttendu.getId() == me.getId();
         // Intérims : le remplaçant d'un N+1, N+2 ou directeur en congé reçoit ses droits sur la fiche (son intervention est tracée « à la place »)
         interimDe = null;
-        if (!moi && !n1) {
+        if (!moi && !n1 && !interdit) {
             // seulement sur une fiche qui attend l'action de la personne remplacée : une fiche close ou à une autre étape reste fermée
             boolean evaluee = Evaluation.EVALUEE.equals(e.getStatut());
             if (Evaluation.SOUMISE.equals(e.getStatut()) && e.getEvaluateur() != null && conges.remplace(me.getId(), e.getEvaluateur().getId()))
@@ -190,7 +192,8 @@ public class FicheView implements Serializable {
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("EVAL_ANOM");
         // N+2, N+n ou responsable de l'entité : pouvoir plus fort que celui du N+1 (évalue ou valide l'auto-évaluation à sa place)
         superieur = !moi && !n1 && (n2 || directeur || interimDe != null || service.estSuperieur(e, me.getId()));
-        if (!moi && !n1 && !n2 && !directeur && !superieur && !dcht) { redirect("/ui/home"); return; }
+        // Confidentialité : seul le RH voit la fiche d'un supérieur ou d'un collègue de même niveau, quel que soit le rôle tenu dans le circuit.
+        if (interdit && !dcht || !moi && !n1 && !n2 && !directeur && !superieur && !dcht) { redirect("/ui/home"); return; }
         competencesObligatoires = calculerCompetencesObligatoires();
         // Sections II et III facultatives : toujours repliées à l'ouverture, même renseignées ; le bouton les affiche au besoin.
         competencesAffichees = competencesObligatoires;
@@ -552,21 +555,22 @@ public class FicheView implements Serializable {
             int auteur = loginBean.getUsers().getId();
             if (dir != null && dir.getId() == auteur) dir = null;          // le directeur a lui-même évalué : son avis est donné
             if (chefN1 != null && chefN1.getId() == auteur) chefN1 = null;
-            notifications.evaluationTransmise(e, chefN1, dir);
+            notifications.evaluationTransmise(e, chefN1, dir, etapeSalarie(Users.ETAPE_DCHT));
         } catch (Exception ex) { /* notification best-effort */ }
         if (e.isFinalisee()) {
-            try { notifications.ficheValidee(e); } catch (Exception ex) { }
+            try { notifications.ficheValidee(e, false); } catch (Exception ex) { }
             cd.mura.hrx.utils.Dialogue.succes("Évaluation finalisée", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". Le circuit de ce collaborateur s'arrête ici : la fiche est définitive.");
             return;
         }
+        boolean versDcht = etapeSalarie(Users.ETAPE_DCHT);
         if (aLaPlace) {
             cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". Vous avez évalué à la place du N+1"
                     + (e.getDateAvisDirecteur() != null && e.getDirecteur() != null && e.getDirecteur().getId() == loginBean.getUsers().getId() ? " : votre évaluation vaut avis du directeur." : ".")
-                    + " Le collaborateur, son N+1 et la DCHT sont notifiés par e-mail.");
+                    + " Le collaborateur" + (versDcht ? ", son N+1 et la DCHT" : " et son N+1") + " sont notifiés par e-mail.");
             return;
         }
         cd.mura.hrx.utils.Dialogue.succes("Évaluation transmise", "Note " + e.getNoteGlobale() + "/20 : " + e.getAppreciation() + ". "
-                + (directeurAttendu == null ? "Le collaborateur et la DCHT sont notifiés par e-mail." : "Le collaborateur, " + (isCircuitDg() ? "le Directeur général" : "le N+2, le directeur") + " et la DCHT sont notifiés par e-mail."));
+                + (directeurAttendu == null ? "Le collaborateur et la DCHT sont notifiés par e-mail." : "Le collaborateur, " + (isCircuitDg() ? "le Directeur général" : "le N+2, le directeur") + (versDcht ? " et la DCHT" : "") + " sont notifiés par e-mail."));
     }
 
     public void retournerAuSalarie() {
@@ -601,7 +605,7 @@ public class FicheView implements Serializable {
         if (!corrections.isEmpty())
             auditService.updated("Évaluations", "Evaluation", e.getId(), "Évaluation révisée par le directeur (" + corrections.size() + " correction" + (corrections.size() > 1 ? "s" : "") + ")",
                     e.getSalarie().getNomComplet() + " - nouvelle note " + e.getNoteGlobale() + "/20 (" + e.getAppreciation() + ")\n" + String.join("\n", corrections));
-        if (e.isFinalisee()) try { notifications.ficheValidee(e); } catch (Exception ex) { }
+        if (e.isFinalisee()) try { notifications.ficheValidee(e, false); } catch (Exception ex) { }
         cd.mura.hrx.utils.Dialogue.succes(e.isFinalisee() ? "Avis enregistré, fiche finalisée" : "Avis enregistré", (e.isFinalisee() ? "" : "La fiche passe à la validation DCHT. ") + (corrections.isEmpty() ? "" : corrections.size() + " correction(s) apportée(s) à l'évaluation du N+1 ; note recalculée : " + e.getNoteGlobale() + "/20."));
     }
 

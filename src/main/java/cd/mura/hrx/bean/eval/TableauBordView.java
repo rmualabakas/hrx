@@ -39,6 +39,7 @@ public class TableauBordView implements Serializable {
 
     @Inject private LoginBean loginBean;
     @Inject private PrivilegeBean privilegeBean;
+    @EJB private cd.mura.hrx.service.ConfidentialiteService confidentialite;
     @EJB private UserDAO userDAO;
     @EJB private DirectionDAO directionDAO;
     @EJB private CampagneDAO campagneDAO;
@@ -165,11 +166,12 @@ public class TableauBordView implements Serializable {
                 .sorted(Comparator.comparing(Evaluation::getDateEvaluation, Comparator.nullsLast(Comparator.<Date>naturalOrder()))).toList();
         if (!directeur) return;
         Set<Integer> ids = directionsDirigees.stream().map(Direction::getId).collect(Collectors.toSet());
+        Set<Integer> interdits = confidentialite.interdits(moi.getId());
         Map<Integer, Integer> dirParUser = new HashMap<>();
         for (Users u : userDAO.findActifsAvecDirection()) if (u.getDirection() != null) dirParUser.put(u.getId(), u.getDirection().getId());
         for (Evaluation e : fiches) {
             Integer d = dirParUser.get(e.getSalarie().getId());
-            if (d != null && ids.contains(d)) fichesDirection.add(e);
+            if (d != null && ids.contains(d) && !interdits.contains(e.getSalarie().getId())) fichesDirection.add(e);
         }
     }
 
@@ -231,6 +233,7 @@ public class TableauBordView implements Serializable {
         List<Tache> l = new ArrayList<>();
         List<cd.mura.hrx.entity.config.Conge> cs = conges.interimsEnCours(moi.getId());
         if (cs.isEmpty()) return l;
+        Set<Integer> interdits = confidentialite.interdits(moi.getId());   // fiches fermées à l'intérim : supérieurs et collègues de même niveau
         List<cd.mura.hrx.service.AlertesService.Attendu> attendus;
         try { attendus = alertesService.attendus(false); } catch (RuntimeException ex) { attendus = List.of(); }
         for (cd.mura.hrx.entity.config.Conge c : cs) {
@@ -238,10 +241,10 @@ public class TableauBordView implements Serializable {
             String qui = t.getNomComplet();
             String pour = "En tant qu'intérimaire de " + qui + ", absent(e) jusqu'au " + c.getFin().format(DF);
             for (cd.mura.hrx.service.AlertesService.Attendu a : attendus) {
-                if (a.destinataireId() != t.getId() || a.salarieId() == moi.getId()) continue;   // jamais sa propre fiche
+                if (a.destinataireId() != t.getId() || a.salarieId() == moi.getId() || interdits.contains(a.salarieId())) continue;   // jamais sa propre fiche
                 l.add(new Tache("pi-user-edit", a.libelle(), pour + (a.echeance() == null ? "" : " · échéance " + a.echeance().format(DF)), a.lien(), "primary", qui));
             }
-            List<Users> directs = userDAO.findBySuperieur(t.getId()).stream().filter(u -> u.getStatut() == 1 && u.getId() != moi.getId()).toList();
+            List<Users> directs = userDAO.findBySuperieur(t.getId()).stream().filter(u -> u.getStatut() == 1 && u.getId() != moi.getId() && !interdits.contains(u.getId())).toList();
             if (directs.isEmpty()) continue;
             Map<Integer, FicheObjectifs> fiches = new HashMap<>();
             for (FicheObjectifs f : objectifDAO.findFiches(exercice, directs.stream().map(Users::getId).toList())) fiches.put(f.getSalarie().getId(), f);

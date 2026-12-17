@@ -41,6 +41,7 @@ public class ObjectifsView implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.ConfidentialiteService confidentialite;
     @EJB private cd.mura.hrx.service.CongeService conges;
     @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private PrivilegeBean privilegeBean;
@@ -104,7 +105,8 @@ public class ObjectifsView implements Serializable {
         // (objectifs à fixer, revue ou signature en attente, contestation à traiter) ; une fiche signée lui reste fermée.
         boolean attendN1 = fiche == null || !fiche.isSignee() || objectifs.stream().anyMatch(Objectif::isContestationEnAttente);
         interimN1 = !moi && !n1 && !hierarchie && attendN1 && salarie.getSuperieurHierarchique() != null
-                && conges.remplace(courant.getId(), salarie.getSuperieurHierarchique().getId());
+                && conges.remplace(courant.getId(), salarie.getSuperieurHierarchique().getId())
+                && !confidentialite.interdit(courant.getId(), salarie.getId());   // ni supérieur, ni collègue de même niveau
         hierarchie |= interimN1;
         dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE");
         if (!moi && !hierarchie && !dcht) { redirect("/ui/home"); return; }

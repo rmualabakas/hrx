@@ -2730,3 +2730,4 @@ a.hx-ctx__item { text-decoration: none; }
 .hx-lot__liste { max-height: 38vh; overflow: auto; margin: 0; padding: 10px 12px 10px 38px; border: 1px solid var(--hx-border); border-radius: 8px; }
 .hx-lot__liste li { padding: 5px 0; }
 .hx-lot__liste small { display: block; color: var(--hx-muted); }
+.hx-dg__dcht { display: block; margin-bottom: 4px; white-space: nowrap; }

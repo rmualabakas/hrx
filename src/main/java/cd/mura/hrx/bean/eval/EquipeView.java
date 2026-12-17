@@ -38,6 +38,7 @@ public class EquipeView implements Serializable {
     @Inject private LoginBean loginBean;
     @Inject private AuditService auditService;
     @Inject private AuthorizationService authorization;
+    @EJB private cd.mura.hrx.service.ConfidentialiteService confidentialite;
     @EJB private UserDAO userDAO;
     @EJB private CampagneDAO campagneDAO;
     @EJB private EvaluationDAO evaluationDAO;
@@ -148,6 +149,7 @@ public class EquipeView implements Serializable {
         if (entites.isEmpty()) return;
         Set<Integer> deja = new HashSet<>();
         for (Users u : membres) deja.add(u.getId());
+        deja.addAll(confidentialite.interdits(moiId));
         for (Users u : userDAO.findActifsAvecDirection()) {
             if (u.getId() == moiId || deja.contains(u.getId()) || u.getDirection() == null || !entites.contains(u.getDirection().getId())) continue;
             membres.add(u);

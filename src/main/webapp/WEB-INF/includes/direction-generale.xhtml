@@ -32,6 +32,7 @@
                             </ui:fragment>
                             <ui:fragment rendered="#{not empty directionGeneraleView.rattaches}">
                                 <p class="hx-field__help"><b>Circuit Direction générale</b> : auto-évaluation → N+1 (DG ou DGA) → Directeur général → DCHT. <b>#{directionGeneraleView.nbCircuitDg()}</b> collaborateur(s) le suivent. Les fonctions en exception gardent le circuit de leur compte, comme les personnes que vous excluez ci-dessous.</p>
+                                <p class="hx-field__help"><i class="pi pi-info-circle"></i> <b>Directeur de la DCHT</b> : ses collaborateurs ne peuvent pas valider sa fiche. Cliquez sur « Archiver après le DG » sur sa ligne : sa fiche devient définitive dès que le Directeur général s'est prononcé.</p>
                                 <p class="hx-field__help"><b>#{directionGeneraleView.nbFicheDg()}</b> collaborateur(s) sur #{directionGeneraleView.rattaches.size()} rattaché(s) à la DG recevront la fiche Direction générale (selon les comptes enregistrés) :</p>
                                 <table class="hx-dg__table">
                                     <thead><tr><th>Collaborateur</th><th>Fonction</th><th>N+1</th><th>Fiche</th><th>Circuit</th><th></th></tr></thead>
@@ -40,7 +41,9 @@
                                             <tr><td>#{r.collaborateur().nomComplet}</td><td>#{r.collaborateur().fonction}</td><td>#{r.membre().nomComplet}</td>
                                                 <td><span class="hx-badge #{r.ficheDg() ? 'hx-badge--info' : 'hx-badge--draft'}" title="#{r.motif()}">#{r.ficheDg() ? 'Direction générale' : 'Standard'}</span></td>
                                                 <td><span class="hx-badge #{r.circuitDg() ? 'hx-badge--info' : 'hx-badge--draft'}">#{r.circuitDg() ? 'Direction générale' : 'Son compte'}</span><small class="hx-suivi__etape">#{r.parcours()}</small></td>
-                                                <td><p:commandLink value="#{r.exclu() ? 'Remettre' : 'Exclure'}" title="#{r.exclu() ? 'Remettre dans le circuit Direction générale' : 'Exclure du circuit Direction générale'}" styleClass="hx-link-sm" process="@this" update="dgZone :globalGrowl"
+                                                <td><p:commandLink value="#{r.sansDcht() ? 'Remettre la DCHT' : 'Archiver après le DG'}" title="#{r.sansDcht() ? 'Remettre la validation DCHT dans son circuit' : 'Retirer la validation DCHT : fiche définitive et archivée dès que le Directeur général s’est prononcé'}" styleClass="hx-link-sm hx-dg__dcht" process="@this" update="dgZone :globalGrowl"
+                                                                   actionListener="#{directionGeneraleView.basculerDcht(r)}" rendered="#{directionGeneraleView.peutModifier and r.circuitDg() and not directionGeneraleView.estMoi(r)}"/>
+                                                    <p:commandLink value="#{r.exclu() ? 'Remettre' : 'Exclure'}" title="#{r.exclu() ? 'Remettre dans le circuit Direction générale' : 'Exclure du circuit Direction générale'}" styleClass="hx-link-sm" process="@this" update="dgZone :globalGrowl"
                                                                    actionListener="#{directionGeneraleView.basculerCircuit(r)}" rendered="#{directionGeneraleView.peutModifier and (r.circuitDg() or r.exclu())}"/></td></tr>
                                         </ui:repeat>
                                     </tbody>

@@ -46,6 +46,7 @@ public class PeriodeEssaiService {
     @EJB private DirectionDAO directionDAO;
     @EJB private UserDAO userDAO;
     @EJB private CongeService conges;
+    @EJB private ConfidentialiteService confidentialite;
     @EJB private cd.mura.hrx.dao.config.PrivilegeDAO privilegeDAO;
 
     // règles
@@ -268,8 +269,10 @@ public class PeriodeEssaiService {
     public List<EvaluationEssai> listerPourDirecteur(int directeurId) {
         List<Integer> dirs = directionDAO.findPerimetreDirige(directeurId).stream().map(Direction::getId).toList();
         if (dirs.isEmpty()) return new ArrayList<>();
+        Set<Integer> interdits = confidentialite.interdits(directeurId);
         List<EvaluationEssai> l = em.createQuery("select e from EvaluationEssai e join fetch e.salarie left join fetch e.evaluateur left join fetch e.campagne where e.salarie.direction.id in :d order by e.dateCreation desc, e.id desc", EvaluationEssai.class)
                 .setParameter("d", dirs).getResultList();
+        l = new ArrayList<>(l.stream().filter(e -> !interdits.contains(e.getSalarie().getId())).toList());
         initDirections(l);
         return l;
     }
@@ -278,7 +281,7 @@ public class PeriodeEssaiService {
     public Users directeurAttendu(EvaluationEssai e) {
         Users s = e == null ? null : userDAO.findAccountById(e.getSalarie().getId());
         Direction d = s == null || s.getDirection() == null ? null : directionDAO.find(s.getDirection().getId());
-        int r = Direction.responsableAvis(d, s == null ? -1 : s.getId(), e.getEvaluateur() == null ? -1 : e.getEvaluateur().getId(), directionDAO::find);
+        int r = Direction.responsableAvis(d, s == null ? -1 : s.getId(), e.getEvaluateur() == null ? -1 : e.getEvaluateur().getId(), directionDAO::find, h -> s != null && confidentialite.interdit(h, s.getId()));
         return r <= 0 ? null : userDAO.findAccountById(r);
     }
 

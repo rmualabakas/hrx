@@ -16,6 +16,7 @@ import java.util.Set;
  * Circuit « Direction générale » : auto-évaluation → N+1 (DG ou DGA) → Directeur général → DCHT.
  * Il s'applique à tout collaborateur évalué par un membre de la Direction générale, à la place du circuit réglé sur son compte, sauf
  * si sa fonction figure parmi les exceptions (secrétaires, assistants…) ou si la personne en a été exclue : elle garde alors son circuit.
+ * La validation DCHT peut être retirée à une personne (le directeur de la DCHT) : sa fiche est alors archivée après le Directeur général.
  * Quand le Directeur général est lui-même l'évaluateur, il n'a pas d'avis supplémentaire à donner.
  */
 @Stateless
@@ -27,6 +28,7 @@ public class CircuitDgService {
 
     public static final String PARCOURS = "Auto-évaluation → évaluation par le N+1 (Direction générale) → avis du Directeur général → validation DCHT";
     public static final String PARCOURS_PAR_DG = "Auto-évaluation → évaluation par le Directeur général → validation DCHT";
+    private static final String FIN_DCHT = "validation DCHT", FIN_ARCHIVE = "fiche archivée, sans validation DCHT";
 
     private Users lire(Users u) { return u == null || u.getId() <= 0 ? null : em.find(Users.class, u.getId()); }
     private Users evaluateur(Users salarie, Users evaluateur) { return lire(evaluateur != null ? evaluateur : salarie.getSuperieurHierarchique()); }
@@ -57,7 +59,14 @@ public class CircuitDgService {
         return dg == null || dg.getId() == n1.getId() || dg.getId() == s.getId() ? 0 : dg.getId();
     }
 
-    public String parcours(Users salarie, Users evaluateur) { return avisAttendu(salarie, evaluateur) > 0 ? PARCOURS : PARCOURS_PAR_DG; }
+    public String parcours(Users salarie, Users evaluateur) {
+        Users s = lire(salarie);
+        return parcours(avisAttendu(salarie, evaluateur) > 0, s == null || s.isEtapeDcht());
+    }
+    static String parcours(boolean avisDg, boolean validationDcht) {
+        String p = avisDg ? PARCOURS : PARCOURS_PAR_DG;
+        return validationDcht ? p : p.replace(FIN_DCHT, FIN_ARCHIVE);
+    }
 
     /** Pourquoi ce collaborateur ne suit pas le circuit Direction générale alors que son N+1 en est membre ; null s'il le suit. */
     public String motifExclusion(Users salarie) {
@@ -79,6 +88,12 @@ public class CircuitDgService {
         for (Users u : em.createQuery("select u from Users u where u.directeurGeneral = true", Users.class).getResultList()) if (u.getId() != userId) u.setDirecteurGeneral(null);
         Users u = em.find(Users.class, userId);
         if (u != null && u.isMembreDg()) { u.setDirecteurGeneral(Boolean.TRUE); u.setDateMaj(new Date()); }
+    }
+
+    /** Retire (ou remet) la validation DCHT dans le circuit d'une personne. */
+    public void validationDcht(int userId, boolean avec) {
+        Users u = em.find(Users.class, userId);
+        if (u != null) { u.setEtapeDcht(avec); u.setDateMaj(new Date()); }
     }
 
     public void exclure(int userId, boolean hors) {

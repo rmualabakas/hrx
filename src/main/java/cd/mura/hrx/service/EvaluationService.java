@@ -22,11 +22,15 @@ public class EvaluationService {
     @EJB private UserDAO userDAO;
     @EJB private CongeService conges;
     @EJB private CircuitDgService circuitDg;
+    @EJB private ConfidentialiteService confidentialite;
 
-    /** Étape présente dans le circuit du collaborateur : le circuit Direction générale, complet, remplace celui de son compte. */
+    /**
+     * Étape présente dans le circuit du collaborateur : le circuit Direction générale remplace celui de son compte, sauf pour la
+     * validation DCHT, que l'on peut retirer à une personne (directeur de la DCHT, que ses collaborateurs ne peuvent pas valider).
+     */
     public boolean etape(Users salarie, Users evaluateur, String code) {
         Users s = salarie == null ? null : em.find(Users.class, salarie.getId());
-        return s == null || s.etape(code) || circuitDg.applicable(s, evaluateur);
+        return s == null || s.etape(code) || !Users.ETAPE_DCHT.equals(code) && circuitDg.applicable(s, evaluateur);
     }
     private boolean etape(Evaluation e, String code) { return etape(e.getSalarie(), e.getEvaluateur(), code); }
     public boolean isCircuitDg(Evaluation e) { return e != null && circuitDg.applicable(e.getSalarie(), e.getEvaluateur()); }
@@ -216,14 +220,14 @@ public class EvaluationService {
         return false;
     }
 
-    /** {@code chefId} dirige l'entité du collaborateur ou une entité à laquelle elle est rattachée. */
+    /** {@code chefId} dirige l'entité du collaborateur ou une entité à laquelle elle est rattachée, sans être son subordonné ni son collègue de même niveau. */
     public boolean dirigeEntiteDe(Users salarie, int chefId) {
         Users s = salarie == null ? null : em.find(Users.class, salarie.getId());
         if (s == null || s.getDirection() == null) return false;
         java.util.Set<Integer> vus = new java.util.HashSet<>();
         Direction d = em.find(Direction.class, s.getDirection().getId());
         while (d != null && vus.add(d.getId())) {
-            if (d.getDirigePar() > 0 && d.getDirigePar() == chefId) return true;
+            if (d.getDirigePar() > 0 && d.getDirigePar() == chefId) return !confidentialite.interdit(chefId, s.getId());
             d = d.getParentId() == null ? null : em.find(Direction.class, d.getParentId());
         }
         return false;
@@ -410,17 +414,26 @@ public class EvaluationService {
 
     public int directeurAttendu(Evaluation e) {
         Users s = e == null || e.getSalarie() == null ? null : em.find(Users.class, e.getSalarie().getId());
-        if (isCircuitDg(e)) return circuitDg.avisAttendu(s, e.getEvaluateur());
+        if (isCircuitDg(e)) { int dg = circuitDg.avisAttendu(s, e.getEvaluateur()); return dg > 0 && s != null && confidentialite.interdit(dg, s.getId()) ? 0 : dg; }
         if (s == null || s.getDirection() == null || !s.etape(Users.ETAPE_DIRECTEUR)) return 0;
         java.util.function.IntFunction<Direction> charger = id -> em.find(Direction.class, id);
         Direction dir = em.find(Direction.class, s.getDirection().getId());
         if (!s.etape(Users.ETAPE_N1) && e.getEvaluateur() != null && e.getEvaluateur().getId() == Direction.responsableAvis(dir, s.getId(), -1, charger)) return 0;
-        return Direction.responsableAvis(dir, s.getId(), e.getEvaluateur() == null ? -1 : e.getEvaluateur().getId(), charger);
+        return Direction.responsableAvis(dir, s.getId(), e.getEvaluateur() == null ? -1 : e.getEvaluateur().getId(), charger, h -> confidentialite.interdit(h, s.getId()));
     }
 
     /** Sans étape DCHT dans le circuit du collaborateur, la dernière étape rend la fiche définitive. */
     private void finaliserSansDcht(Evaluation e) {
         if (!etape(e, Users.ETAPE_DCHT)) { e.setStatut(Evaluation.VALIDEE); e.setDateValidation(new Date()); }
+    }
+
+    /** Validation DCHT retirée du circuit : les fiches qui n'attendaient plus qu'elle deviennent définitives. */
+    public List<Evaluation> finaliserEnAttenteDcht(int salarieId) {
+        List<Evaluation> l = em.createQuery("select e from Evaluation e join fetch e.campagne where e.salarie.id = :id and e.statut = :st", Evaluation.class)
+                .setParameter("id", salarieId).setParameter("st", Evaluation.EVALUEE).getResultList()
+                .stream().filter(e -> !etape(e, Users.ETAPE_DCHT) && (e.getDateAvisDirecteur() != null || directeurAttendu(e) <= 0)).toList();
+        l.forEach(this::finaliserSansDcht);
+        return l;
     }
 
     /** Le circuit d'un collaborateur a changé : sans auto-évaluation, ses fiches encore à l'étape « auto-évaluation » passent à l'évaluateur. */

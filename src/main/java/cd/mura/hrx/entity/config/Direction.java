@@ -81,6 +81,21 @@ public class Direction {
         return base;
     }
 
+    /**
+     * Même règle, en écartant les responsables qui ne peuvent pas voir la fiche (subordonné ou collègue de même niveau du collaborateur).
+     * Renvoie 0 quand personne ne peut donner l'avis : le collaborateur dirige lui-même l'entité, ou son responsable est écarté.
+     */
+    public static int responsableAvis(Direction d, int salarieId, int evaluateurId, java.util.function.IntFunction<Direction> charger, java.util.function.IntPredicate ecarte) {
+        if (d == null) return 0;
+        java.util.Set<Integer> vus = new java.util.HashSet<>();
+        for (Direction cur = d; cur != null && vus.add(cur.getId()); cur = cur.getParentId() == null || cur.getParentId() <= 0 ? null : charger.apply(cur.getParentId())) {
+            int h = cur.getDirigePar();
+            if (h > 0 && h != salarieId && h != evaluateurId && !ecarte.test(h)) return h;
+        }
+        int base = d.getDirigePar();
+        return base <= 0 || base == salarieId || ecarte.test(base) ? 0 : base;
+    }
+
     /** Collaborateurs rattachés à la direction (population évaluable par entité). */
     @OneToMany(mappedBy = "direction", fetch = FetchType.LAZY)
     private List<Users> collaborateurs = new ArrayList<>();

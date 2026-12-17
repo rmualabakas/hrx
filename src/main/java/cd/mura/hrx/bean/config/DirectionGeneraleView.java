@@ -33,6 +33,7 @@ public class DirectionGeneraleView implements Serializable {
 
     @Inject private AuthorizationService authorization;
     @Inject private AuditService audit;
+    @Inject private LoginBean loginBean;
     @EJB private EquipeService equipeService;
     @EJB private ModeleFicheDAO modeleFicheDAO;
     @EJB private CircuitDgService circuitDg;
@@ -40,7 +41,7 @@ public class DirectionGeneraleView implements Serializable {
 
     /** Collaborateur rattaché à un membre de la DG, avec la fiche qui lui sera appliquée. */
     public record Rattache(Users membre, Users collaborateur, boolean ficheDg, String motif,
-                           boolean circuitDg, String parcours, boolean exclu) { }
+                           boolean circuitDg, String parcours, boolean exclu, boolean sansDcht) { }
 
     private List<Users> membres = new ArrayList<>();
     private List<Rattache> rattaches = new ArrayList<>();
@@ -57,7 +58,7 @@ public class DirectionGeneraleView implements Serializable {
                 String dg = modeleFicheDAO.motifFicheDg(c);
                 boolean dansCircuit = circuitDg.applicable(c, m);
                 rattaches.add(new Rattache(m, c, dg != null, modeleFicheDAO.explicationFiche(c),
-                        dansCircuit, dansCircuit ? circuitDg.parcours(c, m) : "Circuit de son compte (" + circuitDg.motifExclusion(c) + ") : " + c.getParcoursLabel(), c.isHorsCircuitDg()));
+                        dansCircuit, dansCircuit ? circuitDg.parcours(c, m) : "Circuit de son compte (" + circuitDg.motifExclusion(c) + ") : " + c.getParcoursLabel(), c.isHorsCircuitDg(), !c.isEtapeDcht()));
             }
         }
     }
@@ -98,6 +99,31 @@ public class DirectionGeneraleView implements Serializable {
         audit.updated("Paramètres", "Users", c.getId(), r.exclu() ? "Remis dans le circuit Direction générale" : "Exclu du circuit Direction générale", c.getNomComplet());
         charger();
     }
+
+    /**
+     * Retire la validation DCHT (la fiche est archivée dès que le Directeur général s'est prononcé) ou la remet. Prévu pour le directeur
+     * de la DCHT, que ses propres collaborateurs ne peuvent pas valider. Nul ne change ce réglage pour lui-même.
+     */
+    public void basculerDcht(Rattache r) {
+        authorization.requireAnyPrivilege("CFG_EDIT", "EVAL_DCHT");
+        Users c = r.collaborateur();
+        if (estMoi(r)) { Dialogue.alerte("Votre propre circuit", "Un autre administrateur ou membre de la DCHT doit modifier ce réglage."); return; }
+        boolean sans = !r.sansDcht();
+        circuitDg.validationDcht(c.getId(), !sans);
+        audit.updated("Paramètres", "Users", c.getId(), sans ? "Validation DCHT retirée du circuit d'évaluation" : "Validation DCHT remise dans le circuit d'évaluation", c.getNomComplet());
+        int archivees = 0;
+        if (sans) for (cd.mura.hrx.entity.eval.Evaluation e : evaluationService.finaliserEnAttenteDcht(c.getId())) {
+            audit.updated("Évaluations", "Evaluation", e.getId(), "Fiche archivée sans validation DCHT", c.getNomComplet() + " : " + e.getCampagne().getLibelle());
+            archivees++;
+        }
+        charger();
+        Dialogue.succes(sans ? "Sans validation DCHT" : "Validation DCHT remise", !sans ? "Les prochaines fiches de " + c.getNomComplet() + " passeront de nouveau par la DCHT."
+                : "La fiche de " + c.getNomComplet() + " sera archivée dès que le Directeur général se sera prononcé."
+                + (archivees == 0 ? "" : archivees == 1 ? " Sa fiche, qui n'attendait plus que la DCHT, vient d'être archivée." : " " + archivees + " fiches qui n'attendaient plus que la DCHT viennent d'être archivées."));
+    }
+    /** Mon propre circuit : réglage non modifiable par moi. */
+    public boolean estMoi(Rattache r) { return r.collaborateur().getId() == loginBean.getUsers().getId(); }
+
     public long nbCircuitDg() { return rattaches.stream().filter(Rattache::circuitDg).count(); }
 
     /** Administrateurs et DCHT désignent les membres de la Direction générale. */

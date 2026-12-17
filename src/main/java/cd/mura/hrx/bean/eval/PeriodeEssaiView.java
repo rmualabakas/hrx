@@ -42,6 +42,7 @@ public class PeriodeEssaiView implements Serializable {
     public static final List<String> NIVEAUX_MAF070 = List.of("TB", "B", "P", "I", "PC");
 
     @Inject private LoginBean loginBean;
+    @EJB private cd.mura.hrx.service.ConfidentialiteService confidentialite;
     @EJB private cd.mura.hrx.service.CongeService conges;
     @EJB private cd.mura.hrx.service.auth.DocumentAuthService sceaux;
     @Inject private AuditService auditService;
@@ -113,13 +114,15 @@ public class PeriodeEssaiView implements Serializable {
     private Users moi() { return loginBean.getUsers(); }
     private boolean isRoot() { return moi().getProfil() != null && moi().getProfil().getId() == 1; }
     public boolean isDcht() { return isRoot() || authorization.hasPrivilege("EVAL_DCHT") || authorization.hasPrivilege("ESSAI_DCHT"); }
+    /** Ni l'intérim ni le rang de l'évaluateur n'ouvrent la fiche d'un supérieur ni d'un collègue de même niveau. */
+    private boolean versLeBas(EvaluationEssai e) { return !confidentialite.interdit(moi().getId(), e.getSalarie().getId()); }
     /** Évaluateur désigné, ou son intérim pendant son congé. */
-    private boolean estEvaluateur(EvaluationEssai e) { return e.getEvaluateur() != null && (e.getEvaluateur().getId() == moi().getId() || e.isEnCours() && conges.remplace(moi().getId(), e.getEvaluateur().getId())); }
+    private boolean estEvaluateur(EvaluationEssai e) { return e.getEvaluateur() != null && (e.getEvaluateur().getId() == moi().getId() || e.isEnCours() && versLeBas(e) && conges.remplace(moi().getId(), e.getEvaluateur().getId())); }
     /** Personne dont j'assure l'intérim sur cette fiche (évaluateur, directeur ou N+2 en congé), ou null. */
     public String getInterimDe() {
         if (courant == null) return null;
         Users me = moi();
-        if (courant.isEnCours() && courant.getEvaluateur() != null && courant.getEvaluateur().getId() != me.getId() && conges.remplace(me.getId(), courant.getEvaluateur().getId()))
+        if (courant.isEnCours() && courant.getEvaluateur() != null && courant.getEvaluateur().getId() != me.getId() && versLeBas(courant) && conges.remplace(me.getId(), courant.getEvaluateur().getId()))
             return courant.getEvaluateur().getNomComplet() + " (évaluateur)";
         if (directeurAttendu != null && directeurAttendu.getId() != me.getId() && interimDirecteur()) return directeurAttendu.getNomComplet() + " (directeur)";
         if (interimN2()) return "N+2 de l'évaluateur";
@@ -129,12 +132,12 @@ public class PeriodeEssaiView implements Serializable {
     /** Directeur de la direction du collaborateur. */
     public boolean isDirecteur() { return directeurAttendu != null && (directeurAttendu.getId() == moi().getId() || interimDirecteur()); }
     /** Intérim du directeur, seulement tant que son avis est attendu. */
-    private boolean interimDirecteur() { return courant != null && courant.isTransmise() && courant.getDateAvisDirecteur() == null && conges.remplace(moi().getId(), directeurAttendu.getId()); }
+    private boolean interimDirecteur() { return courant != null && courant.isTransmise() && courant.getDateAvisDirecteur() == null && versLeBas(courant) && conges.remplace(moi().getId(), directeurAttendu.getId()); }
     /** Intérim du N+2, seulement tant que son visa est attendu. */
-    private boolean interimN2() { return courant != null && courant.isTransmise() && courant.getDateVisaN2() == null && service.remplaceN2(moi(), courant); }
+    private boolean interimN2() { return courant != null && courant.isTransmise() && courant.getDateVisaN2() == null && versLeBas(courant) && service.remplaceN2(moi(), courant); }
     /** Supérieur de l'évaluateur, à n'importe quel niveau (le N+2 et au-dessus). */
     public boolean isN2() {
-        if (courant == null || courant.getEvaluateur() == null || estEvaluateur(courant) || isSalarie()) return false;
+        if (courant == null || courant.getEvaluateur() == null || estEvaluateur(courant) || isSalarie() || !versLeBas(courant)) return false;
         if (interimN2()) return true;   // intérim du N+2, visa attendu
         Set<Integer> vus = new HashSet<>();
         Users cur = userDAO.findAccountById(courant.getEvaluateur().getId());
@@ -147,7 +150,9 @@ public class PeriodeEssaiView implements Serializable {
         return false;
     }
     private boolean peutVoir(EvaluationEssai e) {
-        if (isDcht() || estEvaluateur(e) || e.getSalarie().getId() == moi().getId()) return true;
+        if (isDcht() || e.getSalarie().getId() == moi().getId()) return true;
+        if (!versLeBas(e)) return false;   // ni supérieur, ni collègue de même niveau, quel que soit le rôle
+        if (estEvaluateur(e)) return true;
         if (isDirecteur() || isN2()) return true;
         Users s = userDAO.findUserById(e.getSalarie().getId());
         return s != null && s.getSuperieurHierarchique() != null && s.getSuperieurHierarchique().getId() == moi().getId();

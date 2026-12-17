@@ -189,12 +189,14 @@ public class NotificationService {
     }
 
     /** Le N+1 a transmis : information du collaborateur, alertes N+2 / directeur / DCHT. */
-    public void evaluationTransmise(Evaluation e, Users n2, Users directeur) {
+    /** @param versDcht la fiche passe ensuite par la DCHT ; sinon ni elle ni ses membres ne sont prévenus (fiche du directeur de la DCHT) */
+    public void evaluationTransmise(Evaluation e, Users n2, Users directeur, boolean versDcht) {
         String note = e.getNoteGlobale() == null ? "—" : e.getNoteGlobale() + " / 20 : " + esc(e.getAppreciation());
         Users auteur = e.getEvaluePar() != null ? e.getEvaluePar() : e.getEvaluateur();
         boolean aLaPlace = e.getEvaluePar() != null;
-        envoyer(TypeNotification.EVAL_REALISEE_SALARIE, e.getSalarie(), "Votre évaluation a été réalisée : " + e.getCampagne().getLibelle(),
-                gabarit(aLaPlace ? "Votre évaluation a été réalisée" : "Votre évaluation a été réalisée par votre N+1", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(auteur) + "</b> a terminé votre évaluation. Elle part maintenant chez le directeur puis à la DCHT. Vous pouvez la consulter et y ajouter vos commentaires.",
+        String suite = directeur == null ? "à la DCHT" : "chez le directeur" + (versDcht ? " puis à la DCHT" : "");
+        if (!e.isFinalisee()) envoyer(TypeNotification.EVAL_REALISEE_SALARIE, e.getSalarie(), "Votre évaluation a été réalisée : " + e.getCampagne().getLibelle(),
+                gabarit(aLaPlace ? "Votre évaluation a été réalisée" : "Votre évaluation a été réalisée par votre N+1", "Bonjour " + prenom(e.getSalarie()) + ", <b>" + nom(auteur) + "</b> a terminé votre évaluation. Elle part maintenant " + suite + ". Vous pouvez la consulter et y ajouter vos commentaires.",
                         contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note provisoire : <b>" + note + "</b></p>", "Consulter et commenter", lienFiche(e), "Évaluation réalisée"));
         String corpsResp = contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note : <b>" + note + "</b></p>";
         if (aLaPlace && e.getEvaluateur() != null) envoyer(TypeNotification.EVAL_REALISEE_A_LA_PLACE, e.getEvaluateur(), "Évaluation réalisée à votre place : " + e.getSalarie().getNomComplet(),
@@ -203,7 +205,7 @@ public class NotificationService {
                 gabarit("Une évaluation attend votre visa (N+2)", "Bonjour " + prenom(n2) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> réalisée par <b>" + nom(auteur) + "</b> vous est transmise pour visa.", corpsResp, "Apposer mon visa", lienFiche(e), "À viser"));
         if (directeur != null) envoyer(TypeNotification.EVAL_AVIS_DIRECTEUR, directeur, "Avis du directeur à donner : " + e.getSalarie().getNomComplet(),
                 gabarit("Une évaluation attend votre avis", "Bonjour " + prenom(directeur) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> attend votre avis.", corpsResp, "Donner mon avis", lienFiche(e), "Avis du directeur"));
-        for (Users rh : dcht()) envoyer(TypeNotification.EVAL_A_VALIDER_DCHT, rh, "Évaluation à valider : " + e.getSalarie().getNomComplet(),
+        if (versDcht) for (Users rh : dcht()) if (rh.getId() != e.getSalarie().getId()) envoyer(TypeNotification.EVAL_A_VALIDER_DCHT, rh, "Évaluation à valider : " + e.getSalarie().getNomComplet(),
                 gabarit("Une évaluation est prête pour validation", "Bonjour " + prenom(rh) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> (" + esc(e.getCampagne().getLibelle()) + ") a été réalisée par " + (aLaPlace ? nom(auteur) + " (à la place du N+1)" : "le N+1") + " et attend le contrôle de conformité et la validation de la DCHT.", corpsResp, "Contrôler et valider", lienFiche(e), "À valider"));
     }
 
@@ -216,13 +218,16 @@ public class NotificationService {
                         "<blockquote style='margin:0 0 14px;padding:12px 16px;border-left:3px solid #C9D4DB;background:#F7F9FA;border-radius:0 8px 8px 0;font-size:14px;line-height:22px;color:#2F4555'>" + esc(motif) + "</blockquote>" + contexte(e), "Corriger l'évaluation", lienFiche(e), "À corriger"));
     }
 
-    public void ficheValidee(Evaluation e) {
+    public void ficheValidee(Evaluation e) { ficheValidee(e, true); }
+
+    /** @param parDcht false si le circuit du collaborateur s'arrête avant la DCHT */
+    public void ficheValidee(Evaluation e, boolean parDcht) {
         String note = e.getNoteGlobale() == null ? "—" : e.getNoteGlobale() + " / 20 : " + esc(e.getAppreciation());
         String corps = contexte(e) + "<p style='margin:14px 0 0;font-size:14px'>Note définitive : <b>" + note + "</b></p>";
         envoyer(TypeNotification.EVAL_VALIDEE_SALARIE, e.getSalarie(), "Votre évaluation est validée : " + e.getCampagne().getLibelle(),
-                gabarit("Votre évaluation est validée", "Bonjour " + prenom(e.getSalarie()) + ", la DCHT a validé votre fiche d'évaluation. Elle est maintenant définitive ; vous pouvez la consulter ou la télécharger quand vous voulez.", corps, "Consulter ma fiche", lienFiche(e), "Validée"));
+                gabarit("Votre évaluation est validée", "Bonjour " + prenom(e.getSalarie()) + ", " + (parDcht ? "la DCHT a validé votre fiche d'évaluation" : "votre évaluation est terminée") + ". Elle est maintenant définitive ; vous pouvez la consulter ou la télécharger quand vous voulez.", corps, "Consulter ma fiche", lienFiche(e), "Validée"));
         envoyer(TypeNotification.EVAL_VALIDEE_N1, e.getEvaluateur(), "Évaluation validée : " + e.getSalarie().getNomComplet(),
-                gabarit("Évaluation validée par la DCHT", "Bonjour " + prenom(e.getEvaluateur()) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> a été validée.", corps, "Consulter la fiche", lienFiche(e), "Validée"));
+                gabarit(parDcht ? "Évaluation validée par la DCHT" : "Évaluation définitive", "Bonjour " + prenom(e.getEvaluateur()) + ", l'évaluation de <b>" + nom(e.getSalarie()) + "</b> " + (parDcht ? "a été validée." : "est définitive et archivée."), corps, "Consulter la fiche", lienFiche(e), "Validée"));
     }
 
     /** Relance DCHT : message libre adressé au collaborateur, au N+1 ou au directeur selon l'étape de la fiche. */

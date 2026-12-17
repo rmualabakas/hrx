@@ -44,6 +44,7 @@ public class ReportingView implements Serializable {
     @Inject private PrivilegeBean privilegeBean;
     @Inject private AuditService auditService;
     @Inject private AuthorizationService authorization;
+    @EJB private cd.mura.hrx.service.ConfidentialiteService confidentialite;
     @EJB private CampagneDAO campagneDAO;
     @EJB private EvaluationDAO evaluationDAO;
     @EJB private UserDAO userDAO;
@@ -236,9 +237,10 @@ public class ReportingView implements Serializable {
         for (Users u : userDAO.findActifsAvecDirection()) parId.put(u.getId(), u);
         Map<String, Agregat> agg = new LinkedHashMap<>();
         final Set<Integer> autorisees = dirsAutorisees;
+        final Set<Integer> interdits = autorisees == null ? Set.of() : confidentialite.interdits(loginBean.getUsers().getId());
 
         for (Users u : parId.values()) {
-            if (u.getEvaluable() != 1 || !dansPerimetre(u, autorisees)) continue;
+            if (u.getEvaluable() != 1 || !dansPerimetre(u, autorisees, interdits)) continue;
             if (cd.mura.hrx.service.PeriodeEssaiService.enEssai(u, refEssai, moisEssai)) { nbEnEssai++; continue; }
             agregat(agg, u).effectif++; total.effectif++;
         }
@@ -246,7 +248,7 @@ public class ReportingView implements Serializable {
         Map<String, Long> app = new LinkedHashMap<>(), sh = new LinkedHashMap<>();
         for (Evaluation e : evaluationDAO.findByCampagneAvecFormations(campagne.getId())) {
             Users u = parId.getOrDefault(e.getSalarie().getId(), e.getSalarie());
-            if (!dansPerimetre(u, autorisees)) continue;
+            if (!dansPerimetre(u, autorisees, interdits)) continue;
             fiches.add(e);
             Agregat a = agregat(agg, u);
             for (Agregat x : List.of(a, total)) compter(x, e);
@@ -319,8 +321,9 @@ public class ReportingView implements Serializable {
         directions.sort(c.thenComparing(Agregat::getNom));
     }
 
-    private static boolean dansPerimetre(Users u, Set<Integer> autorisees) {
+    private static boolean dansPerimetre(Users u, Set<Integer> autorisees, Set<Integer> interdits) {
         if (autorisees == null) return true;
+        if (interdits.contains(u.getId())) return false;   // ni ses supérieurs, ni ses collègues de même niveau
         try { return u.getDirection() != null && autorisees.contains(u.getDirection().getId()); } catch (Exception ex) { return false; }
     }
     private static Agregat agregat(Map<String, Agregat> agg, Users u) {
