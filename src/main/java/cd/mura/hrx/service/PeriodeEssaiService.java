@@ -740,6 +740,21 @@ public class PeriodeEssaiService {
         e.setCommentaireSalarie(texte); e.setDateSignatureSalarie(new Date()); e.setDateMaj(new Date());
     }
 
+    /**
+     * Le collaborateur vient d'être déclaré « sans période d'essai » : ses évaluations de fin de période d'essai encore
+     * ouvertes (non validées) n'ont plus d'objet et sont retirées. Les évaluations de fin de CDD ou de stage sont conservées.
+     * @return nombre d'évaluations retirées
+     */
+    public int retirerEssaisSansObjet(int salarieId) {
+        Users u = em.find(Users.class, salarieId);
+        if (u == null || !u.isSansPeriodeEssai()) return 0;
+        List<EvaluationEssai> l = em.createQuery("select e from EvaluationEssai e where e.salarie.id = :s and e.statut <> :v and e.typeEvaluation in :t", EvaluationEssai.class)
+                .setParameter("s", salarieId).setParameter("v", EvaluationEssai.VALIDEE)
+                .setParameter("t", List.of(EvaluationEssai.FIN_ESSAI_CDI, EvaluationEssai.FIN_ESSAI_CDD)).getResultList();
+        for (EvaluationEssai e : l) em.remove(e);
+        return l.size();
+    }
+
     public void supprimer(int id, Users acteur) {
         EvaluationEssai e = em.find(EvaluationEssai.class, id);
         if (e == null) return;

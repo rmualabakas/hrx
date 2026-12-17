@@ -235,7 +235,17 @@ public class UserAdminView implements Serializable {
                             + " - circuit : " + edit.getCircuitLabel() + (edit.isMembreDg() ? " - membre de la DG" : "")
                             + (edit.getFicheEvaluation() == null ? "" : " - fiche imposée : " + edit.getFicheEvaluation()), true);
             if (!creation) try { evaluationService.appliquerCircuit(edit.getId()); } catch (Exception ex) { /* sans effet sur l'enregistrement du compte */ }
-            if (creation) {
+            int essaisRetires = 0;
+            if (!creation && edit.isSansPeriodeEssai()) {
+                try { essaisRetires = periodeEssai.retirerEssaisSansObjet(edit.getId()); }
+                catch (Exception ex) { java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Évaluation d'essai non retirée", ex); }
+                if (essaisRetires > 0) auditService.log("DELETE", "Évaluations", "EvaluationEssai", edit.getId(),
+                        "Évaluation de fin de période d'essai retirée : collaborateur sans période d'essai", edit.getPrenom() + " " + edit.getNom(), true);
+            }
+            if (essaisRetires > 0) {
+                cd.mura.hrx.utils.Dialogue.succes("Compte mis à jour", edit.getPrenom() + " " + edit.getNom() + " est sans période d'essai : l'évaluation de fin de période d'essai qui était en cours a été retirée. "
+                        + "Il (elle) redevient éligible aux campagnes annuelles.");
+            } else if (creation) {
                 cd.mura.hrx.utils.Dialogue.succes("Compte créé", edit.getPrenom() + " " + edit.getNom() + " - mot de passe initial : " + mdpInitial + " (à changer à la première connexion ; sans effet pour un compte réseau).");
             } else {
                 info("Compte mis à jour", edit.getPrenom() + " " + edit.getNom());

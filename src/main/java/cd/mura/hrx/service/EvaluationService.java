@@ -186,6 +186,26 @@ public class EvaluationService {
         return mergeEvaluation(e);
     }
 
+    /**
+     * Retire un objectif saisi en double sur une fiche d'objectifs déjà reprise dans une évaluation : la ligne disparaît
+     * aussi des évaluations non validées (et leur score est recalculé). Refusé si une évaluation validée le note.
+     */
+    public void retirerObjectifDoublon(int objectifId) {
+        Objectif o = em.find(Objectif.class, objectifId);
+        if (o == null) return;
+        List<ObjectifEvaluation> lignes = em.createQuery("select oe from ObjectifEvaluation oe join fetch oe.evaluation where oe.objectif.id = :o", ObjectifEvaluation.class)
+                .setParameter("o", objectifId).getResultList();
+        for (ObjectifEvaluation oe : lignes)
+            if (oe.getEvaluation().isFinalisee()) throw new IllegalStateException("Cet objectif est noté dans une évaluation déjà validée : il ne peut plus être retiré.");
+        for (ObjectifEvaluation oe : lignes) {
+            Evaluation ev = oe.getEvaluation();
+            ev.getObjectifs().remove(oe);
+            em.remove(oe);
+            if (ev.getScoreObjectifs() != null) calculer(ev);
+        }
+        em.remove(o);
+    }
+
     public void calculer(Evaluation e) {
         double sommePoids = 0, somme = 0; int n = 0;
         boolean pondere = e.getObjectifs().stream().anyMatch(o -> o.getObjectif().getPoids() > 0);
@@ -348,16 +368,23 @@ public class EvaluationService {
         throw new IllegalStateException("Transition impossible depuis le statut " + evaluation.getStatut());
     }
 
+    /**
+     * Une évaluation de fin de période d'essai ne bloque plus rien quand le collaborateur est déclaré « sans période d'essai »
+     * (fiche utilisateur) : seule une évaluation de fin de CDD ou de stage reste attendue.
+     */
+    private static final String HORS_ESSAI_ANNULE = " and not (e.salarie.sansPeriodeEssai = true and e.typeEvaluation in ('"
+            + cd.mura.hrx.entity.eval.EvaluationEssai.FIN_ESSAI_CDI + "', '" + cd.mura.hrx.entity.eval.EvaluationEssai.FIN_ESSAI_CDD + "'))";
+
     /** Évaluation de fin d'essai / de CDD ouverte et pas encore validée par la DCHT. */
     public boolean essaiNonClos(int salarieId) {
-        return em.createQuery("select count(e) from EvaluationEssai e where e.salarie.id = :s and e.statut <> :v", Long.class)
+        return em.createQuery("select count(e) from EvaluationEssai e where e.salarie.id = :s and e.statut <> :v" + HORS_ESSAI_ANNULE, Long.class)
                 .setParameter("s", salarieId).setParameter("v", cd.mura.hrx.entity.eval.EvaluationEssai.VALIDEE).getSingleResult() > 0;
     }
 
     /** Parmi ces collaborateurs, ceux dont l'évaluation d'essai n'est pas clôturée. */
     public java.util.Set<Integer> essaisNonClos(java.util.Collection<Integer> ids) {
         if (ids == null || ids.isEmpty()) return new java.util.HashSet<>();
-        return new java.util.HashSet<>(em.createQuery("select distinct e.salarie.id from EvaluationEssai e where e.salarie.id in :ids and e.statut <> :v", Integer.class)
+        return new java.util.HashSet<>(em.createQuery("select distinct e.salarie.id from EvaluationEssai e where e.salarie.id in :ids and e.statut <> :v" + HORS_ESSAI_ANNULE, Integer.class)
                 .setParameter("ids", ids).setParameter("v", cd.mura.hrx.entity.eval.EvaluationEssai.VALIDEE).getResultList());
     }
 

@@ -512,6 +512,10 @@ public class ObjectifsView implements Serializable {
         edit.setNature(nat);
         if (!edit.isT1() && !edit.isT2() && !edit.isT3() && !edit.isT4()) { error("Période manquante", "Cochez au moins un trimestre d'atteinte."); return; }
         boolean creation = edit.getId() == 0;
+        String cle = cleDoublon(edit);
+        if (objectifs.stream().anyMatch(x -> x.getId() != edit.getId() && cleDoublon(x).equals(cle))) {
+            error("Objectif déjà présent", "Un objectif identique figure déjà dans cette rubrique de la fiche."); return;
+        }
         if (creation) {
             if (!isPeutFixer() && !isPeutProposer()) return;
             edit.setFiche(objectifDAO.refFiche(ficheOuCreer().getId()));
@@ -653,7 +657,38 @@ public class ObjectifsView implements Serializable {
     public java.util.Map<String, String> getMotifsContestation() { return Objectif.MOTIFS_CONTESTATION; }
     public long getNbContestations() { return objectifs.stream().filter(Objectif::isContestationEnAttente).count(); }
     /** Colonne d'actions affichée : édition possible, ou demande / traitement d'une révision. */
-    public boolean isAvecActions() { return !isLectureSeule() || objectifs.stream().anyMatch(o -> isPeutContester(o) || isPeutRetirerContestation(o) || isPeutTraiterContestation(o)); }
+    public boolean isAvecActions() { return !isLectureSeule() || objectifs.stream().anyMatch(o -> isPeutContester(o) || isPeutRetirerContestation(o) || isPeutTraiterContestation(o) || isPeutRetirerDoublon(o)); }
+
+    // doublons
+
+    /** Clé de comparaison : même rubrique et même libellé (casse, accents et espaces ignorés). */
+    static String cleDoublon(Objectif o) {
+        String l = o.getLibelle() == null ? "" : java.text.Normalizer.normalize(o.getLibelle(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("\\s+", " ").trim().toLowerCase(java.util.Locale.ROOT);
+        return (o.getNature() == null ? 0 : o.getNature().getId()) + "|" + l;
+    }
+    /** Objectif identique à un autre saisi avant lui sur la même fiche : c'est la copie en trop. */
+    public boolean isDoublon(Objectif o) {
+        String k = cleDoublon(o);
+        return objectifs.stream().anyMatch(x -> x.getId() != o.getId() && x.getId() < o.getId() && cleDoublon(x).equals(k));
+    }
+    /**
+     * Fiche signée ou reprise dans une évaluation non validée : le N+1, sa hiérarchie ou la DCHT peut encore retirer une copie
+     * en double (l'original reste, la ligne disparaît aussi de la fiche d'évaluation).
+     */
+    public boolean isPeutRetirerDoublon(Objectif o) {
+        if (moi || !(n1 || hierarchie || dcht) || isPeutSupprimer(o) || !isDoublon(o)) return false;
+        return evaluationBloquante == null || !evaluationBloquante.isFinalisee();
+    }
+    public void retirerDoublon(Objectif o) {
+        if (!isPeutRetirerDoublon(o)) { error("Retrait refusé", "Seule une copie en double d'un objectif peut être retirée, tant que l'évaluation n'est pas validée."); return; }
+        try { evaluationService.retirerObjectifDoublon(o.getId()); }
+        catch (Exception ex) { Throwable c = ex; while (c.getCause() != null) c = c.getCause(); error("Retrait impossible", c.getMessage()); return; }
+        auditService.deleted("Objectifs", "Objectif", o.getId(), "Retrait d'un objectif saisi en double" + (evaluationBloquante != null ? " (aussi retiré de la fiche d'évaluation)" : ""),
+                salarie.getNomComplet() + " : " + exercice + " : " + o.getLibelle());
+        info("Doublon retiré", "« " + o.getLibelle() + " » ne figure plus qu'une fois" + (evaluationBloquante != null ? ", y compris dans la fiche d'évaluation." : "."));
+        charger();
+    }
 
     /** Le collaborateur peut contester un objectif validé tant qu'il n'a pas signé sa fiche. */
     public boolean isPeutContester(Objectif o) {

@@ -218,6 +218,10 @@
                                                                        actionListener="#{objectifsView.supprimer(o)}" update="@form :globalGrowl">
                                                             <p:confirm header="Supprimer l'objectif" message="Supprimer « #{o.libelle} » ?" icon="pi pi-exclamation-triangle"/>
                                                             <i class="pi pi-trash"></i></p:commandLink>
+                                                        <p:commandLink process="@this" title="Cet objectif figure déjà sur la fiche : retirer cette copie" styleClass="hx-contest-btn hx-contest-btn--ghost" rendered="#{objectifsView.isPeutRetirerDoublon(o)}"
+                                                                       actionListener="#{objectifsView.retirerDoublon(o)}" update="@form :globalGrowl">
+                                                            <p:confirm header="Retirer le doublon" message="« #{o.libelle} » figure deux fois. Retirer cette copie de la fiche d'objectifs et de la fiche d'évaluation en cours ? L'autre exemplaire, avec ses notes, est conservé." icon="pi pi-exclamation-triangle"/>
+                                                            <i class="pi pi-clone"></i> Retirer le doublon</p:commandLink>
                                                     </div>
                                                 </div>
                                             </ui:repeat>
