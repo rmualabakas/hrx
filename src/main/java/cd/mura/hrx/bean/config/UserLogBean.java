@@ -23,6 +23,8 @@ import java.util.Set;
 @Setter
 public class UserLogBean implements Serializable {
 
+    @jakarta.inject.Inject private cd.mura.hrx.service.AuthorizationService authorization;
+
     @EJB
     private UserLogDAO userLogDAO;
 
@@ -50,6 +52,26 @@ public class UserLogBean implements Serializable {
 
     public void search() {
         logs = userLogDAO.search(startOfDay(dateDebut), endOfDay(dateFin), actionType, query, 1000);
+        if (!authorization.hasPrivilege("EVAL_DCHT")) {
+            // Confidentialité : hors RH, le journal ne montre ni les notes, ni les appréciations, ni les pourcentages d'atteinte.
+            // Les lignes sont détachées : le masquage ne touche que l'affichage et l'export, jamais la base.
+            String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+            logs = new java.util.ArrayList<>(logs.stream().peek(l -> { l.setSummary(masquer(l.getSummary())); l.setDetails(masquer(l.getDetails())); })
+                    .filter(l -> q.isEmpty() || (safe(l.getSummary()) + " " + safe(l.getDetails()) + " " + safe(l.getUserLogin()) + " " + safe(l.getUserFullName()) + " " + safe(l.getModule())).toLowerCase(Locale.ROOT).contains(q))
+                    .toList());
+        }
+    }
+
+    private static final java.util.regex.Pattern NOTE = java.util.regex.Pattern.compile(
+            "(?i)(nouvelle\\s+)?note(\\s+(globale|provisoire|définitive))?\\s*:?\\s*\\d+(?:[.,]\\d+)?\\s*/\\s*20(\\s*\\([^)]*\\))?");
+    private static final java.util.regex.Pattern SUR_20 = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)?\\s*/\\s*20\\b(\\s*\\([^)]*\\))?");
+    private static final java.util.regex.Pattern POURCENT = java.util.regex.Pattern.compile("\\d+(?:[.,]\\d+)?\\s*%");
+    /** Texte du journal sans note /20, appréciation ni pourcentage. */
+    static String masquer(String t) {
+        if (t == null || t.isEmpty()) return t;
+        String r = NOTE.matcher(t).replaceAll("note masquée");
+        r = SUR_20.matcher(r).replaceAll("•/20");
+        return POURCENT.matcher(r).replaceAll("• %");
     }
 
     public void reset() {
