@@ -32,7 +32,7 @@ import java.util.*;
 @Stateless
 public class PeriodeEssaiService {
 
-    /** Les fins de période d'essai plus anciennes ne sont plus signalées (recrues antérieures à la mise en service). */
+    /** Les échéances de CDD ou de stage plus anciennes ne sont plus signalées (antérieures à la mise en service). */
     public static final int FENETRE_DETECTION_MOIS = 12;
     /** Les fins de période d'essai à venir dans ce délai sont annoncées. */
     public static final int PREAVIS_JOURS = 30;
@@ -220,7 +220,9 @@ public class PeriodeEssaiService {
             if (!candidat(u)) continue;
             for (Echeance e : echeances(u, mois, moisStage)) {
                 if (couverte(deja, e)) continue;
-                boolean ok = atteintes ? !e.date().isAfter(auj) && !e.date().isBefore(limite)
+                // Seules les périodes d'essai en cours sont suivies : une fin d'essai passée est considérée comme faite,
+                // sans régularisation après coup (le jour même de la fin d'essai compte encore).
+                boolean ok = atteintes ? !e.date().isAfter(auj) && !e.date().isBefore(e.isParPeriode() ? limite : auj)
                         : e.date().isAfter(auj) && !e.date().isAfter(auj.plusDays(e.getPreavis()));
                 if (ok) l.add(e);
             }
@@ -343,7 +345,7 @@ public class PeriodeEssaiService {
      * ou {@value #PREAVIS_CDD_JOURS} jours avant le terme d'un CDD (la décision de renouvellement se prépare avant).
      */
     public static LocalDate ouvrableLe(Echeance e) {
-        return e.isParPeriode() ? e.date().minusDays(e.getPreavis()) : e.date();
+        return e.date().minusDays(e.getPreavis());
     }
     public static boolean ouvrable(Echeance e) { return !LocalDate.now().isBefore(ouvrableLe(e)); }
 
@@ -385,7 +387,9 @@ public class PeriodeEssaiService {
                     ? "L'évaluation de fin de stage peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_STAGE_JOURS + " jours avant la fin du stage)"
                     : ech.isFinCdd()
                     ? "L'évaluation de fin de CDD peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_CDD_JOURS + " jours avant le terme)"
-                    : "La période d'essai se termine le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : l'évaluation ne peut être ouverte qu'à cette date. Si la fin d'essai a été avancée, corrigez d'abord la date sur la fiche du collaborateur.");
+                    : "La période d'essai se termine le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : l'évaluation peut être ouverte à partir du " + ouvrableLe(ech).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " (" + PREAVIS_JOURS + " jours avant). Si la fin d'essai a été avancée, corrigez d'abord la date sur la fiche du collaborateur.");
+        if (!ech.isParPeriode() && ech.date().isBefore(LocalDate.now()))
+            throw new IllegalStateException("La période d'essai de ce collaborateur est terminée depuis le " + ech.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " : elle est considérée comme faite, aucune évaluation n'est attendue.");
         if (couverte(dejaCouvertes(), ech)) throw new IllegalStateException("Une évaluation existe déjà pour cette échéance (" + ech.getTypeLabel() + ")");
         if (!em.createQuery("select e.id from EvaluationEssai e where e.salarie.id = :s and e.statut <> :v", Integer.class)
                 .setParameter("s", s.getId()).setParameter("v", EvaluationEssai.VALIDEE).getResultList().isEmpty())

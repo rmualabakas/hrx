@@ -23,7 +23,7 @@
                         <p:commandButton value="Ouvrir l'évaluation" icon="pi pi-plus" styleClass="#{passe ? '' : 'hx-btn-secondary '}hx-btn-sm" process="@this" update="@form :globalGrowl"
                                          actionListener="#{periodeEssaiView.ouvrir(r.salarie, r.type)}" rendered="#{periodeEssaiView.peutOuvrir(r)}"/>
                         <ui:fragment rendered="#{not periodeEssaiView.peutOuvrir(r) and periodeEssaiView.peutOuvrir(r.salarie)}">
-                            <span class="hx-badge hx-badge--draft" title="L'évaluation s'ouvre à l'échéance"><i class="pi pi-lock" style="font-size:11px"></i> ouvrable le <h:outputText value="#{periodeEssaiView.ouvrableLe(r)}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></span>
+                            <span class="hx-badge hx-badge--draft" title="L'évaluation s'ouvre 30 jours avant la fin de la période d'essai"><i class="pi pi-lock" style="font-size:11px"></i> ouvrable le <h:outputText value="#{periodeEssaiView.ouvrableLe(r)}"><f:convertDateTime type="localDate" pattern="dd/MM/yyyy"/></h:outputText></span>
                         </ui:fragment>
                         <ui:fragment rendered="#{not periodeEssaiView.peutOuvrir(r.salarie)}">
                             <small class="hx-muted" title="Seul le N+1 direct ouvre l'évaluation">par son N+1</small>

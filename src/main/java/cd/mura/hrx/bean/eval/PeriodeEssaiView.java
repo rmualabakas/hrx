@@ -216,7 +216,7 @@ public class PeriodeEssaiView implements Serializable {
     }
     /** Le collaborateur commente et signe une fois l'évaluation transmise par son N+1. */
     public boolean isPeutCommenter() { return isSalarie() && !courant.isEnCours() && courant.getDateSignatureSalarie() == null; }
-    /** Ouverture : le N+1 direct seulement, une fois l'échéance ouvrable (fin d'essai atteinte, ou 45 j avant la fin d'un CDD). */
+    /** Ouverture : le N+1 direct seulement, une fois l'échéance ouvrable (30 j avant la fin de l'essai ou du stage, 45 j avant la fin d'un CDD). */
     public boolean peutOuvrir(Users u) {
         return u != null && u.getId() != moi().getId() && u.getSuperieurHierarchique() != null && u.getSuperieurHierarchique().getId() == moi().getId();
     }
