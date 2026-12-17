@@ -100,7 +100,7 @@
                         <p:ajax update="tbl"/>
                     </p:selectOneMenu>
                     <span class="hx-search"><i class="pi pi-search"></i>
-                        <p:inputText value="#{suiviObjectifsView.recherche}" placeholder="Nom, matricule, N+1…"><p:ajax event="keyup" delay="300" update="tbl"/></p:inputText>
+                        <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{suiviObjectifsView.recherche}" placeholder="Nom, matricule, N+1…"><p:ajax event="keyup" delay="300" update="tbl"/></p:inputText>
                     </span>
                 </div>
 

@@ -35,7 +35,7 @@
             <h:panelGroup id="barre" layout="block" styleClass="hx-toolbar">
                 <div class="hx-pane__search hx-toolbar__search">
                     <i class="pi pi-search"></i>
-                    <p:inputText value="#{userLogBean.query}" placeholder="Utilisateur, résumé, ressource, adresse IP">
+                    <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{userLogBean.query}" placeholder="Utilisateur, résumé, ressource, adresse IP">
                         <p:ajax event="keyup" listener="#{userLogBean.search}" update="table kpis" delay="400"/>
                     </p:inputText>
                 </div>

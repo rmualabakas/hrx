@@ -49,7 +49,7 @@
 
                     <div class="hx-rec-postbar">
                         <span class="hx-cvt__search"><i class="pi pi-search"></i>
-                            <p:inputText value="#{recrutementView.filtrePostes}" placeholder="Rechercher un poste (intitulé, référence, direction, lieu)">
+                            <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{recrutementView.filtrePostes}" placeholder="Rechercher un poste (intitulé, référence, direction, lieu)">
                                 <p:ajax event="keyup" delay="350" process="@this" update="listePostes" listener="#{recrutementView.filtrerPostes}"/>
                             </p:inputText>
                         </span>
@@ -462,7 +462,7 @@
                     </div>
                     <div class="hx-rec-candbar">
                         <span class="hx-cvt__search"><i class="pi pi-search"></i>
-                            <p:inputText value="#{recrutementView.rechercheCand}" placeholder="Rechercher un candidat (nom, poste, employeur, fichier, e-mail, compétence…) dans tout le classement">
+                            <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{recrutementView.rechercheCand}" placeholder="Rechercher un candidat (nom, poste, employeur, fichier, e-mail, compétence…) dans tout le classement">
                                 <p:ajax event="keyup" delay="350" process="@this" update="classementCorps pagerHaut" listener="#{recrutementView.premierePageCand}"/>
                             </p:inputText>
                         </span>
@@ -669,7 +669,7 @@
                     <div class="hx-field__grid">
                         <div class="hx-field">
                             <p:outputLabel for="cvtRech" value="Rechercher (nom, intitulé, compétence…)"/>
-                            <p:inputText id="cvtRech" value="#{recrutementView.rechercheCvtheque}">
+                            <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" id="cvtRech" value="#{recrutementView.rechercheCvtheque}">
                                 <p:ajax event="keyup" delay="400" process="@this" update="cvtListe" listener="#{recrutementView.chercherCvtheque}"/>
                             </p:inputText>
                         </div>

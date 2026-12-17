@@ -56,7 +56,7 @@
                         <h3>Modules <span class="hx-count">#{moduleAdminView.modules.size()}</span></h3>
                         <div class="hx-pane__search">
                             <i class="pi pi-search"></i>
-                            <p:inputText id="filtre" value="#{moduleAdminView.filtre}" placeholder="Filtrer">
+                            <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" id="filtre" value="#{moduleAdminView.filtre}" placeholder="Filtrer">
                                 <p:ajax event="keyup" update="listeModules" delay="250"/>
                             </p:inputText>
                         </div>

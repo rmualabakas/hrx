@@ -50,7 +50,7 @@
                 <ui:fragment rendered="#{organigrammeView.vue eq 'liste'}">
                     <div class="hx-pane__search hx-toolbar__search">
                         <i class="pi pi-search"></i>
-                        <p:inputText value="#{organigrammeView.recherche}" placeholder="Nom, fonction, direction, N+1">
+                        <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{organigrammeView.recherche}" placeholder="Nom, fonction, direction, N+1">
                             <p:ajax event="keyup" update="zone" delay="250"/>
                         </p:inputText>
                     </div>

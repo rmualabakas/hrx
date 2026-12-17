@@ -91,7 +91,7 @@
                         <h3>Profils <span class="hx-count">#{profilAdminView.profils.size()}</span></h3>
                         <div class="hx-pane__search">
                             <i class="pi pi-search"></i>
-                            <p:inputText value="#{profilAdminView.filtre}" placeholder="Filtrer">
+                            <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{profilAdminView.filtre}" placeholder="Filtrer">
                                 <p:ajax event="keyup" update="listeProfils" delay="250"/>
                             </p:inputText>
                         </div>

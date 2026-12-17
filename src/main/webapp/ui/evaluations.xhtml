@@ -87,7 +87,7 @@
                             <p:ajax update="tbl btnBulk"/>
                         </p:selectOneMenu>
                         <span class="hx-search"><i class="pi pi-search"></i>
-                            <p:inputText value="#{suiviEvaluationsView.recherche}" placeholder="Nom, matricule, fonction, N+1…"><p:ajax event="keyup" delay="300" update="tbl btnBulk"/></p:inputText>
+                            <p:inputText onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }" value="#{suiviEvaluationsView.recherche}" placeholder="Nom, matricule, fonction, N+1…"><p:ajax event="keyup" delay="300" update="tbl btnBulk"/></p:inputText>
                         </span>
                         <span class="hx-toolbar__spacer"></span>
                         <h:panelGroup id="btnBulk">
