@@ -51,8 +51,9 @@ public class SuiviObjectifsView implements Serializable {
     @PostConstruct
     public void init() {
         Users moi = loginBean.getUsers();
-        dcht = (moi.getProfil() != null && moi.getProfil().getId() == 1)
-                || privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE") || privilegeBean.hasPrivilege("OBJ_SUIVI");
+        // Confidentialité : seule la RH (profil root ou « Superviser toutes les évaluations ») voit toute la banque ;
+        // les autres ne voient que leurs collaborateurs directs et indirects.
+        dcht = (moi.getProfil() != null && moi.getProfil().getId() == 1) || privilegeBean.hasPrivilege("EVAL_DCHT");
         charger();
     }
 

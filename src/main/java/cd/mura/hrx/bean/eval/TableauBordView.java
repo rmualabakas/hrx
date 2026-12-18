@@ -108,8 +108,8 @@ public class TableauBordView implements Serializable {
         moi = loginBean.getUsers();
         campagne = campagneDAO.findOuverte();
         exercice = campagne != null ? campagne.getExercice() : Year.now().getValue();
-        dcht = (moi.getProfil() != null && moi.getProfil().getId() == 1)
-                || privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_VIEW") || privilegeBean.hasPrivilege("CAMP_CREATE");
+        // pilotage de toute la banque : RH garant uniquement (profil root ou « Superviser toutes les évaluations »)
+        dcht = (moi.getProfil() != null && moi.getProfil().getId() == 1) || privilegeBean.hasPrivilege("EVAL_DCHT");
 
         chargerMonEspace();
         chargerEquipe();

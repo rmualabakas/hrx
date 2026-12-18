@@ -189,7 +189,7 @@ public class FicheView implements Serializable {
         java.util.logging.Logger.getLogger(FicheView.class.getName()).info("HRX fiche " + e.getId() + " - rôles de " + me.getLogin() + " : moi=" + (s.getId() == me.getId())
                 + " n1=" + (e.getEvaluateur() != null && e.getEvaluateur().getId() == me.getId()) + " directeur=" + directeur
                 + " (direction salarié=" + directionSalarie + ", dirigée par=" + (directeurAttendu == null ? "personne" : directeurAttendu.getLogin()) + ")");
-        dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("EVAL_ANOM");
+        dcht = (me.getProfil() != null && me.getProfil().getId() == 1) || privilegeBean.hasPrivilege("EVAL_DCHT");   // RH garant uniquement
         // N+2, N+n ou responsable de l'entité : pouvoir plus fort que celui du N+1 (évalue ou valide l'auto-évaluation à sa place)
         superieur = !moi && !n1 && (n2 || directeur || interimDe != null || service.estSuperieur(e, me.getId()));
         // Confidentialité : seul le RH voit la fiche d'un supérieur ou d'un collègue de même niveau, quel que soit le rôle tenu dans le circuit.

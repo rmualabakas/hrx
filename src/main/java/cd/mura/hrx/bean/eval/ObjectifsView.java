@@ -108,7 +108,7 @@ public class ObjectifsView implements Serializable {
                 && conges.remplace(courant.getId(), salarie.getSuperieurHierarchique().getId())
                 && !confidentialite.interdit(courant.getId(), salarie.getId());   // ni supérieur, ni collègue de même niveau
         hierarchie |= interimN1;
-        dcht = privilegeBean.hasPrivilege("EVAL_DCHT") || privilegeBean.hasPrivilege("CAMP_CREATE");
+        dcht = (courant.getProfil() != null && courant.getProfil().getId() == 1) || privilegeBean.hasPrivilege("EVAL_DCHT");   // RH garant uniquement
         if (!moi && !hierarchie && !dcht) { redirect("/ui/home"); return; }
         // Sur sa propre fiche, chacun est un collaborateur : les droits RH ne permettent ni de fixer ni de valider ses propres objectifs.
         if (moi) { n1 = false; hierarchie = false; dcht = false; }

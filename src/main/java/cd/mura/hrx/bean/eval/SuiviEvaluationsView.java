@@ -140,7 +140,9 @@ public class SuiviEvaluationsView implements Serializable {
     public void init() {
         moi = loginBean.getUsers();
         dcht = (moi.getProfil() != null && moi.getProfil().getId() == 1) || privilegeBean.hasPrivilege("EVAL_DCHT");
-        toutVoir = dcht || privilegeBean.hasPrivilege("EVAL_ANOM");
+        // Confidentialité : seule la RH (profil root ou « Superviser toutes les évaluations ») voit toute la banque ;
+        // les autres, y compris ceux qui relancent (EVAL_ANOM), ne voient que leurs collaborateurs directs et indirects.
+        toutVoir = dcht;
         if (!toutVoir) perimetre = organisation.descendants(moi.getId());
         campagnes = campagneDAO.findAll();
         String p = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap().get("campagne");
