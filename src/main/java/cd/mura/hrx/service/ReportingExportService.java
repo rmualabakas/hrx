@@ -48,7 +48,14 @@ public class ReportingExportService implements Serializable {
                           List<ReportingView.Agregat> directions, List<ReportingView.Repartition> niveaux,
                           List<ReportingView.Repartition> appreciations, List<ReportingView.Repartition> souhaits,
                           List<ReportingView.Formation> formations, List<Evaluation> fiches, Map<Integer, String> directionParSalarie,
-                          int seuil, int pctSeuilGlobal) { }
+                          int seuil, int pctSeuilGlobal, ReportingAgentService.Synthese demandes) { }
+
+    /** Lecture de la synthèse, pour la mention en tête des tableaux de demandes. */
+    static String origineDemandes(ReportingAgentService.Synthese s) {
+        if (s == null) return "";
+        return (s.parAgent() ? "Demandes relevées par l'agent automatisé dans " : "Demandes retrouvées par souhaits cochés et mots-clés dans ") + s.nbFiches() + " fiche(s) soumise(s) : "
+                + s.nbPersonnes() + " collaborateur(s) concerné(s). " + (s.avertissement() == null ? "À vérifier dans les fiches avant toute décision." : s.avertissement());
+    }
 
     // Excel
 
@@ -96,6 +103,31 @@ public class ReportingExportService implements Serializable {
             r = bloc(s2, st, r + 1, "Appréciations (grille /20)", d.appreciations());
             bloc(s2, st, r + 1, "Souhaits exprimés par les collaborateurs", d.souhaits());
             largeurs(s2, 42, 14, 12);
+
+            // --- Demandes et souhaits : nombre par thème, puis le détail (qui, quoi, d'où)
+            ReportingAgentService.Synthese sy = d.demandes();
+            if (sy != null) {
+                Sheet sd = wb.createSheet("Demandes et souhaits");
+                r = entete(sd, st, d, "Demandes et souhaits des collaborateurs", 8);
+                Row info = sd.createRow(r++); info.createCell(0).setCellValue(origineDemandes(sy)); info.getCell(0).setCellStyle(st.sous);
+                r++;
+                r = ligneEntete(sd, st, r, new String[]{"Thème", "Collaborateurs concernés", "Demandé par le collaborateur", "Proposé par la hiérarchie seule", "Mentions", "Qui"});
+                for (ReportingAgentService.Groupe g : sy.groupes()) {
+                    Row row = sd.createRow(r++);
+                    txt(row, 0, g.libelle(), st.cell); num(row, 1, g.nbPersonnes(), st.num); num(row, 2, g.nbParCollaborateur(), st.num);
+                    num(row, 3, g.nbParHierarchie(), st.num); num(row, 4, g.lignes().size(), st.num); txt(row, 5, g.getDemandeurs(), st.cell);
+                }
+                r += 2;
+                r = ligneEntete(sd, st, r, new String[]{"Thème", "Collaborateur", "Fonction", "Direction", "Exprimé par", "Source", "Demande", "Texte de la fiche", "À confirmer"});
+                int debut = r - 1;
+                for (ReportingAgentService.Groupe g : sy.groupes()) for (ReportingAgentService.Ligne l : g.lignes()) {
+                    Row row = sd.createRow(r++);
+                    String[] v = {g.libelle(), l.nom(), l.fonction(), l.direction(), l.hierarchie() ? "Hiérarchie" : "Collaborateur", l.source(), l.reponse(), l.extrait(), l.aConfirmer() ? "Oui" : ""};
+                    for (int i = 0; i < v.length; i++) txt(row, i, v[i], st.cell);
+                }
+                if (r - 1 > debut) sd.setAutoFilter(new CellRangeAddress(debut, r - 1, 0, 8));
+                largeurs(sd, 30, 30, 30, 30, 16, 30, 50, 70, 12);
+            }
 
             // --- Formations
             Sheet s3 = wb.createSheet("Besoins de formation");
@@ -264,6 +296,39 @@ public class ReportingExportService implements Serializable {
                     tf.addCell(c(String.valueOf(f.getBasse()), reg, bg, TextAlignment.RIGHT)); tf.addCell(c(f.getDirectionsTexte(), reg, bg, TextAlignment.LEFT));
                 }
                 doc.add(tf);
+            }
+            // Demandes et souhaits
+            ReportingAgentService.Synthese sy = d.demandes();
+            if (sy != null) {
+                titre(doc, bold, "4. Demandes et souhaits des collaborateurs");
+                doc.add(new Paragraph(origineDemandes(sy)).setFontSize(8).setFontColor(GRIS).setItalic().setMarginBottom(6));
+                Table ts = new Table(UnitValue.createPercentArray(new float[]{22, 10, 12, 12, 44})).useAllAvailableWidth();
+                for (String h : new String[]{"Thème", "Concernés", "Par le collaborateur", "Par la hiérarchie seule", "Qui"})
+                    ts.addHeaderCell(new Cell().add(new Paragraph(h).setFont(bold).setFontSize(8).setFontColor(DeviceRgb.WHITE)).setBackgroundColor(NAVY).setBorder(new SolidBorder(NAVY, .5f)).setPadding(4));
+                alt = false;
+                for (ReportingAgentService.Groupe g : sy.groupes()) {
+                    Color bg = alt ? FOND : DeviceRgb.WHITE; alt = !alt;
+                    ts.addCell(c(g.libelle(), bold, bg, TextAlignment.LEFT)); ts.addCell(c(String.valueOf(g.nbPersonnes()), bold, bg, TextAlignment.RIGHT));
+                    ts.addCell(c(String.valueOf(g.nbParCollaborateur()), reg, bg, TextAlignment.RIGHT)); ts.addCell(c(String.valueOf(g.nbParHierarchie()), reg, bg, TextAlignment.RIGHT));
+                    ts.addCell(c(g.getDemandeurs().isEmpty() ? "—" : g.getDemandeurs(), reg, bg, TextAlignment.LEFT));
+                }
+                doc.add(ts);
+                if (sy.nbDemandes() > 0) {
+                    doc.add(new Paragraph("Détail des demandes").setFont(bold).setFontSize(9.5f).setFontColor(NAVY).setMarginTop(10).setMarginBottom(4));
+                    Table td = new Table(UnitValue.createPercentArray(new float[]{14, 16, 14, 11, 45})).useAllAvailableWidth();
+                    for (String h : new String[]{"Thème", "Collaborateur", "Direction", "Exprimé par", "Demande et texte de la fiche"})
+                        td.addHeaderCell(new Cell().add(new Paragraph(h).setFont(bold).setFontSize(8).setFontColor(DeviceRgb.WHITE)).setBackgroundColor(NAVY).setBorder(new SolidBorder(NAVY, .5f)).setPadding(4));
+                    alt = false;
+                    for (ReportingAgentService.Groupe g : sy.groupes()) for (ReportingAgentService.Ligne l : g.lignes()) {
+                        Color bg = alt ? FOND : DeviceRgb.WHITE; alt = !alt;
+                        td.addCell(c(g.libelle(), reg, bg, TextAlignment.LEFT)); td.addCell(c(l.nom(), bold, bg, TextAlignment.LEFT));
+                        td.addCell(c(l.direction(), reg, bg, TextAlignment.LEFT));
+                        td.addCell(c((l.hierarchie() ? "Hiérarchie" : "Collaborateur") + (l.source().isEmpty() ? "" : "\n" + l.source()) + (l.aConfirmer() ? "\nÀ confirmer" : ""), reg, bg, TextAlignment.LEFT));
+                        String txt = (l.reponse().isEmpty() ? "" : l.reponse()) + (l.extrait().isEmpty() ? "" : (l.reponse().isEmpty() ? "" : "\n") + "« " + l.extrait() + " »");
+                        td.addCell(c(txt, reg, bg, TextAlignment.LEFT));
+                    }
+                    doc.add(td);
+                }
             }
             doc.add(new Paragraph("HRX - Direction du Capital Humain et de la Transformation · Document confidentiel, diffusion restreinte.").setFontSize(7.5f).setFontColor(GRIS).setMarginTop(14));
             doc.close();

@@ -55,6 +55,71 @@ public class ReportingAgentService {
         public long nbPersonnes() { return lignes.stream().map(Ligne::evaluationId).distinct().count(); }
     }
 
+    /** Demandes d'un thème : chaque ligne est une demande (ou proposition) relevée dans une fiche. */
+    public record Groupe(String code, String libelle, String icone, List<Ligne> lignes) implements Serializable {
+        public long nbPersonnes() { return lignes.stream().map(Ligne::evaluationId).distinct().count(); }
+        /** Collaborateurs qui le demandent eux-mêmes. */
+        public long nbParCollaborateur() { return lignes.stream().filter(l -> !l.hierarchie()).map(Ligne::evaluationId).distinct().count(); }
+        /** Collaborateurs pour qui seule la hiérarchie le propose. */
+        public long nbParHierarchie() {
+            Set<Integer> eux = new HashSet<>(); for (Ligne l : lignes) if (!l.hierarchie()) eux.add(l.evaluationId());
+            return lignes.stream().filter(l -> l.hierarchie() && !eux.contains(l.evaluationId())).map(Ligne::evaluationId).distinct().count();
+        }
+        public String getDemandeurs() { return String.join(", ", lignes.stream().map(Ligne::nom).distinct().toList()); }
+    }
+    public record Synthese(List<Groupe> groupes, boolean parAgent, String avertissement, int nbFiches) implements Serializable {
+        public long nbPersonnes() { return groupes.stream().flatMap(g -> g.lignes().stream()).map(Ligne::evaluationId).distinct().count(); }
+        public long nbDemandes() { return groupes.stream().mapToLong(g -> g.lignes().size()).sum(); }
+    }
+    public static final Theme AUTRE = new Theme("AUTRE", "Autres souhaits", "pi-ellipsis-h", "Quels autres souhaits sont exprimés ?", null, List.of());
+
+    /**
+     * Toutes les demandes des fiches, rangées par thème : l'agent comprend les formulations variées d'une même demande.
+     * Sans agent, chaque thème est cherché par souhaits cochés et mots-clés.
+     */
+    public Synthese synthese(App app, List<Fiche> fiches, Collection<String> noms) {
+        if (!ClaudeCvService.disponible(app)) return synthesePasMotsCles(fiches, "L'agent automatisé est désactivé : demandes retrouvées par souhaits cochés et mots-clés, sans comprendre les formulations différentes. À vérifier.");
+        try {
+            Pattern masque = masque(noms);
+            Map<Integer, Fiche> parNumero = new HashMap<>();
+            Map<String, List<Ligne>> parTheme = new HashMap<>();
+            StringBuilder lot = new StringBuilder();
+            for (Iterator<Fiche> it = fiches.iterator(); it.hasNext(); ) {
+                Fiche f = it.next();
+                parNumero.put(f.numero(), f);
+                lot.append(decrire(f, masque));
+                if (lot.length() < TAILLE_LOT && it.hasNext()) continue;
+                ClaudeCvService.ClassementDemandes r = claude.classerDemandes(app, lot.toString());
+                if (r.demandes() != null) for (ClaudeCvService.DemandeClassee d : r.demandes()) {
+                    Fiche x = parNumero.get(d.fiche());
+                    if (x == null) continue;
+                    String code = theme(s(d.theme()).trim().toUpperCase(Locale.ROOT)) != null ? d.theme().trim().toUpperCase(Locale.ROOT) : AUTRE.code();
+                    parTheme.computeIfAbsent(code, k -> new ArrayList<>()).add(ligne(x, new ClaudeCvService.DemandeReporting(d.fiche(), d.source(), d.extrait(), d.resume(), d.certitude()), masque));
+                }
+                lot.setLength(0);
+            }
+            return new Synthese(groupes(parTheme), true, null, fiches.size());
+        } catch (RuntimeException ex) {
+            LOG.warning("HRX agent reporting (synthèse) : " + ex.getMessage());
+            return synthesePasMotsCles(fiches, "L'agent automatisé n'a pas répondu (" + ex.getMessage() + ") : demandes retrouvées par souhaits cochés et mots-clés. À vérifier.");
+        }
+    }
+
+    public static Synthese synthesePasMotsCles(List<Fiche> fiches, String avertissement) {
+        Map<String, List<Ligne>> parTheme = new HashMap<>();
+        for (Theme t : THEMES) parTheme.put(t.code(), new ArrayList<>(parMotsCles(t.question(), t, fiches, null).lignes()));
+        return new Synthese(groupes(parTheme), false, avertissement, fiches.size());
+    }
+
+    /** Thèmes dans l'ordre de la liste, « Autres souhaits » en dernier ; les thèmes sans demande sont gardés (à zéro). */
+    private static List<Groupe> groupes(Map<String, List<Ligne>> parTheme) {
+        List<Groupe> g = new ArrayList<>();
+        for (Theme t : THEMES) g.add(new Groupe(t.code(), t.libelle(), t.icone(), trier(parTheme.getOrDefault(t.code(), List.of()))));
+        List<Ligne> autres = parTheme.getOrDefault(AUTRE.code(), List.of());
+        if (!autres.isEmpty()) g.add(new Groupe(AUTRE.code(), AUTRE.libelle(), AUTRE.icone(), trier(autres)));
+        return g;
+    }
+
     /** Fiche lisible par l'agent : seulement ce qui a été soumis ou transmis (un brouillon d'auto-évaluation n'est pas lu). */
     public static Fiche fiche(int numero, Evaluation e, String direction) {
         boolean transmise = Evaluation.EVALUEE.equals(e.getStatut()) || Evaluation.VALIDEE.equals(e.getStatut());

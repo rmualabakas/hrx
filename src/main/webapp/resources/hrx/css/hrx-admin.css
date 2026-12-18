@@ -2740,3 +2740,8 @@ a.hx-ctx__item { text-decoration: none; }
 .hx-lot__liste li { padding: 5px 0; }
 .hx-lot__liste small { display: block; color: var(--hx-muted); }
 .hx-dg__dcht { display: block; margin-bottom: 4px; white-space: nowrap; }
+
+/* Reporting : demandes et souhaits par thème */
+.hx-dem__det summary { cursor: pointer; color: var(--hx-primary, #0a5c8f); }
+.hx-dem__liste { margin: .5rem 0 0; padding-left: 1rem; display: grid; gap: .55rem; }
+.hx-dem__liste li { line-height: 1.35; }

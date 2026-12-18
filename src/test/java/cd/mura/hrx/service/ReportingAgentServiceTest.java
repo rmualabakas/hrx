@@ -53,4 +53,20 @@ class ReportingAgentServiceTest {
         for (String n : List.of("KASONGO", "Grâce", "Patrick", "MBUYI")) assertFalse(d.contains(n), n);
         assertTrue(d.contains("grâce à l'équipe"));
     }
+
+    @Test
+    void syntheseParThemeCompteQuiDemande() {
+        Evaluation a = eval(Evaluation.EVALUEE, null, "Je souhaite une augmentation de salaire", "Proposer une promotion"); a.setId(1);
+        Evaluation b = eval(Evaluation.EVALUEE, null, "RAS", "Revaloriser son salaire"); b.setId(2);
+        Evaluation c = eval(Evaluation.SOUMISE, "CHANGER_POSTE", null, null); c.setId(3);
+        var s = ReportingAgentService.synthesePasMotsCles(List.of(ReportingAgentService.fiche(1, a, "DSI"), ReportingAgentService.fiche(2, b, "DCO"), ReportingAgentService.fiche(3, c, "DSI")), "test");
+        var sal = s.groupes().stream().filter(g -> g.code().equals("SALAIRE")).findFirst().orElseThrow();
+        assertEquals(2, sal.nbPersonnes());
+        assertEquals(1, sal.nbParCollaborateur());
+        assertEquals(1, sal.nbParHierarchie());
+        assertEquals(1, s.groupes().stream().filter(g -> g.code().equals("POSTE")).findFirst().orElseThrow().nbPersonnes());
+        assertEquals(3, s.nbPersonnes());
+        assertEquals(ReportingAgentService.THEMES.size(), s.groupes().size(), "tous les thèmes, même à zéro");
+        assertFalse(s.parAgent());
+    }
 }

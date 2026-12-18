@@ -34,7 +34,7 @@ public class ReportingPptxService implements Serializable {
             BLANC = Color.WHITE;
     private static final String POLICE = "Calibri";
     private static final double W = 960, H = 540, MX = 40;
-    private static final int LIGNES_DIR = 10, LIGNES_FORM = 11;
+    private static final int LIGNES_DIR = 10, LIGNES_FORM = 11, LIGNES_DEM = 8;
 
     public byte[] pptx(ReportingExportService.Donnees d) { return pptx(d, logo()); }
 
@@ -63,12 +63,64 @@ public class ReportingPptxService implements Serializable {
                 formations(ppt, d, pic, sousTitre, ++page[0], fs.subList(Math.min(i, fs.size()), Math.min(i + LIGNES_FORM, fs.size())),
                         fs.size() > LIGNES_FORM ? " (" + (i / LIGNES_FORM + 1) + "/" + ((fs.size() + LIGNES_FORM - 1) / LIGNES_FORM) + ")" : "");
 
+            ReportingAgentService.Synthese sy = d.demandes();
+            if (sy != null) {
+                demandes(ppt, d, pic, sousTitre, ++page[0], sy);
+                List<Object[]> det = new java.util.ArrayList<>();
+                for (ReportingAgentService.Groupe g : sy.groupes()) for (ReportingAgentService.Ligne l : g.lignes()) det.add(new Object[]{g.libelle(), l});
+                for (int i = 0; i < det.size(); i += LIGNES_DEM)
+                    demandesDetail(ppt, pic, sousTitre, ++page[0], det.subList(i, Math.min(i + LIGNES_DEM, det.size())),
+                            det.size() > LIGNES_DEM ? " (" + (i / LIGNES_DEM + 1) + "/" + ((det.size() + LIGNES_DEM - 1) / LIGNES_DEM) + ")" : "");
+            }
+
             ppt.write(out);
             return out.toByteArray();
         } catch (Exception ex) { throw new IllegalStateException("Export PowerPoint impossible : " + ex.getMessage(), ex); }
     }
 
     // --- diapositives
+
+    /** Demandes et souhaits : combien, par qui, et les noms, thème par thème. */
+    private void demandes(XMLSlideShow ppt, ReportingExportService.Donnees d, XSLFPictureData pic, String st, int page, ReportingAgentService.Synthese sy) {
+        XSLFSlide s = gabarit(ppt, pic, "Demandes et souhaits des collaborateurs", st, page);
+        texte(s, MX, 92, W - 2 * MX, 28, ReportingExportService.origineDemandes(sy), 10, false, GRIS, TextParagraph.TextAlign.LEFT);
+        List<ReportingAgentService.Groupe> gs = sy.groupes();
+        String[] h = {"Thème", "Concernés", "Par le collaborateur", "Par la hiérarchie seule", "Qui"};
+        double[] w = {190, 80, 110, 120, 350};
+        XSLFTable tb = s.createTable(gs.size() + 1, h.length);
+        tb.setAnchor(new Rectangle2D.Double(MX, 126, W - 2 * MX, 30.0 * (gs.size() + 1)));
+        for (int c = 0; c < h.length; c++) { tb.setColumnWidth(c, w[c]); entete(tb.getCell(0, c), h[c], c == 0 || c == 4); }
+        int r = 1;
+        for (ReportingAgentService.Groupe g : gs) {
+            Color bg = r % 2 == 0 ? FOND : BLANC;
+            String qui = g.getDemandeurs();
+            if (qui.length() > 160) qui = qui.substring(0, 160) + "… (détail en annexe)";
+            String[] v = {g.libelle(), String.valueOf(g.nbPersonnes()), String.valueOf(g.nbParCollaborateur()), String.valueOf(g.nbParHierarchie()), qui.isEmpty() ? "—" : qui};
+            for (int c = 0; c < v.length; c++)
+                cellule(tb.getCell(r, c), v[c], bg, c <= 1, c == 1 && g.nbPersonnes() > 0 ? BLEU : TEXTE, c == 0 || c == 4 ? TextParagraph.TextAlign.LEFT : TextParagraph.TextAlign.RIGHT, 10);
+            r++;
+        }
+    }
+
+    private void demandesDetail(XMLSlideShow ppt, XSLFPictureData pic, String st, int page, List<Object[]> lignes, String suite) {
+        XSLFSlide s = gabarit(ppt, pic, "Détail des demandes" + suite, st, page);
+        String[] h = {"Thème", "Collaborateur", "Direction", "Exprimé par", "Demande et texte de la fiche"};
+        double[] w = {130, 150, 120, 110, 340};
+        XSLFTable tb = s.createTable(lignes.size() + 1, h.length);
+        tb.setAnchor(new Rectangle2D.Double(MX, 100, W - 2 * MX, 44.0 * (lignes.size() + 1)));
+        for (int c = 0; c < h.length; c++) { tb.setColumnWidth(c, w[c]); entete(tb.getCell(0, c), h[c], true); }
+        int r = 1;
+        for (Object[] x : lignes) {
+            ReportingAgentService.Ligne l = (ReportingAgentService.Ligne) x[1];
+            Color bg = r % 2 == 0 ? FOND : BLANC;
+            String ext = l.extrait().length() > 180 ? l.extrait().substring(0, 180) + "…" : l.extrait();
+            String txt = l.reponse() + (ext.isEmpty() ? "" : (l.reponse().isEmpty() ? "" : "\n") + "« " + ext + " »");
+            String par = (l.hierarchie() ? "Hiérarchie" : "Collaborateur") + (l.aConfirmer() ? "\nÀ confirmer" : "");
+            String[] v = {(String) x[0], l.nom(), l.direction(), par, txt};
+            for (int c = 0; c < v.length; c++) cellule(tb.getCell(r, c), v[c], bg, c == 1, c == 3 && l.hierarchie() ? GRIS : TEXTE, TextParagraph.TextAlign.LEFT, 9);
+            r++;
+        }
+    }
 
     private void couverture(XMLSlideShow ppt, ReportingExportService.Donnees d, XSLFPictureData pic) {
         XSLFSlide s = ppt.createSlide();
@@ -233,6 +285,12 @@ public class ReportingPptxService implements Serializable {
         if (!d.formations().isEmpty()) {
             ReportingView.Formation f = d.formations().get(0);
             m.add(new Object[]{BLEU, "Besoins de formation", d.formations().size() + " formation(s) demandée(s) ; la plus citée : « " + f.getIntitule() + " » (" + f.getDemandes() + " demande(s))."});
+        }
+        if (d.demandes() != null) {
+            List<ReportingAgentService.Groupe> gs = d.demandes().groupes().stream().filter(g -> g.nbPersonnes() > 0)
+                    .sorted(java.util.Comparator.comparingLong(ReportingAgentService.Groupe::nbPersonnes).reversed()).limit(3).toList();
+            if (!gs.isEmpty()) m.add(new Object[]{BLEU, "Demandes des collaborateurs",
+                    String.join(" ; ", gs.stream().map(g -> g.libelle() + " : " + g.nbPersonnes() + " collaborateur(s)").toList()) + " (détail en fin de présentation)."});
         }
         double y = 104, w = W - 2 * MX;
         double hh = Math.min(62, (H - 60 - y) / Math.max(1, m.size()));

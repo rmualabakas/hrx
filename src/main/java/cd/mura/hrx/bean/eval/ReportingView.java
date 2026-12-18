@@ -184,21 +184,63 @@ public class ReportingView implements Serializable {
     }
     public void effacerAgent() { agentQuestion = null; agentReponse = null; }
 
-    /** Les fiches lues sont celles du périmètre affiché, dans leur état du moment ; seules celles déjà soumises sont prises en compte. */
-    private void interroger(cd.mura.hrx.service.ReportingAgentService.Theme theme) {
-        if (campagne == null) return;
-        calculer();
+    /** Fiches lisibles par l'agent : celles du périmètre affiché, dans leur état du moment, déjà soumises. */
+    private List<cd.mura.hrx.service.ReportingAgentService.Fiche> fichesAgent() {
         Map<Integer, String> dirs = parIdDirection();
         List<cd.mura.hrx.service.ReportingAgentService.Fiche> l = new ArrayList<>();
         for (Evaluation e : fiches) {
             cd.mura.hrx.service.ReportingAgentService.Fiche f = cd.mura.hrx.service.ReportingAgentService.fiche(l.size() + 1, e, dirs.getOrDefault(e.getSalarie().getId(), "Sans direction"));
             if (f != null) l.add(f);
         }
-        if (l.isEmpty()) { agentReponse = null; cd.mura.hrx.utils.Dialogue.alerte("Aucune fiche à lire", "Aucune auto-évaluation n'a encore été soumise sur ce périmètre."); return; }
+        return l;
+    }
+    /** Noms et prénoms à masquer dans les textes transmis à l'agent. */
+    private Set<String> nomsAMasquer() {
         Set<String> noms = new HashSet<>();
         for (Users u : userDAO.findActifsAvecDirection()) { noms.add(u.getNom()); noms.add(u.getPostnom()); noms.add(u.getPrenom()); }
         for (Evaluation e : fiches) { noms.add(e.getSalarie().getNom()); noms.add(e.getSalarie().getPostnom()); noms.add(e.getSalarie().getPrenom()); }
-        agentReponse = agent.interroger(appDAO.findFirst(), agentQuestion, theme, l, noms);
+        return noms;
+    }
+
+    // ------------------------------------------------------------------ synthèse des demandes (affichée et exportée)
+
+    private cd.mura.hrx.service.ReportingAgentService.Synthese demandes;
+    private String demandesCle;
+
+    private String cleDemandes() { return (campagne == null ? "" : campagne.getId()) + "|" + perimetreLibelle + "|" + fiches.stream().map(e -> e.getId() + ":" + e.getStatut()).toList(); }
+
+    /** Synthèse calculée pour le périmètre affiché ; sans l'agent (gratuit), elle est faite d'office à l'affichage. */
+    public cd.mura.hrx.service.ReportingAgentService.Synthese getDemandes() {
+        if (demandes != null && !cleDemandes().equals(demandesCle)) demandes = null;
+        if (demandes == null && campagne != null && !isAgentDisponible()) synthese();
+        return demandes;
+    }
+
+    public void analyserDemandes() {
+        if (campagne == null) return;
+        demandes = null;
+        synthese();
+        if (demandes != null) auditService.log("UI_ACTION", "Reporting", "Campagne", campagne.getId(), "Synthèse des demandes par l'agent du reporting",
+                campagne.getLibelle() + " : " + perimetreLibelle + " - " + demandes.nbFiches() + " fiche(s) lue(s), " + demandes.nbDemandes() + " demande(s)" + (demandes.parAgent() ? "" : " (sans l'agent)"), true);
+    }
+
+    /** Calcule la synthèse si elle manque ou ne correspond plus au périmètre ; utilisée aussi par les exports. */
+    private cd.mura.hrx.service.ReportingAgentService.Synthese synthese() {
+        String cle = cleDemandes();
+        if (demandes != null && cle.equals(demandesCle)) return demandes;
+        List<cd.mura.hrx.service.ReportingAgentService.Fiche> l = fichesAgent();
+        demandes = agent.synthese(appDAO.findFirst(), l, l.isEmpty() ? Set.of() : nomsAMasquer());
+        demandesCle = cle;
+        return demandes;
+    }
+
+    /** Les fiches lues sont celles du périmètre affiché, dans leur état du moment ; seules celles déjà soumises sont prises en compte. */
+    private void interroger(cd.mura.hrx.service.ReportingAgentService.Theme theme) {
+        if (campagne == null) return;
+        calculer();
+        List<cd.mura.hrx.service.ReportingAgentService.Fiche> l = fichesAgent();
+        if (l.isEmpty()) { agentReponse = null; cd.mura.hrx.utils.Dialogue.alerte("Aucune fiche à lire", "Aucune auto-évaluation n'a encore été soumise sur ce périmètre."); return; }
+        agentReponse = agent.interroger(appDAO.findFirst(), agentQuestion, theme, l, nomsAMasquer());
         auditService.log("UI_ACTION", "Reporting", "Campagne", campagne.getId(), "Question posée à l'agent du reporting",
                 agentQuestion + "\n" + campagne.getLibelle() + " : " + perimetreLibelle + " - " + l.size() + " fiche(s) lue(s), " + agentReponse.lignes().size() + " ligne(s) en réponse"
                         + (agentReponse.parAgent() ? "" : " (sans l'agent)"), true);
@@ -357,7 +399,7 @@ public class ReportingView implements Serializable {
         return n + "." + ext;
     }
     private ReportingExportService.Donnees donnees() {
-        return new ReportingExportService.Donnees(campagne, perimetreLibelle, getAttendues(), getTauxGlobal(), total, directions, niveaux, appreciations, souhaits, formations, fiches, parIdDirection(), seuil, getPctAtteinteSeuil());
+        return new ReportingExportService.Donnees(campagne, perimetreLibelle, getAttendues(), getTauxGlobal(), total, directions, niveaux, appreciations, souhaits, formations, fiches, parIdDirection(), seuil, getPctAtteinteSeuil(), synthese());
     }
     private Map<Integer, String> parIdDirection() {
         Map<Integer, String> m = new HashMap<>();
