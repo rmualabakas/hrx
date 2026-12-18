@@ -2612,6 +2612,15 @@ body .ui-dialog.hx-dialog-wide { max-width: calc(100vw - 32px); }
 .hx-org__badge.hx-stage-badge, .hx-badge.hx-stage-badge, .hx-badge--stage { background: color-mix(in srgb, var(--hx-stage) 14%, transparent); color: var(--hx-stage); }
 .hx-tag.hx-stage-tag { background: color-mix(in srgb, var(--hx-stage) 14%, transparent); color: var(--hx-stage); border-color: color-mix(in srgb, var(--hx-stage) 40%, transparent); }
 
+/* Période d'essai : case en pointillés ambre (organigrammes) */
+:root { --hx-essai: #b8872b; }
+.ui-organigram-node:has(.hx-org__card.is-essai), .hx-ce__node.is-essai { border: 2px dashed var(--hx-essai) !important; background: color-mix(in srgb, var(--hx-essai) 6%, var(--hx-surface, #fff)) !important; }
+.hx-org__card.is-essai { border: 0 !important; }
+.hx-ce__subitem.is-essai { border: 1.5px dashed var(--hx-essai); border-radius: var(--hx-radius-md); background: color-mix(in srgb, var(--hx-essai) 6%, transparent); }
+.hx-org__badge.hx-essai-badge, .hx-badge.hx-essai-badge { background: color-mix(in srgb, var(--hx-essai) 16%, transparent); color: #8a6219; }
+.hx-tag.hx-essai-tag { background: color-mix(in srgb, var(--hx-essai) 16%, transparent); color: #8a6219; border-color: color-mix(in srgb, var(--hx-essai) 45%, transparent); }
+@media (prefers-color-scheme: dark) { .hx-org__badge.hx-essai-badge, .hx-badge.hx-essai-badge, .hx-tag.hx-essai-tag { color: #e0b765; } }
+
 /* Signaler un stagiaire (organigramme, Mon équipe) */
 .hx-stage-bloc { border: 1px dashed var(--hx-stage); border-radius: 8px; padding: .6rem .75rem; margin: .25rem 0 .5rem; display: flex; flex-direction: column; gap: .4rem; }
 .hx-stage-bloc .hx-field__grid { margin: 0; }

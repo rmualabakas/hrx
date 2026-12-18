@@ -198,6 +198,25 @@ public class PeriodeEssaiService {
         for (Echeance e : aEvaluer(l)) if (!e.isParPeriode()) r.add(e.salarie().getId());
         return r;
     }
+    /**
+     * Parmi ces collaborateurs, ceux « en période d'essai » pour l'affichage (organigrammes) : essai en cours,
+     * ou terminé et dont l'évaluation de fin d'essai est encore attendue.
+     */
+    public Set<Integer> enPeriodeEssai(Collection<Users> l) {
+        Set<Integer> r = new HashSet<>();
+        if (l == null || l.isEmpty()) return r;
+        int mois = dureeMois();
+        LocalDate auj = LocalDate.now();
+        List<Integer> passes = new java.util.ArrayList<>();
+        for (Users u : l) {
+            LocalDate fin = finEssai(u, mois);
+            if (fin == null) continue;
+            if (!auj.isAfter(fin)) r.add(u.getId()); else if (!anterieureAHrx(u, fin)) passes.add(u.getId());
+        }
+        if (!passes.isEmpty()) r.addAll(essaisDus(passes));
+        return r;
+    }
+
     public boolean essaiDu(int salarieId) { return essaisDus(List.of(salarieId)).contains(salarieId); }
 
     /** Vrai si la recrue n'a pas encore atteint la fin de sa période d'essai à la date donnée. */

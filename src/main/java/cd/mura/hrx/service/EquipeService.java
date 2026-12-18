@@ -61,6 +61,15 @@ public class EquipeService {
                 .setParameter("moi", moiId).setParameter("t", "%" + t + "%").setMaxResults(15).getResultList();
     }
 
+    /** Direction la plus représentée parmi les collaborateurs directs actifs de ce responsable (hors {@code excluId}) ; null s'il n'y en a pas. */
+    public Direction directionEquipe(int chefId, int excluId) {
+        List<Direction> l = em.createQuery("""
+                select u.direction from Users u where u.superieurHierarchique.id = :c and u.id <> :x and u.statut = 1 and u.direction is not null
+                group by u.direction order by count(u) desc""", Direction.class)
+                .setParameter("c", chefId).setParameter("x", excluId).setMaxResults(1).getResultList();
+        return l.isEmpty() ? null : l.get(0);
+    }
+
     public DemandeEquipe find(int id) { return em.find(DemandeEquipe.class, id); }
 
     /** Demandes en attente qui me concernent : reçues (à accepter) ou envoyées (en attente de l'autre). */
@@ -310,6 +319,16 @@ public class EquipeService {
             profil.add("direction : " + (dir == null ? "—" : dir.getNom()) + " → " + d.getDirectionProposee().getNom());
             dir = em.find(Direction.class, d.getDirectionProposee().getId());
         }
+        List<String> dirAuto = new ArrayList<>();
+        // sans direction : le collaborateur prend celle de son N+1, à défaut celle de l'équipe qu'il rejoint
+        if (dir == null) {
+            Direction auto = n1.getDirection() != null ? n1.getDirection() : directionEquipe(n1.getId(), collab.getId());
+            if (auto != null) {
+                dir = em.find(Direction.class, auto.getId());
+                profil.add("direction : — → " + dir.getNom() + (n1.getDirection() != null ? " (celle du N+1)" : " (celle de l'équipe)"));
+                dirAuto.add(collab.getNomComplet() + " rejoint la direction « " + dir.getNom() + " ».");
+            }
+        }
         if (!profil.isEmpty()) collab.setDateMaj(new Date());
         boolean directeur = dir != null && dir.getDirigePar() == collab.getId();
         OrganisationService.Resultat r;
@@ -327,6 +346,16 @@ public class EquipeService {
             String essai = periodeEssai.majEssaiDejaFait(collab.getId(), true);
             if (essai != null) profil.add(essai);
         }
+        // un N+1 sans direction prend celle du collaborateur, à défaut celle de son équipe
+        if (n1.getDirection() == null) {
+            Direction auto = dir != null ? dir : directionEquipe(n1.getId(), -1);
+            if (auto != null) {
+                n1.setDirection(em.find(Direction.class, auto.getId()));
+                n1.setDateMaj(new Date());
+                profil.add("direction du N+1 (" + n1.getNomComplet() + ") : — → " + auto.getNom());
+                dirAuto.add(n1.getNomComplet() + " rejoint la direction « " + auto.getNom() + " ».");
+            }
+        }
         d.setStatut(DemandeEquipe.ACCEPTEE);
         d.setDateReponse(new Date());
         d.setAncienN1(ancien);
@@ -342,6 +371,7 @@ public class EquipeService {
                 + (r.evaluationsTransferees() + r.fichesTransferees() > 0 ? "\nFiches transférées au nouveau N+1 : " + r.evaluationsTransferees() + " évaluation(s), " + r.fichesTransferees() + " fiche(s) d'objectifs" : ""));
         try { notifications.demandeEquipeRepondue(d); } catch (Exception e) { LOG.log(Level.WARNING, "Notification de réponse non envoyée", e); }
         String integration = integrerSiEligible(collab.getId());
+        if (!dirAuto.isEmpty()) integration = String.join(" ", dirAuto) + (integration == null ? "" : " " + integration);
         return new Acceptation(d, integration);
     }
 

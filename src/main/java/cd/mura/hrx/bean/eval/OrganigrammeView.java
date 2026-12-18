@@ -117,6 +117,7 @@ public class OrganigrammeView implements Serializable {
             if (n1 != null && parId.containsKey(n1.getId())) enfants.computeIfAbsent(n1.getId(), k -> new ArrayList<>()).add(u);
         }
         enfants.values().forEach(l -> l.sort(Comparator.comparing((Users x) -> !estDirecteur(x)).thenComparing(x -> s(x.getNom())).thenComparing(x -> s(x.getPrenom()))));
+        enEssai = periodeEssai.enPeriodeEssai(parId.values());
         construireArbre();
         construireListe();
     }
@@ -186,6 +187,9 @@ public class OrganigrammeView implements Serializable {
     }
 
     /** Vrai si le collaborateur est stagiaire (case en pointillés verts). */
+    /** Collaborateurs en période d'essai (essai en cours ou évaluation de fin d'essai attendue). */
+    private Set<Integer> enEssai = new HashSet<>();
+    public boolean essai(int id) { return enEssai.contains(id); }
     public boolean stagiaire(int id) { Users u = parId.get(id); return u != null && u.isStagiaire(); }
 
     private boolean estDirecteur(Users u) { return u.getDirection() != null && u.getDirection().getDirigePar() == u.getId(); }

@@ -93,6 +93,9 @@ public class ConstituerEquipeView implements Serializable {
     /** Demande ouverte dans le dialogue de réponse. */
     private DemandeEquipe demande;
     private String motifRefus;
+    /** Collaborateurs affichés en période d'essai (essai en cours ou évaluation de fin d'essai attendue). */
+    private Set<Integer> enEssai = new HashSet<>();
+    public boolean essai(Users u) { return u != null && enEssai.contains(u.getId()); }
 
     @PostConstruct
     public void init() { charger(); }
@@ -103,6 +106,9 @@ public class ConstituerEquipeView implements Serializable {
         directs = userDAO.findBySuperieur(moi.getId());
         sousEquipes = new HashMap<>();
         for (Users d : directs) sousEquipes.put(d.getId(), userDAO.findBySuperieur(d.getId()));
+        List<Users> tous = new ArrayList<>(directs);
+        sousEquipes.values().forEach(tous::addAll);
+        enEssai = periodeEssaiStage.enPeriodeEssai(tous);
         enAttente = equipeService.enAttente(moi.getId());
         historique = equipeService.historique(moi.getId());
     }
@@ -183,6 +189,10 @@ public class ConstituerEquipeView implements Serializable {
         Users u = userDAO.findAccountById(choisi.getId());
         // suggestion : ma direction, à défaut celle qu'il a déjà
         directionId = maDirectionId() != null ? maDirectionId() : (u == null || u.getDirection() == null ? null : u.getDirection().getId());
+        if (directionId == null && "collaborateur".equals(mode)) {   // ni lui ni moi : celle de mon équipe
+            cd.mura.hrx.entity.config.Direction de = equipeService.directionEquipe(moi.getId(), choisi.getId());
+            directionId = de == null ? null : de.getId();
+        }
         fonction = u == null ? null : u.getFonction();
         sexe = u == null ? null : u.getSexe();
         essaiDejaFait = u != null && u.isEssaiDejaEvalue();
