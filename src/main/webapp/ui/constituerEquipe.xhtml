@@ -312,6 +312,12 @@
                                 </p:selectOneMenu>
                                 <ui:fragment rendered="#{not empty constituerEquipeView.maDirectionNom and constituerEquipeView.directionId eq constituerEquipeView.maDirectionId()}"><small class="hx-field__help"><i class="pi pi-sparkles"></i> Proposée d'après votre direction#{empty constituerEquipeView.choisi.direction or constituerEquipeView.choisi.direction.id eq constituerEquipeView.directionId ? '' : ' (actuellement : '.concat(constituerEquipeView.choisi.direction.nom).concat(')')}.</small></ui:fragment>
                             </div>
+                            <ui:fragment rendered="#{constituerEquipeView.essaiDejaFaitProposable}">
+                                <div class="hx-field">
+                                    <p:selectBooleanCheckbox id="ceEssaiFait" value="#{constituerEquipeView.essaiDejaFait}" itemLabel="Son évaluation de fin de période d'essai a déjà été faite (hors HRX)"/>
+                                    <small class="hx-field__help">Son contrat a commencé il y a moins de 12 mois : cochez si l'évaluation de fin d'essai a déjà été réalisée sur papier. Elle ne lui sera plus demandée et il (elle) rejoindra les campagnes annuelles.</small>
+                                </div>
+                            </ui:fragment>
                             <small class="hx-field__help"><i class="pi pi-info-circle"></i> Corrigez sa fonction, son sexe ou sa direction si besoin : ces informations seront enregistrées sur son compte s'il accepte.</small>
                         </ui:fragment>
                     </h:panelGroup>
@@ -387,6 +393,12 @@
                             </div>
                             <h:outputText id="membreFinStage" styleClass="hx-field__help" value="#{constituerEquipeView.finStageCalculee}"/>
                         </ui:fragment>
+                        <ui:fragment rendered="#{constituerEquipeView.membreEssaiDejaFaitProposable}">
+                            <div style="margin-top:8px">
+                                <p:selectBooleanCheckbox value="#{constituerEquipeView.membreEssaiDejaFait}" itemLabel="Évaluation de fin de période d'essai déjà faite (hors HRX)"/>
+                                <small class="hx-field__help" style="display:block">Contrat commencé il y a moins de 12 mois : cochée, l'évaluation de fin d'essai n'est plus demandée dans HRX.</small>
+                            </div>
+                        </ui:fragment>
                     </h:panelGroup>
                     <div class="hx-field">
                         <p:outputLabel for="cmN1" value="Son N+1"/>
@@ -437,10 +449,11 @@
                         </ui:fragment>
                         <ui:fragment rendered="#{d.fonctionChangee}"><dt>Fonction indiquée pour vous</dt><dd><b>#{d.fonctionProposee}</b> <small class="hx-muted">(actuellement : #{empty d.collaborateur.fonction ? 'non renseignée' : d.collaborateur.fonction})</small></dd></ui:fragment>
                         <ui:fragment rendered="#{d.directionChangee}"><dt>Direction indiquée pour vous</dt><dd><b>#{d.directionProposee.nom}</b> <small class="hx-muted">(actuellement : #{empty d.collaborateur.direction ? 'aucune' : d.collaborateur.direction.nom})</small></dd></ui:fragment>
+                        <ui:fragment rendered="#{d.essaiDejaEvalue}"><dt>Période d'essai</dt><dd><b>Évaluation de fin d'essai déjà faite hors HRX</b> <small class="hx-muted">(elle ne vous sera plus demandée)</small></dd></ui:fragment>
                         <ui:fragment rendered="#{d.sexeChange}"><dt>Sexe indiqué</dt><dd><b>#{d.sexeProposeLabel}</b></dd></ui:fragment>
                         <dt>Demande du</dt><dd><h:outputText value="#{d.dateDemande}"><f:convertDateTime pattern="dd/MM/yyyy 'à' HH:mm"/></h:outputText></dd>
                     </dl>
-                    <p class="hx-field__help"><i class="pi pi-info-circle"></i> En acceptant, les fiches d'objectifs et d'évaluation encore ouvertes suivent le nouveau N+1<ui:fragment rendered="#{d.fonctionChangee or d.sexeChange}">, et les informations ci-dessus sont enregistrées sur votre compte</ui:fragment>. Si le collaborateur est éligible, il est intégré automatiquement à la campagne ouverte.</p>
+                    <p class="hx-field__help"><i class="pi pi-info-circle"></i> En acceptant, les fiches d'objectifs et d'évaluation encore ouvertes suivent le nouveau N+1<ui:fragment rendered="#{d.fonctionChangee or d.sexeChange or d.essaiDejaEvalue}">, et les informations ci-dessus sont enregistrées sur votre compte</ui:fragment>. Si le collaborateur est éligible, il est intégré automatiquement à la campagne ouverte.</p>
                     <div class="hx-field" style="margin-top:10px">
                         <p:outputLabel for="ceMotif" value="Motif en cas de refus (facultatif)"/>
                         <p:inputTextarea id="ceMotif" value="#{constituerEquipeView.motifRefus}" rows="2" maxlength="500" autoResize="false" placeholder="Ex. Je ne suis pas son responsable : il dépend du service Trésorerie."/>

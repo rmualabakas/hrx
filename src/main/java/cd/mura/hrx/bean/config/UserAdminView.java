@@ -121,6 +121,9 @@ public class UserAdminView implements Serializable {
         return f == null ? "" : "calculée : " + f.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
+    /** Case « évaluation de fin d'essai déjà faite » : contrat commencé il y a moins de 12 mois, ou case déjà cochée. */
+    public boolean isEssaiDejaFaitProposable() { return cd.mura.hrx.service.PeriodeEssaiService.essaiDejaFaitProposable(edit); }
+
     /** Fin de stage calculée (début du stage + durée paramétrée), affichée quand aucune date n'est saisie. */
     public String getFinStageCalculee() {
         if (edit == null || !edit.isStagiaire()) return "";
@@ -212,6 +215,7 @@ public class UserAdminView implements Serializable {
             edit.setDateFinContrat(null); edit.setDateLimiteContrat(null); edit.setNbProrogations(0);
         }
         if (edit.isSansPeriodeEssai()) edit.setDateFinEssai(null);
+        if (edit.isStagiaire() || edit.isSansPeriodeEssai()) edit.setEssaiDejaEvalue(false);
         edit.setDateMaj(new Date());
 
         String mdpInitial = null;
@@ -236,15 +240,17 @@ public class UserAdminView implements Serializable {
                             + (edit.getFicheEvaluation() == null ? "" : " - fiche imposée : " + edit.getFicheEvaluation()), true);
             if (!creation) try { evaluationService.appliquerCircuit(edit.getId()); } catch (Exception ex) { /* sans effet sur l'enregistrement du compte */ }
             int essaisRetires = 0;
-            if (!creation && edit.isSansPeriodeEssai()) {
+            if (!creation && edit.isEssaiSansObjet()) {
                 try { essaisRetires = periodeEssai.retirerEssaisSansObjet(edit.getId()); }
                 catch (Exception ex) { java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Évaluation d'essai non retirée", ex); }
                 if (essaisRetires > 0) auditService.log("DELETE", "Évaluations", "EvaluationEssai", edit.getId(),
-                        "Évaluation de fin de période d'essai retirée : collaborateur sans période d'essai", edit.getPrenom() + " " + edit.getNom(), true);
+                        "Évaluation de fin de période d'essai retirée : " + (edit.isSansPeriodeEssai() ? "collaborateur sans période d'essai" : "évaluation déjà faite hors HRX"),
+                        edit.getPrenom() + " " + edit.getNom(), true);
             }
             if (essaisRetires > 0) {
-                cd.mura.hrx.utils.Dialogue.succes("Compte mis à jour", edit.getPrenom() + " " + edit.getNom() + " est sans période d'essai : l'évaluation de fin de période d'essai qui était en cours a été retirée. "
-                        + "Il (elle) redevient éligible aux campagnes annuelles.");
+                cd.mura.hrx.utils.Dialogue.succes("Compte mis à jour", edit.getPrenom() + " " + edit.getNom()
+                        + (edit.isSansPeriodeEssai() ? " est sans période d'essai" : " a déjà fait son évaluation de fin de période d'essai hors HRX")
+                        + " : l'évaluation de fin de période d'essai qui était en cours a été retirée. Il (elle) redevient éligible aux campagnes annuelles.");
             } else if (creation) {
                 cd.mura.hrx.utils.Dialogue.succes("Compte créé", edit.getPrenom() + " " + edit.getNom() + " - mot de passe initial : " + mdpInitial + " (à changer à la première connexion ; sans effet pour un compte réseau).");
             } else {

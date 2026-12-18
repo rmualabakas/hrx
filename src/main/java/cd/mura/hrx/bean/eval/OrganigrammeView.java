@@ -84,6 +84,9 @@ public class OrganigrammeView implements Serializable {
     private Users editCircuit = new Users();
     /** Stagiaire : case, début et type de stage (fin = début + durée paramétrée). */
     private boolean editStagiaire;
+    /** Évaluation de fin de période d'essai déjà faite hors HRX. */
+    private boolean editEssaiDejaFait;
+    public boolean isEssaiDejaFaitProposable() { return !editStagiaire && editId != null && cd.mura.hrx.service.PeriodeEssaiService.essaiDejaFaitProposable(parId.get(editId)); }
     private java.util.Date editDebutStage;
     private String editTypeStage;
     @EJB private cd.mura.hrx.service.PeriodeEssaiService periodeEssai;
@@ -308,6 +311,7 @@ public class OrganigrammeView implements Serializable {
         editStagiaire = u.isStagiaire();
         editDebutStage = u.isStagiaire() ? (u.getDateDebutContrat() != null ? u.getDateDebutContrat() : u.getDateEmbauche()) : null;
         editTypeStage = u.getTypeStage();
+        editEssaiDejaFait = u.isEssaiDejaEvalue();
         exclus = new HashSet<>(organisation.descendants(id));
         exclus.add(id);
         impact = organisation.impact(id);
@@ -330,6 +334,8 @@ public class OrganigrammeView implements Serializable {
             List<String> poste = organisation.majPoste(editId, editFonction, editPriseFonction);
             String stage = organisation.majStage(editId, editStagiaire, editDebutStage, editTypeStage);
             if (stage != null) { poste = new ArrayList<>(poste); poste.add(stage); }
+            String essai = editStagiaire ? null : periodeEssai.majEssaiDejaFait(editId, editEssaiDejaFait);
+            if (essai != null) { poste = new ArrayList<>(poste); poste.add(essai); }
             String circuit = organisation.majCircuit(editId, editCircuit.getCircuitEvaluation());
             if (circuit != null) {
                 poste = new ArrayList<>(poste);

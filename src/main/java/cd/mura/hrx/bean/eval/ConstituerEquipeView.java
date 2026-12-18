@@ -57,6 +57,11 @@ public class ConstituerEquipeView implements Serializable {
     private String fonction;
     private String sexe;
     private String message;
+    /** Ajout : l'évaluation de fin de période d'essai du collaborateur a déjà été faite hors HRX. */
+    private boolean essaiDejaFait;
+    private boolean membreEssaiDejaFait;
+    public boolean isEssaiDejaFaitProposable() { return "collaborateur".equals(mode) && cd.mura.hrx.service.PeriodeEssaiService.essaiDejaFaitProposable(choisi == null ? null : userDAO.findAccountById(choisi.getId())); }
+    public boolean isMembreEssaiDejaFaitProposable() { return !membreStagiaire && cd.mura.hrx.service.PeriodeEssaiService.essaiDejaFaitProposable(membre); }
     /** Membre de mon équipe sous lequel placer le collaborateur ajouté (par défaut : moi). */
     private Integer n1CibleId;
     private List<Users> responsablesPossibles = new ArrayList<>();
@@ -69,6 +74,7 @@ public class ConstituerEquipeView implements Serializable {
     private String membreTypeStage;
     @jakarta.ejb.EJB private cd.mura.hrx.service.OrganisationService organisationStage;
     @jakarta.ejb.EJB private cd.mura.hrx.service.PeriodeEssaiService periodeEssaiStage;
+    @jakarta.inject.Inject private cd.mura.hrx.service.AuditService auditStage;
 
     public String getFinStageCalculee() {
         int m = periodeEssaiStage.dureeStage();
@@ -157,7 +163,7 @@ public class ConstituerEquipeView implements Serializable {
 
     public void nouvelleDemande(String m) {
         mode = "n1".equals(m) ? "n1" : "collaborateur";
-        choisi = null; fonction = null; sexe = null; message = null;
+        choisi = null; fonction = null; sexe = null; message = null; essaiDejaFait = false;
         directionId = maDirectionId();
         n1CibleId = moi.getId();
         responsablesPossibles = "collaborateur".equals(mode) ? equipeService.perimetre(moi.getId()) : new ArrayList<>();
@@ -179,13 +185,15 @@ public class ConstituerEquipeView implements Serializable {
         directionId = maDirectionId() != null ? maDirectionId() : (u == null || u.getDirection() == null ? null : u.getDirection().getId());
         fonction = u == null ? null : u.getFonction();
         sexe = u == null ? null : u.getSexe();
+        essaiDejaFait = u != null && u.isEssaiDejaEvalue();
     }
 
     public void envoyer() {
         if (choisi == null) { Dialogue.erreur("Personne non choisie", "Recherchez la personne par son nom, son identifiant ou son matricule, puis sélectionnez-la dans la liste."); return; }
         try {
             boolean ajout = "collaborateur".equals(mode);
-            DemandeEquipe d = equipeService.demander(moi, choisi.getId(), ajout, message, ajout ? fonction : null, ajout ? sexe : null, ajout ? n1CibleId : null, ajout ? directionId : null);
+            DemandeEquipe d = equipeService.demander(moi, choisi.getId(), ajout, message, ajout ? fonction : null, ajout ? sexe : null, ajout ? n1CibleId : null, ajout ? directionId : null,
+                    ajout && essaiDejaFait);
             PrimeFaces.current().ajax().addCallbackParam("ok", true);
             Dialogue.succes("Demande envoyée à " + d.getDestinataire().getNomComplet(),
                     "Elle (il) est prévenu(e) par e-mail et sur son tableau de bord. En attendant sa réponse, le lien figure dans votre organigramme avec la mention « en attente de validation ».");
@@ -209,6 +217,7 @@ public class ConstituerEquipeView implements Serializable {
         membreStagiaire = membre.isStagiaire();
         membreDebutStage = membre.isStagiaire() ? (membre.getDateDebutContrat() != null ? membre.getDateDebutContrat() : membre.getDateEmbauche()) : null;
         membreTypeStage = membre.getTypeStage();
+        membreEssaiDejaFait = membre.isEssaiDejaEvalue();
         membreN1Id = membre.getSuperieurHierarchique() == null ? moi.getId() : membre.getSuperieurHierarchique().getId();
         Set<Integer> exclus = new HashSet<>();
         for (Users x : equipeService.perimetre(membre.getId())) exclus.add(x.getId());
@@ -224,6 +233,11 @@ public class ConstituerEquipeView implements Serializable {
                     membreDirectionId, true);
             String stage = organisationStage.majStage(membre.getId(), membreStagiaire, membreDebutStage, membreTypeStage);
             if (stage != null) { chg = new java.util.ArrayList<>(chg); chg.add(stage); }
+            String essai = membreStagiaire ? null : periodeEssaiStage.majEssaiDejaFait(membre.getId(), membreEssaiDejaFait);
+            if (essai != null) {
+                chg = new java.util.ArrayList<>(chg); chg.add(essai);
+                auditStage.updated("Équipe", "Users", membre.getId(), "Période d'essai : " + membre.getNomComplet(), essai);
+            }
             PrimeFaces.current().ajax().addCallbackParam("ok", true);
             if (chg.isEmpty()) Dialogue.succes("Aucun changement", "Les informations de " + membre.getNomComplet() + " sont inchangées.");
             else Dialogue.succes("Modifications enregistrées", membre.getNomComplet() + " : " + String.join(" ; ", chg) + ". Les personnes concernées sont prévenues par e-mail.");

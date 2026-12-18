@@ -71,6 +71,10 @@ public class DemandeEquipe implements Serializable {
     @ManyToOne(fetch = FetchType.EAGER) @JoinColumn(name = "direction_proposee_id")
     private Direction directionProposee;
 
+    /** Le N+n indique que l'évaluation de fin de période d'essai a déjà été faite hors HRX ; appliqué à l'acceptation. */
+    @Column(name = "essai_deja_evalue", nullable = false, columnDefinition = "TINYINT(1) DEFAULT 0")
+    private boolean essaiDejaEvalue;
+
     @Column(name = "motif_refus", length = 500)
     private String motifRefus;
 

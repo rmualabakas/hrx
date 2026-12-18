@@ -343,6 +343,12 @@
                                     </div>
                                     <h:outputText id="editFinStage" styleClass="hx-field__help" value="#{organigrammeView.finStageCalculee}"/>
                                 </ui:fragment>
+                                <ui:fragment rendered="#{organigrammeView.essaiDejaFaitProposable}">
+                                    <div style="margin-top:8px">
+                                        <p:selectBooleanCheckbox value="#{organigrammeView.editEssaiDejaFait}" itemLabel="Évaluation de fin de période d'essai déjà faite (hors HRX)"/>
+                                        <small class="hx-field__help" style="display:block">Contrat commencé il y a moins de 12 mois : cochée, l'évaluation de fin d'essai n'est plus demandée dans HRX.</small>
+                                    </div>
+                                </ui:fragment>
                             </h:panelGroup>
                             <div class="hx-field">
                                 <p:selectBooleanCheckbox value="#{organigrammeView.editDirecteur}" itemLabel="Dirige cette direction (il donne l'avis du directeur sur les fiches)"/>

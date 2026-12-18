@@ -376,7 +376,7 @@ public class EvaluationService {
      * Une évaluation de fin de période d'essai ne bloque plus rien quand le collaborateur est déclaré « sans période d'essai »
      * (fiche utilisateur) : seule une évaluation de fin de CDD ou de stage reste attendue.
      */
-    private static final String HORS_ESSAI_ANNULE = " and not (e.salarie.sansPeriodeEssai = true and e.typeEvaluation in ('"
+    private static final String HORS_ESSAI_ANNULE = " and not ((e.salarie.sansPeriodeEssai = true or e.salarie.essaiDejaEvalue = true) and e.typeEvaluation in ('"
             + cd.mura.hrx.entity.eval.EvaluationEssai.FIN_ESSAI_CDI + "', '" + cd.mura.hrx.entity.eval.EvaluationEssai.FIN_ESSAI_CDD + "'))";
 
     /** Évaluation de fin d'essai / de CDD ouverte et pas encore validée par la DCHT. */

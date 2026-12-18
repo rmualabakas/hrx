@@ -125,6 +125,12 @@ public class EquipeService {
 
     /** @param directionId pour un ajout : direction proposée au collaborateur (null = inchangée), appliquée à l'acceptation */
     public DemandeEquipe demander(Users demandeurSession, int autreId, boolean ajouterCollaborateur, String message, String fonction, String sexe, Integer n1CibleId, Integer directionId) {
+        return demander(demandeurSession, autreId, ajouterCollaborateur, message, fonction, sexe, n1CibleId, directionId, false);
+    }
+
+    /** @param essaiDejaFait pour un ajout : l'évaluation de fin de période d'essai a déjà été faite hors HRX (appliqué à l'acceptation) */
+    public DemandeEquipe demander(Users demandeurSession, int autreId, boolean ajouterCollaborateur, String message, String fonction, String sexe, Integer n1CibleId, Integer directionId,
+                                 boolean essaiDejaFait) {
         Users demandeur = em.find(Users.class, demandeurSession.getId());
         Users autre = em.find(Users.class, autreId);
         if (demandeur == null || autre == null || autre.getStatut() != 1) throw new EquipeException("Cette personne est introuvable ou son compte est désactivé.");
@@ -169,6 +175,7 @@ public class EquipeService {
                 if (dp == null) throw new EquipeException("La direction choisie est introuvable.");
                 d.setDirectionProposee(dp);
             }
+            d.setEssaiDejaEvalue(essaiDejaFait && !collab.isEssaiDejaEvalue() && PeriodeEssaiService.essaiDejaFaitProposable(collab));
         }
         d.setMessage(message == null || message.isBlank() ? null : message.trim().substring(0, Math.min(500, message.trim().length())));
         em.persist(d);
@@ -316,6 +323,10 @@ public class EquipeService {
             throw ex;
         }
 
+        if (d.isEssaiDejaEvalue()) {
+            String essai = periodeEssai.majEssaiDejaFait(collab.getId(), true);
+            if (essai != null) profil.add(essai);
+        }
         d.setStatut(DemandeEquipe.ACCEPTEE);
         d.setDateReponse(new Date());
         d.setAncienN1(ancien);

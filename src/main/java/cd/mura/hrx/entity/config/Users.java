@@ -174,6 +174,16 @@ public class Users implements Serializable {
     @Column(name = "sans_periode_essai")
     private boolean sansPeriodeEssai;
 
+    /**
+     * Évaluation de fin de période d'essai déjà faite hors HRX (sur papier, avant l'application) : elle n'est plus réclamée
+     * et le collaborateur rejoint les campagnes annuelles.
+     */
+    @Column(name = "essai_deja_evalue", nullable = false, columnDefinition = "TINYINT(1) DEFAULT 0")
+    private boolean essaiDejaEvalue;
+
+    /** Plus aucune évaluation de fin de période d'essai à attendre : contrat sans essai, ou essai déjà évalué hors HRX. */
+    public boolean isEssaiSansObjet() { return sansPeriodeEssai || essaiDejaEvalue; }
+
     /** Fin de période d'essai fixée au contrat ; à défaut, début du contrat + durée paramétrée. */
     @Column(name = "date_fin_essai", columnDefinition = "DATE")
     private Date dateFinEssai;

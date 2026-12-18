@@ -144,11 +144,38 @@ public class PeriodeEssaiService {
      * null si le contrat est sans période d'essai.
      */
     public static LocalDate finEssai(Users u, int mois) {
-        if (u == null || u.isSansPeriodeEssai() || u.isStagiaire()) return null;
+        if (u == null || u.isEssaiSansObjet() || u.isStagiaire()) return null;
         LocalDate f = local(u.getDateFinEssai());
         if (f != null) return f;
         LocalDate e = debutContrat(u);
         return e == null ? null : e.plusMonths(mois);
+    }
+
+    /**
+     * La case « évaluation de fin d'essai déjà faite » est proposée pour un contrat commencé il y a moins de 12 mois
+     * (au-delà, l'essai est de toute façon ignoré), hors stage et contrat sans essai ; toujours si elle est déjà cochée.
+     */
+    public static boolean essaiDejaFaitProposable(Users u) {
+        if (u == null || u.isStagiaire() || u.isSansPeriodeEssai()) return false;
+        if (u.isEssaiDejaEvalue()) return true;
+        LocalDate d = debutContrat(u);
+        return d != null && d.isAfter(LocalDate.now().minusMonths(12));
+    }
+
+    /**
+     * Coche ou décoche « évaluation de fin de période d'essai déjà faite hors HRX ». Cochée, l'évaluation de fin d'essai
+     * encore ouverte (non validée) est retirée. Renvoie le changement à journaliser, ou null s'il n'y en a pas.
+     */
+    public String majEssaiDejaFait(int salarieId, boolean fait) {
+        Users u = em.find(Users.class, salarieId);
+        if (u == null || u.isEssaiDejaEvalue() == fait) return null;
+        if (fait && !essaiDejaFaitProposable(u)) return null;
+        u.setEssaiDejaEvalue(fait);
+        u.setDateMaj(new Date());
+        em.flush();
+        if (!fait) return "évaluation de fin de période d'essai à nouveau attendue dans HRX";
+        int n = retirerEssaisSansObjet(salarieId);
+        return "évaluation de fin de période d'essai déjà faite hors HRX" + (n > 0 ? " (évaluation ouverte dans HRX retirée)" : "");
     }
 
     /**
@@ -773,7 +800,7 @@ public class PeriodeEssaiService {
      */
     public int retirerEssaisSansObjet(int salarieId) {
         Users u = em.find(Users.class, salarieId);
-        if (u == null || !u.isSansPeriodeEssai()) return 0;
+        if (u == null || !u.isEssaiSansObjet()) return 0;
         List<EvaluationEssai> l = em.createQuery("select e from EvaluationEssai e where e.salarie.id = :s and e.statut <> :v and e.typeEvaluation in :t", EvaluationEssai.class)
                 .setParameter("s", salarieId).setParameter("v", EvaluationEssai.VALIDEE)
                 .setParameter("t", List.of(EvaluationEssai.FIN_ESSAI_CDI, EvaluationEssai.FIN_ESSAI_CDD)).getResultList();

@@ -268,6 +268,12 @@
                                 </p:selectBooleanCheckbox>
                                 <p:outputLabel for="uSansEssai" value="Sans période d'essai"/>
                             </div>
+                            <h:panelGroup layout="block" styleClass="hx-field hx-field--inline" style="align-self: end; padding-bottom: 8px;" rendered="#{userAdminView.essaiDejaFaitProposable}">
+                                <p:selectBooleanCheckbox id="uEssaiFait" value="#{userAdminView.edit.essaiDejaEvalue}">
+                                    <p:ajax process="zoneContrat" update="zoneContrat"/>
+                                </p:selectBooleanCheckbox>
+                                <p:outputLabel for="uEssaiFait" value="Évaluation d'essai déjà faite (hors HRX)"/>
+                            </h:panelGroup>
                             <h:panelGroup layout="block" styleClass="hx-field" rendered="#{not userAdminView.edit.sansPeriodeEssai}">
                                 <p:outputLabel for="uFinEssai" value="Fin de période d'essai"/>
                                 <p:datePicker id="uFinEssai" value="#{userAdminView.edit.dateFinEssai}" pattern="dd/MM/yyyy" locale="fr" showIcon="true" styleClass="hx-date" yearNavigator="true" yearRange="2000:2040" placeholder="selon la durée paramétrée"/>
